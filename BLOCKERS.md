@@ -14,3 +14,5 @@
 - Simulator Bazel baseline `49882308701` получил runner и проходит compilation actions. Последний просмотр GitHub UI показывал `3,049 / 14,793` действий, только upstream/toolchain warnings. Сборка старого source commit `e1361d7`, поэтому не проверяет chat-list preview patch. Актуальные workflow на `0823e8d` ещё queued.
 
 - Simulator job `49882308701` достиг `4,011 / 14,793` actions, сейчас компилирует Rust toolchain dependency `uniffi_bindgen` (108 files). Полная Bazel-цель остаётся в пределах 180-minute job timeout, но длительность этого первого clean build высока. App-target integration и текущий overlay ещё не проверены.
+
+- Live log Bazel run `49882308701`: analyzed `1,412 packages / 95,354 targets`, выполнено `4,363 / 14,793` actions. Сейчас продолжается сборка зависимостей. Показаны upstream warnings, overlay compilation ещё впереди.
