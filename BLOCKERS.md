@@ -36,3 +36,5 @@
 - Bazel продвинулся до `8,465 / 14,793`, компилирует TelegramUI RichTextEditor после Lean dependency. Ошибок в видимой части лога нет, интеграция AyuGram всё ещё не завершена.
 
 - 2026-12-17: GitHub job `49882308701` остаётся active более 1.5 часов в Bazel, без API conclusion. Это длительность free `xcode-27` runner, не платный сервис. Исправления кода пока невозможны без результата compile. Актуальные device/model tests на последнем source commit не прошли из-за отсутствия runner.
+
+- Исправлен статус XCTest `49885062488`: это не cancelled, а `Failure` после 15 минут попыток, вызванный тем же GitHub hosted runner acquisition error, что и device run #3. Ни тестовый, ни build job не стартовал; повторить оба после simulator run.
