@@ -1,8 +1,9 @@
-# Blockers
+# Текущие блокеры
 
-- **GitHub repository/dispatch**: a connected GitHub identity was verified, but its accessible repo list is empty and the connector lacks repository creation and workflow-dispatch operations. `gh` is absent, and no remote exists. Local project files are staged on `main`.
-- **Runner compute spending**: `xcode-27` matches Xcode 27.1 and is available, but a private macOS job draws from included Actions compute and is billable beyond the allowance. No job was dispatched.
-- **Telegram application credentials**: configure owner-issued `TG_API_ID` (numeric) and `TG_API_HASH` (32 hex characters) as private repository Actions secrets. Set owner-controlled `APP_BUNDLE_ID` and unique `APP_URL_SCHEME` repository variables. Do not put these in commits or chat.
-- **Device IPA signing**: provide the owner's `APPLE_TEAM_ID` and valid development signing certificate/provisioning profiles for the main app and all bundled extensions in `SIGNING_BUNDLE_BASE64`. The P12 must be passwordless for the pinned upstream importer. Do not use fake profiles. Device workflow is prepared but unrun.
-- **AltStore/device acceptance**: actual target iPhone iOS version is unknown; import and launch must be owner-tested.
-- **Source parity**: AyuConfig ledger checks all 33 literal preference declarations, while full Android navigation/runtime trace and complete third-party license inventory remain open. Proprietary submodule remains excluded.
+- **Simulator baseline выполняется**. Workflow `iOS Simulator baseline`, run `49757160194`, прошёл preflight на macOS 27.0.1 / Xcode 27.1 / Simulator SDK 27.1. На последней проверке шаг загрузки Telegram-iOS и рекурсивных подмодулей ещё выполнялся. Baseline gate не пройден до успешной сборки и проверки артефакта.
+- **Отдельный API ID создавать нельзя**: Telegram Core показал существующее приложение аккаунта и предупреждение, что аккаунту доступен один `api_id`. Его реквизиты настроены для workflow. Секреты не находятся в git.
+- **Bundle ID временный**: Actions variable выставлена в `com.ustikscam.ayugram`, URL scheme — `ayugram`. Для физической установки bundle ID должен совпасть с профилями подписи.
+- **Подпись физического устройства**: в GitHub пока нет `APPLE_TEAM_ID` и допустимого набора сертификата/provisioning profiles (`SIGNING_BUNDLE_BASE64`). Не создавать тестовые профили и не публиковать подпись.
+- **AltStore acceptance**: нужно определить и проверить поддерживаемый путь от device build до подписания AltStore Classic на целевом iPhone. Сам импорт и запуск на телефоне пока не проверены.
+- **Портирование и соответствие Android**: baseline gate должен пройти до изменения поведения iOS. Потребители настроек, все экраны и лицензии AyuGram4A ещё анализируются. Proprietary submodule остаётся исключённым.
+- **Секрет в логе агента**: при проверке формы GitHub accessibility-снимок браузера непреднамеренно включил значение API hash в технический вывод текущей сессии. Значение не коммитилось, не отправлялось в публичный репозиторий и не появлялось в Actions-логах. Секрет сохранён только в GitHub Actions Secrets по разрешению владельца. Не повторять значение в сообщениях или проверках; перед будущей публичной раздачей проверить у Telegram возможность ротации API-приложения.
