@@ -2,7 +2,7 @@
 
 Both macOS builds are `workflow_dispatch` only. The runner is the standard `xcode-27` arm64 image, pinned to Xcode 27.1 by preflight. It has 3 M1 cores, 7 GB RAM and 14 GB SSD. The job reports real free disk, SDK and architecture before fetching source. Bazel is downloaded by the pinned upstream Make.py and its SHA-256 is validated against `versions.json`.
 
-Private-repository macOS usage consumes included compute allowance and can be billed after that allowance. The published standard runner rate is currently $0.062/minute. No workflow has been dispatched. Review your account budget before triggering either macOS workflow.
+The repository is public. Simulator run `49757160194` failed during Bazel setup because a simulator provisioning-profile flag was not passed. Retry `49758792841` is currently building on the verified `xcode-27` runner. The device workflow has not been dispatched. GitHub-hosted macOS compute is metered and may consume included allowance or incur charges. The project owner approved use of Actions for this baseline work. No paid third-party runner or service is configured.
 
 ## Simulator workflow
 
@@ -14,4 +14,4 @@ In addition to API credentials and app variables, requires `APPLE_TEAM_ID` and a
 
 The upstream `build` command does not expose `--disableExtensions`. The workflow therefore does not promise a minimal-extension IPA. It uses the official device build interface and requires matching valid profiles for the selected application and any bundled extensions. We found a lower-level BUILD flag, but `Make.py` does not apply or expose it for a device build, so it is not used as a shortcut.
 
-AltStore Classic can sideload non-notarized IPAs through AltServer. The build remains unverified for AltStore until a real device import succeeds. The signing configuration and extension entitlements may need adjustment based on the first actual build and the owner's Apple account capabilities.
+AltStore Classic can sideload non-notarized IPAs through AltServer. The build remains unverified for AltStore until a real device import succeeds. The user wants an IPA for personal use on their phone. Investigate whether the pinned upstream build can produce an IPA that AltStore can sign without an owner P12 before requesting signing assets. The signing configuration and extension entitlements may need adjustment based on the first actual build and the owner's Apple account capabilities.
