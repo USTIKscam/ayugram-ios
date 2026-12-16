@@ -14,6 +14,11 @@ from cryptography.hazmat.primitives.ciphers import Cipher, algorithms, modes
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 
 
+def normalize_openssl_passphrase(passphrase: bytes) -> bytes:
+    """Match `openssl enc -pass file:...`, which discards the line ending."""
+    return passphrase.rstrip(b"\r\n")
+
+
 def decrypt_artifact(artifact_dir: Path, private_key_path: Path, output_path: Path) -> None:
     encrypted_ipa_path = artifact_dir / "Telegram.ipa.enc"
     encrypted_key_path = artifact_dir / "ipa.key.enc"
@@ -35,6 +40,8 @@ def decrypt_artifact(artifact_dir: Path, private_key_path: Path, output_path: Pa
             label=None,
         ),
     )
+    # The RSA envelope wraps raw file bytes, including a final newline.
+    passphrase = normalize_openssl_passphrase(passphrase)
 
     salt = encrypted[8:16]
     ciphertext = encrypted[16:]
