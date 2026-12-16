@@ -165,7 +165,9 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             } catch {
                 let errorAlert = UIAlertController(title: ayuGramFilterString("Filter not saved", "Фильтр не сохранён"), message: ayuGramFilterString("This expression is invalid, empty, or outside the supported safe subset.", "Выражение пустое, некорректное или не входит в поддерживаемый безопасный набор."), preferredStyle: .alert)
                 errorAlert.addAction(UIAlertAction(title: "OK", style: .default))
-                controller.present(errorAlert, animated: true)
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    controller.present(errorAlert, animated: true)
+                }
             }
         }))
         if let index, current.patterns.indices.contains(index) {
