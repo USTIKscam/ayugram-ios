@@ -44,3 +44,5 @@
 - 00:45 MSK, 2026-12-17: Bazel job #9 не выдаёт новые логи 54 минуты после начала WebRTC `sctp_transport.cc` (`8,887 / 14,793`). Ошибок нет, но action stall вероятен. Продолжаем до job timeout около 01:28 MSK, после чего повторим актуальный model tests/device build. Платные машины не запускались.
 
 - Simulator job #9 сейчас 2h43m из 3h; Bazel не выдаёт logs около 80 минут с WebRTC `sctp_transport.cc`. Job API активен. Ожидается 180-minute timeout примерно в 01:28 MSK; далее потребуется диагностика/повтор на актуальном commit.
+
+- Simulator baseline #9 больше не active. Он завершился с двумя Swift compile errors в AyuGram screen, код исправлен. Повторный XCTest запустится от push overlay file; повторный Simulator/device build требуется на исправленном commit. Предыдущие run #3 и #10 не запускались из-за hosted runner acquisition error. Локальный компьютер не содержит Swift/Xcode.

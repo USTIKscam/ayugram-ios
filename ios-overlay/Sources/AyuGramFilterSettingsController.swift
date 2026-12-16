@@ -173,7 +173,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             var updated = stateValue.with { $0.configuration }
             updated.editedMessageLabel = text.isEmpty ? nil : text
             _ = store.save(updated)
-            updateState { AyuGramFilterSettingsState(configuration: updated) }
+            updateState { _ in AyuGramFilterSettingsState(configuration: updated) }
         }))
         controller.present(alert, animated: true)
     }
@@ -201,7 +201,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             do {
                 _ = try AyuGramMessageFilter(configuration: updated)
                 _ = store.save(updated)
-                updateState { AyuGramFilterSettingsState(configuration: updated) }
+                updateState { _ in AyuGramFilterSettingsState(configuration: updated) }
             } catch {
                 let errorAlert = UIAlertController(title: ayuGramFilterString("Filter not saved", "Фильтр не сохранён"), message: ayuGramFilterString("This expression is invalid, empty, or outside the supported safe subset.", "Выражение пустое, некорректное или не входит в поддерживаемый безопасный набор."), preferredStyle: .alert)
                 errorAlert.addAction(UIAlertAction(title: "OK", style: .default))
@@ -215,7 +215,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
                 var updated = stateValue.with { $0.configuration }
                 updated.patterns.remove(at: index)
                 _ = store.save(updated)
-                updateState { AyuGramFilterSettingsState(configuration: updated) }
+                updateState { _ in AyuGramFilterSettingsState(configuration: updated) }
             }))
         }
         controller.present(alert, animated: true)
