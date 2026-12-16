@@ -9,7 +9,8 @@
 - Linux workflow `Source audit` успешно завершился, run `49756053630`. Проверены закреплённый AyuGram4A checkout и все 33 объявления настроек `AyuConfig` против `docs/ANDROID_FEATURES.csv`.
 - Simulator workflow run `49757160194` подтвердил runner и конфигурацию, затем завершился ошибкой Bazel: upstream Make.py для `build` не передавал флаг отключения provisioning profiles для Simulator, поэтому Bazel искал отсутствующий `NotificationContent.mobileprovision`. В `.github/workflows/ios-simulator.yml` добавлен точечный runner-only патч, который вызывает предусмотренный upstream setter только для `debug_sim_arm64` и `release_sim_arm64`. Сам SHA исходников не меняется.
 - Запуск `49758792841` завершился ошибкой Bazel через 33 минуты после успешного preflight и анализа графа. Лог показал `error: unexpected input file: "-j"` и `"2"` в генерации `WidgetItems_iOS14`: workflow активировал `--enableParallelSwiftmoduleGeneration`, а upstream `Make.py` добавил эти параметры как отдельные Swift входные пути. Опция убрана из Simulator workflow, YAML и diff проверены.
-- Исправленный запуск `49788732606` на коммите `43c332b` прошёл preflight, полный checkout submodules и Bazel-анализ (1,412 пакетов, 95,352 цели). Выполняется компиляция зависимостей, на проверках 16 декабря прогресс достиг `8,349 / 14,793` actions. Live-лог показывал длительную сборку зависимостей TDLib. Обновлённая страница и API-архив логов отстают, а job API по-прежнему сообщает `in_progress`. Фатальных ошибок в увиденном выводе нет. Предупреждения пока ограничены устаревшим Bazel `select()` по CPU, пропускаемым пустым asset catalog и PNG не 8-bit. IPA пока не подтверждён.
+- Исправленный запуск `49788732606` на коммите `43c332b` прошёл preflight, полный checkout submodules и Bazel-анализ (1,412 пакетов, 95,352 цели). В live-потоке достигал `8,349 / 14,793` actions, после чего был остановлен до проверки и upload, чтобы не публиковать IPA с embedded API hash в публичном artifact. Это не ошибка Bazel. Simulator workflow теперь проверяет IPA на runner и удаляет временный файл без загрузки. Запуск baseline нужно повторить на обновлённом workflow.
+- Device workflow теперь подготавливает AES-256-CBC зашифрованный артефакт и RSA-OAEP-обёртку ключа. Приватный ключ хранится только локально в `%LOCALAPPDATA%\AyuGram`, публичный ключ в `tools/ipa_artifact_encryption_public.pem`. Добавлен `tools/decrypt_ipa_artifact.py` для локальной расшифровки с проверкой SHA-256. Сами device IPA и AltStore установка пока не проверены.
 - `TG_API_ID` и `TG_API_HASH` внесены в GitHub Actions Secrets по прямому разрешению владельца. В аккаунте Telegram уже было API-приложение. `APP_BUNDLE_ID=com.ustikscam.ayugram` и `APP_URL_SCHEME=ayugram` сохранены как Actions variables. Bundle ID выбран по GitHub-имени владельца как временное уникальное значение.
 - Симуляторный и физический workflows разделены. IPA, simulator install, запуск на iPhone и AltStore импорт пока не подтверждены.
 
@@ -23,7 +24,7 @@
 
 ## Следующие этапы
 
-1. Дождаться завершения run `49788732606`, получить полные логи после job, разобрать ошибки/предупреждения и проверить simulator IPA.
-2. При успешной сборке проверить Simulator IPA и артефакт. Затем выполнить первый ограниченный порт функций.
-3. Уточнить допустимый путь получения device IPA для подписи AltStore. Собственные сертификаты Apple и provisioning profiles пользователя пока отсутствуют.
+1. Повторить simulator baseline после публикации защищённых workflow изменений, проверить итоговые логи и IPA-инспекцию на runner.
+2. Разобрать upstream-путь к device IPA, совместимой с локальной AltStore подписью, без публикации секретов подписи.
+3. После прохождения baseline начать ограниченное портирование, учитывая выводы Android-аудита.
 4. Обновлять этот файл и `BLOCKERS.md` после каждого проверенного этапа.

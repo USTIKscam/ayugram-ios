@@ -143,10 +143,4 @@ jobs:
           lock=json.load(open('UPSTREAM_LOCK.json'))
           print(json.dumps({'ios_sha':lock['ios']['sha'],'android_sha':lock['android_reference']['sha'],'xcode':subprocess.check_output(['xcodebuild','-version'],text=True).splitlines()[0],'runner_arch':subprocess.check_output(['uname','-m'],text=True).strip(),'configuration':'release_sim_arm64','device_install_verified':False},indent=2))
           PY
-      - name: Upload simulator-only artifact
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        with:
-          name: ayugram-simulator-${{ github.sha }}
-          path: ${{ runner.temp }}/telegram-simulator-artifacts/
-          if-no-files-found: error
-          retention-days: 7
+          rm -rf "$TMP" "$IPA"

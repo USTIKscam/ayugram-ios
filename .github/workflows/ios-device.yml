@@ -96,7 +96,6 @@ jobs:
             --codesigningInformationPath="$RUNNER_TEMP/signing" \
             --buildNumber="$GITHUB_RUN_NUMBER" \
             --configuration=release_arm64 \
-            --enableParallelSwiftmoduleGeneration \
             --outputBuildArtifactsPath="$RUNNER_TEMP/telegram-device-artifacts"
       - name: Verify device IPA and create checksums
         shell: bash
@@ -122,10 +121,31 @@ jobs:
           print(json.dumps({'ios_sha':lock['ios']['sha'],'android_sha':lock['android_reference']['sha'],'xcode':subprocess.check_output(['xcodebuild','-version'],text=True).splitlines()[0],'runner_arch':subprocess.check_output(['uname','-m'],text=True).strip(),'configuration':'release_arm64','device_install_verified':False,'altstore_import_verified':False},indent=2))
           PY
           rm -rf "$TMP"
+      - name: Encrypt IPA for local AltStore signing
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPA="$RUNNER_TEMP/telegram-device-artifacts/Telegram.ipa"
+          ENCRYPTED="$RUNNER_TEMP/telegram-device-encrypted"
+          PASSPHRASE="$RUNNER_TEMP/ipa-encryption-passphrase"
+          mkdir -m 700 "$ENCRYPTED"
+          openssl rand -hex 32 > "$PASSPHRASE"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -md sha256 \
+            -in "$IPA" -out "$ENCRYPTED/Telegram.ipa.enc" -pass "file:$PASSPHRASE"
+          openssl pkeyutl -encrypt -pubin -inkey tools/ipa_artifact_encryption_public.pem \
+            -in "$PASSPHRASE" -out "$ENCRYPTED/ipa.key.enc" \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256
+          openssl enc -d -aes-256-cbc -salt -pbkdf2 -iter 200000 -md sha256 \
+            -in "$ENCRYPTED/Telegram.ipa.enc" -out "$RUNNER_TEMP/ipa-roundtrip-check.ipa" -pass "file:$PASSPHRASE"
+          cmp "$IPA" "$RUNNER_TEMP/ipa-roundtrip-check.ipa"
+          shasum -a 256 "$IPA" | awk '{print $1}' > "$ENCRYPTED/IPA_SHA256.txt"
+          shasum -a 256 "$ENCRYPTED/Telegram.ipa.enc" | awk '{print $1}' > "$ENCRYPTED/CIPHERTEXT_SHA256.txt"
+          cp "$RUNNER_TEMP/telegram-device-artifacts/BUILDINFO.json" "$ENCRYPTED/BUILDINFO.json"
+          rm -f "$RUNNER_TEMP/ipa-roundtrip-check.ipa" "$RUNNER_TEMP/telegram-device-artifacts/Telegram.ipa" "$PASSPHRASE"
       - name: Upload device IPA
         uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
         with:
           name: ayugram-device-${{ github.sha }}
-          path: ${{ runner.temp }}/telegram-device-artifacts/
+          path: ${{ runner.temp }}/telegram-device-encrypted/
           if-no-files-found: error
           retention-days: 7

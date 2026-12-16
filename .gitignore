@@ -5,5 +5,7 @@
 *.mobileprovision
 *.p12
 *.cer
+*-private.pem
+.local-secrets/
 .env
 .env.*

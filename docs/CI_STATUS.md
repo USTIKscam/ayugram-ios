@@ -10,4 +10,8 @@ Pinned `build-system/Make/Make.py` supports `--disableExtensions` for project ge
 
 ## Run status
 
-No hosted runner was started. No GitHub Actions credentials or repository origin were available. Manual dispatch is required for macOS builds to avoid surprise runner spending. `xcodebuild` is absent locally.
+Run `49788732606` reached a live Bazel progress mark of `8,349 / 14,793` actions, then was cancelled before package verification or upload. This was a security stop, not a build failure. GitHub's log archive lagged the live feed. No artifact was uploaded.
+
+The public repository's simulator workflow now verifies the IPA on the hosted runner, then deletes the temporary package without uploading it. Device workflow output is encrypted to a workstation-only RSA public key before artifact upload. The private key is stored under the local user's `%LOCALAPPDATA%\AyuGram` directory and is not in GitHub or the repository. `tools/decrypt_ipa_artifact.py` verifies both ciphertext and plaintext SHA-256 values before writing an IPA.
+
+The source audit workflow passed at run `49756053630`. The latest simulator baseline still needs a clean run after the workflow privacy changes. No local Xcode is installed. No simulator IPA is published. A device IPA has not been built or tested in AltStore yet.
