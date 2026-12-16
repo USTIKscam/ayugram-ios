@@ -16,3 +16,5 @@
 - Simulator job `49882308701` достиг `4,011 / 14,793` actions, сейчас компилирует Rust toolchain dependency `uniffi_bindgen` (108 files). Полная Bazel-цель остаётся в пределах 180-minute job timeout, но длительность этого первого clean build высока. App-target integration и текущий overlay ещё не проверены.
 
 - Live log Bazel run `49882308701`: analyzed `1,412 packages / 95,354 targets`, выполнено `4,363 / 14,793` actions. Сейчас продолжается сборка зависимостей. Показаны upstream warnings, overlay compilation ещё впереди.
+
+- Device IPA run `49885182173` на текущем overlay SHA `0823e8d` завершился без job start из-за недоступного hosted runner (`The job was not acquired by Runner of type hosted even after multiple attempts`). Артефакта и build logs нет. XCTest `49885062488` был cancelled до начала job. Это инфраструктурный статус, не результат компиляции; потребуется повтор после долгого simulator run.
