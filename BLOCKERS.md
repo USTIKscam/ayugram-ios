@@ -26,3 +26,5 @@
 - Bazel перешёл к Swift module compilation после FFmpeg: `//submodules/Display:Display`, `6,673 / 14,793` actions. Пока это upstream module, overlay интеграция ещё ожидает compile.
 
 - Bazel достиг `7,223 / 14,793` actions, уже компилирует TelegramUI Swift modules. Новых ошибок нет; AyuGram integration targets ещё не завершены.
+
+- Bazel упёрся в длительную компиляцию крупного upstream Postbox module, около 231s текущего action при `7,699 / 14,793`. Процесс живой, ошибок пока нет, время job продолжает расходоваться.
