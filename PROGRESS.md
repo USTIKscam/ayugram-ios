@@ -7,7 +7,8 @@
 - Закреплённые версии подтверждены через `git ls-remote`: Telegram-iOS `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` (`master`) и AyuGram4A `7013145676d36d82ee13c02a89f72097b7490dcd` (`rewrite`). SHA совпадают с HEAD соответствующих веток.
 - Публичный репозиторий проекта: https://github.com/USTIKscam/ayugram-ios. Исходники upstream в проектный репозиторий не добавляются, они загружаются workflow по закреплённым SHA.
 - Linux workflow `Source audit` успешно завершился, run `49756053630`. Проверены закреплённый AyuGram4A checkout и все 33 объявления настроек `AyuConfig` против `docs/ANDROID_FEATURES.csv`.
-- Simulator workflow run `49757160194` подтвердил runner и конфигурацию, затем завершился ошибкой Bazel: upstream Make.py для `build` не передавал флаг отключения provisioning profiles для Simulator, поэтому Bazel искал отсутствующий `NotificationContent.mobileprovision`. В `.github/workflows/ios-simulator.yml` добавлен точечный runner-only патч, который вызывает предусмотренный upstream setter только для `debug_sim_arm64` и `release_sim_arm64`. Сам SHA исходников не меняется. Workflow ещё нужно повторно запустить.
+- Simulator workflow run `49757160194` подтвердил runner и конфигурацию, затем завершился ошибкой Bazel: upstream Make.py для `build` не передавал флаг отключения provisioning profiles для Simulator, поэтому Bazel искал отсутствующий `NotificationContent.mobileprovision`. В `.github/workflows/ios-simulator.yml` добавлен точечный runner-only патч, который вызывает предусмотренный upstream setter только для `debug_sim_arm64` и `release_sim_arm64`. Сам SHA исходников не меняется.
+- Повторный запуск `49758792841` прошёл preflight, полный pinned checkout, создание приватной конфигурации и runner-only патч. Bazel проанализировал `//Telegram:Telegram` (1,412 пакетов, 95,352 цели) и выполняет actions, на последней проверке `2,483 / 16,347`. Компиляция и тестирование IPA пока продолжаются.
 - `TG_API_ID` и `TG_API_HASH` внесены в GitHub Actions Secrets по прямому разрешению владельца. В аккаунте Telegram уже было API-приложение. `APP_BUNDLE_ID=com.ustikscam.ayugram` и `APP_URL_SCHEME=ayugram` сохранены как Actions variables. Bundle ID выбран по GitHub-имени владельца как временное уникальное значение.
 - Симуляторный и физический workflows разделены. IPA, simulator install, запуск на iPhone и AltStore импорт пока не подтверждены.
 
@@ -20,7 +21,7 @@
 
 ## Следующие этапы
 
-1. Повторно запустить Simulator workflow с исправлением флага, разобрать логи Bazel и исправлять следующие ошибки до успешной сборки.
+1. Дождаться завершения run `49758792841`, разобрать ошибки/предупреждения, исправить workflow при необходимости и проверить simulator IPA.
 2. При успешной сборке проверить Simulator IPA и артефакт. Затем выполнить первый ограниченный порт функций.
 3. Уточнить допустимый путь получения device IPA для подписи AltStore. Собственные сертификаты Apple и provisioning profiles пользователя пока отсутствуют.
 4. Обновлять этот файл и `BLOCKERS.md` после каждого проверенного этапа.

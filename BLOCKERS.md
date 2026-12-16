@@ -1,6 +1,6 @@
 # Текущие блокеры
 
-- **Simulator baseline пока не пройден**. Run `49757160194` прошёл preflight, скачал точный checkout и сгенерировал конфигурацию, затем Bazel остановился на отсутствии `NotificationContent.mobileprovision`. Корень ошибки — upstream Make.py для команды `build` не вызывает предусмотренный setter `disableProvisioningProfiles` для Simulator. Workflow исправлен локальным runner-only патчем, ждёт повторного запуска и проверки.
+- **Simulator baseline пока не пройден**. Run `49757160194` выявил отсутствие `NotificationContent.mobileprovision` из-за того, что upstream Make.py не вызывает setter `disableProvisioningProfiles` при `build`. Run `49758792841` с runner-only исправлением прошёл анализ графа (`1,412` пакетов, `95,352` цели) и выполняет Bazel actions. Ожидается результат сборки и проверка IPA.
 - **Отдельный API ID создавать нельзя**: Telegram Core показал существующее приложение аккаунта и предупреждение, что аккаунту доступен один `api_id`. Его реквизиты настроены для workflow. Секреты не находятся в git.
 - **Bundle ID временный**: Actions variable выставлена в `com.ustikscam.ayugram`, URL scheme — `ayugram`. Для физической установки bundle ID должен совпасть с профилями подписи.
 - **Подпись физического устройства**: в GitHub пока нет `APPLE_TEAM_ID` и допустимого набора сертификата/provisioning profiles (`SIGNING_BUNDLE_BASE64`). Не создавать тестовые профили и не публиковать подпись.
