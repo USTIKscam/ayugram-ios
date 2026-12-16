@@ -25,8 +25,11 @@ def main() -> int:
 
     with LEDGER.open(encoding="utf-8-sig", newline="") as handle:
         rows = list(csv.DictReader(handle))
-    by_key = {row["preference_key"]: row for row in rows}
-    if len(rows) != len(by_key):
+    # README-level features can repeat a preference key, so validate the
+    # literal AyuConfig ledger rows independently from the feature matrix.
+    preference_rows = [row for row in rows if row["ID"].startswith("AyuKey-")]
+    by_key = {row["preference_key"]: row for row in preference_rows}
+    if len(preference_rows) != len(by_key):
         print("FAIL duplicate preference keys in ledger", file=sys.stderr)
         return 1
     errors = []
