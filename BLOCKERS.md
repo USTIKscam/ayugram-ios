@@ -24,3 +24,5 @@
 - Simulator job остаётся активным и прогрессирует: `6,082 / 14,793` actions, текущий этап — upstream FFmpeg. До overlay compile и проверки package ещё не дошёл.
 
 - Bazel перешёл к Swift module compilation после FFmpeg: `//submodules/Display:Display`, `6,673 / 14,793` actions. Пока это upstream module, overlay интеграция ещё ожидает compile.
+
+- Bazel достиг `7,223 / 14,793` actions, уже компилирует TelegramUI Swift modules. Новых ошибок нет; AyuGram integration targets ещё не завершены.
