@@ -32,3 +32,5 @@
 - Postbox module завершился, но build продолжает крупные upstream/toolchain targets. Сейчас `7,969 / 14,793`, активна Lean dependency; AyuGram integration compile ещё не началась.
 
 - Simulator Bazel job выполняется более часа и сейчас занят Lean-файлом `TelegramCore/SyncCore/Proofs/History/Safety.lean`; найденные сообщения — linter warnings, не ошибки. До результата приложения ещё не дошёл, поэтому дальнейшая доступность runner зависит от завершения или 180-minute timeout текущего job.
+
+- Bazel продвинулся до `8,465 / 14,793`, компилирует TelegramUI RichTextEditor после Lean dependency. Ошибок в видимой части лога нет, интеграция AyuGram всё ещё не завершена.
