@@ -30,3 +30,5 @@
 - Bazel упёрся в длительную компиляцию крупного upstream Postbox module, около 231s текущего action при `7,699 / 14,793`. Процесс живой, ошибок пока нет, время job продолжает расходоваться.
 
 - Postbox module завершился, но build продолжает крупные upstream/toolchain targets. Сейчас `7,969 / 14,793`, активна Lean dependency; AyuGram integration compile ещё не началась.
+
+- Simulator Bazel job выполняется более часа и сейчас занят Lean-файлом `TelegramCore/SyncCore/Proofs/History/Safety.lean`; найденные сообщения — linter warnings, не ошибки. До результата приложения ещё не дошёл, поэтому дальнейшая доступность runner зависит от завершения или 180-minute timeout текущего job.
