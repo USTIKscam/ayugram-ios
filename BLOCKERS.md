@@ -28,3 +28,5 @@
 - Bazel достиг `7,223 / 14,793` actions, уже компилирует TelegramUI Swift modules. Новых ошибок нет; AyuGram integration targets ещё не завершены.
 
 - Bazel упёрся в длительную компиляцию крупного upstream Postbox module, около 231s текущего action при `7,699 / 14,793`. Процесс живой, ошибок пока нет, время job продолжает расходоваться.
+
+- Postbox module завершился, но build продолжает крупные upstream/toolchain targets. Сейчас `7,969 / 14,793`, активна Lean dependency; AyuGram integration compile ещё не началась.
