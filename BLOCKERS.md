@@ -5,6 +5,7 @@
 - 2026-12-17: Live UI показывает прогресс обоих job: device `3,249/14,883`, Simulator `2,513/14,793`; в последнем срезе нет compiler errors, только upstream warnings. Блокер — длительная чистая Bazel-сборка. Текущих итогов и IPA ещё нет.
 - 2026-12-17: Последние значения live Bazel logs — device `3,423/14,883`, Simulator `2,875/14,793`, оба увеличились; пока только upstream dependency warnings. Блокер остаётся временем чистой первой сборки, а не неподвижным процессом.
 - 2026-12-17: Live logs двигаются: device `4,082/14,883` (долгий upstream TDLib action), Simulator `3,117/14,793` (Lean proof checks). Compiler errors overlay не видны. Первая чистая Bazel компиляция занимает продолжительное время; build packages не произведены.
+- 2026-12-17: Device теперь `5,235/14,883` (Rust/WebP), Simulator `3,182/14,793` (Lean proof-check), оба активны. Нет видимых overlay errors. Основной предел сейчас — длительность upstream чистой сборки.
 
 - 2026-12-17: Исправление Swift closure проверено актуальным XCTest `49921592825` (success). Device workflow `49922074515` на SHA `cfaf0a5` сейчас выполняет pinned-source checkout; Simulator baseline `49922385768` queued. Обе app-сборки и gate ещё не завершены, IPA для новой AyuGram-сборки отсутствует.
 

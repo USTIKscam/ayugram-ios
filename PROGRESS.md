@@ -9,6 +9,7 @@
 - 2026-12-17: Через GitHub Actions live UI подтверждён Bazel progress без остановки: device `49922074515` достиг `3,249 / 14,883`, Simulator `49922385768` — `2,513 / 14,793`. В последней видимой части только upstream Lean/C++ warnings, `error:` не найдено. До AyuGram target и package verification сборки ещё не дошли.
 - 2026-12-17: Следующая выборка live-log показывает движение обоих Bazel job: device `3,423 / 14,883`, Simulator `2,875 / 14,793`. Сейчас собираются upstream tool dependencies; AyuGram overlay compiler errors не обнаружены. Обе сборки активны, итог и артефакт ожидаются.
 - 2026-12-17: Самые свежие live-логи: device `4,082 / 14,883` с длительной upstream TDLib genrule, Simulator `3,117 / 14,793` на проверке upstream Lean proofs. В доступной части логов ошибок проекта не обнаружено. Оба job всё ещё выполняют Bazel, до наших AyuGram Swift targets и IPA packaging ещё не дошли.
+- 2026-12-17: Новая выборка логов: device `5,235 / 14,883`, выполнялись Rust tool и WebP genrules; Simulator `3,182 / 14,793`, всё ещё идёт upstream Lean proof-check. В выборках compiler errors overlay не обнаружены. Jobs активны.
 
 - 2026-12-17: На исправленном коммите `cfaf0a534a9b35c2ae158a92369d71d9df9b59ec` прошёл актуальный XCTest workflow `49921592825` (job `153861375237`, success). Device IPA workflow `49922074515` запущен и прошёл runner preflight, сейчас выполняется загрузка Telegram-iOS по закреплённому SHA. Simulator workflow `49922385768` отправлен в очередь на том же коммите. Сборка приложения ещё не завершена, IPA/ baseline gate не подтверждены.
 
