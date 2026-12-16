@@ -9,3 +9,11 @@
 | exteraGram settings | `TMessagesProj/src/main/java/com/exteragram/messenger/preferences/*PreferencesActivity.java` | Separate fork settings, excluded from Ayu-specific parity ledger | Partial discovery only. |
 
 Navigation registration and all runtime states are not yet exhaustively traced. Android assets and layout are reference-only and are not copied.
+
+## Verified interaction details
+
+- The AyuGram screen expands the Ghost Mode row to expose four packet toggles. The scheduled-message and mark-read-after-send options are mutually exclusive in the UI and each resets the corresponding `AyuState` override when changed. These controls affect server-side read/presence behavior and are excluded from parity work.
+- Regex filter settings have a split-row interaction. The switch toggles filtering, while the rest of the row opens filter settings. Filters are applied to dialog previews, chat messages and the media download controller. The `regexFiltersInChats` option gates normal chats, while channel messages take the filter path whenever filtering is enabled. No sponsored-message exclusion was found in the filter predicate, so this behavior is not a port candidate without a safe design.
+- Message-saving media scope is edited in a modal with five chat/media categories and persisted only after pressing Save. This control can change local media downloads and requires explicit handling of protected, ephemeral and secret-chat content before porting.
+- The debug section exposes actions that clear the Ayu database or delete message rows from the main local database. These are destructive diagnostics and are excluded from the iOS settings surface.
+- AyuSync settings expose server URL and token fields, connection enablement, secure-connection toggle, force sync, profile navigation and diagnostic event/device/status fields. UI inspection does not establish server trust or protocol safety. Keep the feature disabled until its backend and data flows are audited.

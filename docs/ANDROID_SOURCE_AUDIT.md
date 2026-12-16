@@ -21,3 +21,13 @@ Key declarations are in `TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConf
 ## Coverage limitations
 
 This is an initial source-ledger, not exhaustive UI/runtime coverage. The Android tree contains 20,985 tracked paths, including vendor/native code. Full navigation and preference consumer tracing remains open. `docs/android_preferences_scan.csv` is a broad regex-discovery dump with false positives and is not authoritative. Dynamic preferences, remote flags, and proprietary implementation are not claimed covered.
+
+## Additional screen and consumer checks
+
+- `AyuGramPreferencesActivity` is registered from the account profile and from exteraGram's main preferences. Its row handlers persist the AyuConfig values directly. Ghost Mode expands four controls and updates the primary account's main-user-info notification. The scheduled-message and mark-read-after-send switches turn off the other option when both would be active.
+- `AyuFilter` compiles user regexes with multiline matching and optional case-insensitivity, then caches results by dialog and message ID. Call sites include dialog previews, active chat rendering and `DownloadController`. Channel messages use the filter branch whenever filters are enabled, even if the `regexFiltersInChats` preference is off. The predicate matches message text without an observed sponsored-message exemption. This is a material safety and policy concern for any future filtering feature.
+- `MessageSavingPreferencesActivity` stores the five media-scope toggles when its modal Save action is pressed. The parent screen also has separate deleted-message and history toggles. Their effect on ephemeral, secret-chat and protected content remains a no-port requirement until fully traced.
+- The settings debug rows can clear the Ayu database or delete `messages_v2` rows in the Telegram database. They are destructive maintenance actions and must not be copied into an ordinary user settings screen.
+- AyuSync exposes a user-provided endpoint and token plus a cleartext-capable connection toggle. The Android backend/protocol and data minimization remain unaudited, so the iOS implementation must remain disabled and must not send data.
+
+These are source-level call-path findings. They do not constitute a runtime test of Android behavior.
