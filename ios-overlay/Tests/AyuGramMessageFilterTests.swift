@@ -57,7 +57,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["(a|aa)+"]))) { error in
             XCTAssertEqual(error as? AyuGramLocalFilterError, .unsafePattern)
         }
-        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["\\1"]))) { error in
+        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["(a)\\1"]))) { error in
             XCTAssertEqual(error as? AyuGramLocalFilterError, .unsafePattern)
         }
     }
