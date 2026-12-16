@@ -17,7 +17,7 @@ Key declarations are in `TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConf
 - AyuSync: SOURCE_GAP pending a separate backend protocol audit. No endpoint or token is enabled in the iOS app.
 - Regex filters: candidate for local filtering only after verifying they do not suppress official sponsored messages or alter server behavior.
 - UI assets: do not copy; rebuild with native iOS components and independently licensed assets.
-- G.722: the license inventory found a notice referring to CMU 1993 code in WebRTC. The current record does not resolve source provenance or whether that component remains linked. Trace the WebRTC submodule history and implementation before shipping.
+- G.722: the license inventory found a notice referring to CMU 1993 code in WebRTC. The current record does not resolve source provenance or whether that component remains linked. The primary WebRTC license notice lists encoder/decoder files with CMU 1993 attribution, and the encoder header says the code is based in part on the CMU codec. See the [license notice](https://webrtc.googlesource.com/src//%2B/1deb4f8adeac3cce9565c4a22ad17fa644893e18/modules/third_party/g722/LICENSE) and [source](https://webrtc.googlesource.com/src/webrtc/%2B/f54860e9ef0b68e182a01edc994626d21961bc4b/modules/audio_coding/codecs/g722/g722_encode.c). The attribution is confirmed; standalone terms for the CMU-derived portion are not. Treat distribution as blocked pending legal clearance or verified exclusion from the product build.
 
 ## Coverage limitations
 
