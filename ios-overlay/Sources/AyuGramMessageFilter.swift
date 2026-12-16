@@ -27,6 +27,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
 /// Values are stored only on-device and are not synchronized to Telegram.
 public struct AyuGramLocalFilterStore {
     private static let editedMessageLabelCache = NSCache<NSString, NSString>()
+    private static let messageFilterCache = NSCache<NSString, AyuGramMessageFilterCacheEntry>()
 
     private let defaults: UserDefaults
     private let key: String
@@ -54,6 +55,17 @@ public struct AyuGramLocalFilterStore {
         return value.isEmpty ? nil : value
     }
 
+    public func loadMessageFilter() -> AyuGramMessageFilter? {
+        if let cached = Self.messageFilterCache.object(forKey: self.key as NSString) {
+            return cached.filter
+        }
+        guard let filter = try? AyuGramMessageFilter(configuration: self.load()) else {
+            return nil
+        }
+        Self.messageFilterCache.setObject(AyuGramMessageFilterCacheEntry(filter: filter), forKey: self.key as NSString)
+        return filter
+    }
+
     @discardableResult
     public func save(_ configuration: AyuGramLocalFilterConfiguration) -> Bool {
         guard let data = try? JSONEncoder().encode(configuration) else {
@@ -61,8 +73,17 @@ public struct AyuGramLocalFilterStore {
         }
         self.defaults.set(data, forKey: self.key)
         Self.editedMessageLabelCache.setObject((configuration.editedMessageLabel ?? "") as NSString, forKey: self.key as NSString)
+        Self.messageFilterCache.removeObject(forKey: self.key as NSString)
         NotificationCenter.default.post(name: .ayuGramLocalFilterConfigurationDidChange, object: self.key)
         return true
+    }
+}
+
+private final class AyuGramMessageFilterCacheEntry: NSObject {
+    let filter: AyuGramMessageFilter
+
+    init(filter: AyuGramMessageFilter) {
+        self.filter = filter
     }
 }
 
@@ -112,10 +133,10 @@ public struct AyuGramMessageFilter {
         self.expressions = compiled
     }
 
-    /// Returns true only for locally filterable chat messages. Sponsored messages are always left visible.
-    public func shouldHideMessage(text: String, isSponsoredMessage: Bool) -> Bool {
+    /// Returns whether text should be filtered on the selected surface. Sponsored messages always remain visible.
+    public func shouldHideMessage(text: String, isSponsoredMessage: Bool, isChatMessage: Bool = false) -> Bool {
         guard self.configuration.isEnabled,
-              self.configuration.filterChatMessages,
+              (!isChatMessage || self.configuration.filterChatMessages),
               !isSponsoredMessage,
               !text.isEmpty,
               text.utf16.count <= Self.maximumMessageLength else {

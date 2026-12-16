@@ -115,7 +115,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     if configuration.patterns.count < 32 {
         entries.append(.add)
     }
-    entries.append(.explanation(ayuGramFilterString("Filters are stored only on this device for this account. Sponsored messages are always kept visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры хранятся только на этом устройстве отдельно для аккаунта. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
+    entries.append(.explanation(ayuGramFilterString("Filters are stored only on this device for this account. Chat-list previews are filtered when filters are enabled. The chat switch controls messages inside open chats. Sponsored messages are always kept visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры хранятся только на этом устройстве отдельно для аккаунта. Предпросмотр последнего сообщения в списке чатов фильтруется при включённых фильтрах. Переключатель выше управляет сообщениями внутри открытых чатов. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
     return entries
 }
 

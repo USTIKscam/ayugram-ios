@@ -24,7 +24,7 @@ SCREEN_OVERLAY = OVERLAY / "Sources/AyuGramFilterSettingsController.swift"
 HISTORY_SOURCE = Path("submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift")
 HISTORY_IMPORT = "import SettingsModel\n"
 HISTORY_FILTER_CALL = """        if let localMessageFilter,
-           localMessageFilter.shouldHideMessage(text: message.text, isSponsoredMessage: message.adAttribute != nil) {
+           localMessageFilter.shouldHideMessage(text: message.text, isSponsoredMessage: message.adAttribute != nil, isChatMessage: true) {
             continue loop
         }
 """
@@ -72,9 +72,65 @@ def main() -> int:
         if history.count(anchor) != 1:
             raise SystemExit(f"Expected one pending-removal anchor in {HISTORY_SOURCE}")
         history = history.replace(anchor, HISTORY_FILTER_CALL + "\n" + anchor, 1)
+    elif "isSponsoredMessage: message.adAttribute != nil) {" in history:
+        history = history.replace(
+            "isSponsoredMessage: message.adAttribute != nil) {",
+            "isSponsoredMessage: message.adAttribute != nil, isChatMessage: true) {",
+            1,
+        )
 
     history_path.write_text(history, encoding="utf-8", newline="\n")
     print(f"Integrated local message filtering in {HISTORY_SOURCE}")
+
+    chat_list_item = checkout / "submodules/ChatListUI/Sources/Node/ChatListItem.swift"
+    chat_list_text = chat_list_item.read_text(encoding="utf-8")
+    if "import SettingsModel\n" not in chat_list_text:
+        anchor = "import ShimmerEffect\n"
+        if chat_list_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique ChatListItem SettingsModel import anchor")
+        chat_list_text = chat_list_text.replace(anchor, anchor + "import SettingsModel\n", 1)
+    preview_filter = '''                    var isPromotionalPreview = false
+                    if case let .psa(_, maybePsaText) = promoInfo {
+                        isPromotionalPreview = true
+                        if let psaText = maybePsaText {
+                            initialHideAuthor = true
+                            messageText = psaText
+                            richTextPreview = nil
+                        }
+                    }
+
+                    if !isPromotionalPreview,
+                       let lastMessage = messages.first,
+                       let messageFilter = AyuGramLocalFilterStore(accountPeerId: item.context.account.peerId.toInt64()).loadMessageFilter(),
+                       messageFilter.shouldHideMessage(text: lastMessage.text, isSponsoredMessage: lastMessage._asMessage().adAttribute != nil) {
+                        messageText = Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Сообщение скрыто фильтром" : "Message hidden by filter"
+                        messageEntities = []
+                        spoilers = nil
+                        customEmojiRanges = nil
+                        richTextPreview = nil
+                    }
+'''
+    if "loadMessageFilter()" not in chat_list_text:
+        anchor = '''                    if case let .psa(_, maybePsaText) = promoInfo, let psaText = maybePsaText {
+                        initialHideAuthor = true
+                        messageText = psaText
+                        richTextPreview = nil
+                    }
+'''
+        if chat_list_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique chat-list promotional preview block")
+        chat_list_text = chat_list_text.replace(anchor, preview_filter, 1)
+    chat_list_item.write_text(chat_list_text, encoding="utf-8", newline="\n")
+
+    chat_list_build = checkout / "submodules/ChatListUI/BUILD"
+    chat_list_build_text = chat_list_build.read_text(encoding="utf-8")
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in chat_list_build_text:
+        anchor = '        "//submodules/AccountContext:AccountContext",\n'
+        if anchor not in chat_list_build_text:
+            raise SystemExit("Could not find ChatListUI SettingsModel dependency insertion point")
+        chat_list_build.write_text(chat_list_build_text.replace(anchor, dependency + anchor, 1), encoding="utf-8", newline="\n")
+    print("Integrated regex-filtered chat-list previews while preserving promotional messages")
 
     history_node = checkout / "submodules/TelegramUI/Sources/ChatHistoryListNode.swift"
     history_node_text = history_node.read_text(encoding="utf-8")

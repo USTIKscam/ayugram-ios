@@ -28,6 +28,17 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertFalse(filter.shouldHideMessage(text: "spoiler", isSponsoredMessage: false))
     }
 
+    func testCachedCompiledFilterUpdatesAfterSavingSettings() throws {
+        let suiteName = "AyuGramCompiledFilterTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = AyuGramLocalFilterStore(accountPeerId: Int64.random(in: 1...Int64.max), defaults: defaults)
+
+        XCTAssertFalse(try XCTUnwrap(store.loadMessageFilter()).shouldHideMessage(text: "spoiler", isSponsoredMessage: false))
+        XCTAssertTrue(store.save(AyuGramLocalFilterConfiguration(isEnabled: true, patterns: ["spoiler"])))
+        XCTAssertTrue(try XCTUnwrap(store.loadMessageFilter()).shouldHideMessage(text: "spoiler", isSponsoredMessage: false))
+    }
+
     func testMatchesCaseInsensitivelyAcrossLines() throws {
         let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, patterns: ["^secret$"])
         let filter = try AyuGramMessageFilter(configuration: configuration)
@@ -40,7 +51,8 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(sensitive.shouldHideMessage(text: "secret", isSponsoredMessage: false))
 
         let previewsOnly = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: false, patterns: ["secret"]))
-        XCTAssertFalse(previewsOnly.shouldHideMessage(text: "secret", isSponsoredMessage: false))
+        XCTAssertTrue(previewsOnly.shouldHideMessage(text: "secret", isSponsoredMessage: false))
+        XCTAssertFalse(previewsOnly.shouldHideMessage(text: "secret", isSponsoredMessage: false, isChatMessage: true))
     }
 
     func testSponsoredMessagesAlwaysRemainVisible() throws {
