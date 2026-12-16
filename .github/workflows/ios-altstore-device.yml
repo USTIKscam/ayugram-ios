@@ -1,0 +1,183 @@
+name: iOS device IPA for local AltStore signing
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-altstore-device-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+
+      - name: Runner preflight
+        shell: bash
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+          APP_URL_SCHEME: ${{ vars.APP_URL_SCHEME }}
+        run: |
+          set -euo pipefail
+          echo "Architecture: $(uname -m)"
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          df -h /
+          python3 - <<'PY'
+          import json,os,subprocess
+          v=json.load(open('UPSTREAM_LOCK.json'))['ios_versions_json']
+          xcode=subprocess.check_output(['xcodebuild','-version'],text=True)
+          actual=next((s.split()[-1] for s in xcode.splitlines() if s.startswith('Xcode ')), '')
+          if actual != v['xcode']:
+              raise SystemExit(f"Expected Xcode {v['xcode']}, got {actual}")
+          missing=[k for k in ('TG_API_ID','TG_API_HASH','APP_BUNDLE_ID','APP_URL_SCHEME') if not os.environ.get(k)]
+          if missing:
+              raise SystemExit('Missing protected GitHub secrets/variables: '+', '.join(missing))
+          print(f"Pinned Bazel {v['bazel'].split(':')[0]} will be downloaded and SHA-256 verified by upstream Make.py")
+          PY
+
+      - name: Fetch pinned Telegram-iOS source
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA="$(python3 -c 'import json; print(json.load(open("UPSTREAM_LOCK.json"))["ios"]["sha"])')"
+          git init ios-client
+          git -C ios-client remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
+          git -C ios-client fetch --depth=1 origin "$SHA"
+          git -C ios-client checkout --detach FETCH_HEAD
+          git -C ios-client -c core.longpaths=true submodule update --init --recursive
+          test "$(git -C ios-client rev-parse HEAD)" = "$SHA"
+          git -C ios-client submodule status --recursive
+
+      - name: Create temporary profiles for local re-signing
+        shell: bash
+        env:
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+        run: |
+          set -euo pipefail
+          # This public team ID comes from the pinned upstream fake profile and is only
+          # used for temporary build signatures. AltStore must replace it before install.
+          FAKE_TEAM_ID=C67CF9S4VU
+          python3 tools/create_altstore_signing_profiles.py \
+            --source ios-client/build-system/fake-codesigning \
+            --destination "$RUNNER_TEMP/altstore-signing" \
+            --bundle-id "$APP_BUNDLE_ID" \
+            --team-id "$FAKE_TEAM_ID"
+          python3 ios-client/build-system/Make/ImportCertificates.py \
+            --path "$RUNNER_TEMP/altstore-signing/certs"
+
+      - name: Generate private build configuration
+        shell: bash
+        run: python3 tools/create_build_config.py
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+          APP_URL_SCHEME: ${{ vars.APP_URL_SCHEME }}
+          APPLE_TEAM_ID: C67CF9S4VU
+          TELEGRAM_SOURCE: ios-client
+          BUILD_CONFIG_PATH: ${{ runner.temp }}/telegram-build-config.json
+
+      - name: Build arm64 device IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ios-client
+          python3 build-system/Make/Make.py \
+            --cacheDir="$RUNNER_TEMP/telegram-bazel-cache" \
+            build \
+            --configurationPath="$RUNNER_TEMP/telegram-build-config.json" \
+            --codesigningInformationPath="$RUNNER_TEMP/altstore-signing" \
+            --buildNumber="$GITHUB_RUN_NUMBER" \
+            --configuration=release_arm64 \
+            --outputBuildArtifactsPath="$RUNNER_TEMP/telegram-device-artifacts"
+
+      - name: Verify IPA before encryption
+        shell: bash
+        env:
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+        run: |
+          set -euo pipefail
+          IPA="$RUNNER_TEMP/telegram-device-artifacts/Telegram.ipa"
+          test -s "$IPA"
+          unzip -t "$IPA"
+          TMP="$RUNNER_TEMP/ipa-check"
+          mkdir -p "$TMP"
+          unzip -q "$IPA" -d "$TMP"
+          APP="$TMP/Payload/Telegram.app"
+          test -d "$APP"
+          BIN="$APP/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
+          test -s "$BIN"
+          lipo -archs "$BIN" | grep -qw arm64
+          plutil -lint "$APP/Info.plist"
+          codesign --verify --deep --strict "$APP"
+          python3 - "$APP" "$APP_BUNDLE_ID" <<'PY'
+          import pathlib,plistlib,sys
+          app=pathlib.Path(sys.argv[1])
+          expected=sys.argv[2]
+          info=plistlib.loads((app/'Info.plist').read_bytes())
+          if info.get('CFBundleIdentifier') != expected:
+              raise SystemExit('Built app bundle ID differs from the configured app ID')
+          extensions=sorted((app/'PlugIns').glob('*.appex')) if (app/'PlugIns').is_dir() else []
+          print(f"Verified arm64 iPhone app and {len(extensions)} embedded extensions")
+          for extension in extensions:
+              if not (extension/'embedded.mobileprovision').is_file():
+                  raise SystemExit(f'Missing temporary profile in {extension.name}')
+          PY
+          shasum -a 256 "$IPA" > "$RUNNER_TEMP/telegram-device-artifacts/SHA256SUMS.txt"
+          python3 - <<'PY' > "$RUNNER_TEMP/telegram-device-artifacts/BUILDINFO.json"
+          import json,subprocess
+          lock=json.load(open('UPSTREAM_LOCK.json'))
+          print(json.dumps({
+            'ios_sha':lock['ios']['sha'],
+            'android_sha':lock['android_reference']['sha'],
+            'xcode':subprocess.check_output(['xcodebuild','-version'],text=True).splitlines()[0],
+            'runner_arch':subprocess.check_output(['uname','-m'],text=True).strip(),
+            'configuration':'release_arm64',
+            'profile_source':'pinned upstream fake-codesigning, retargeted for local AltStore re-sign',
+            'apple_signed':False,
+            'device_install_verified':False,
+            'altstore_import_verified':False
+          },indent=2))
+          PY
+          rm -rf "$TMP"
+
+      - name: Encrypt IPA for this workstation
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPA="$RUNNER_TEMP/telegram-device-artifacts/Telegram.ipa"
+          ENCRYPTED="$RUNNER_TEMP/telegram-device-encrypted"
+          PASSPHRASE="$RUNNER_TEMP/ipa-encryption-passphrase"
+          mkdir -m 700 "$ENCRYPTED"
+          openssl rand -hex 32 > "$PASSPHRASE"
+          openssl enc -aes-256-cbc -salt -pbkdf2 -iter 200000 -md sha256 \
+            -in "$IPA" -out "$ENCRYPTED/Telegram.ipa.enc" -pass "file:$PASSPHRASE"
+          openssl pkeyutl -encrypt -pubin -inkey tools/ipa_artifact_encryption_public.pem \
+            -in "$PASSPHRASE" -out "$ENCRYPTED/ipa.key.enc" \
+            -pkeyopt rsa_padding_mode:oaep -pkeyopt rsa_oaep_md:sha256 -pkeyopt rsa_mgf1_md:sha256
+          openssl enc -d -aes-256-cbc -salt -pbkdf2 -iter 200000 -md sha256 \
+            -in "$ENCRYPTED/Telegram.ipa.enc" -out "$RUNNER_TEMP/ipa-roundtrip-check.ipa" -pass "file:$PASSPHRASE"
+          cmp "$IPA" "$RUNNER_TEMP/ipa-roundtrip-check.ipa"
+          shasum -a 256 "$IPA" | awk '{print $1}' > "$ENCRYPTED/IPA_SHA256.txt"
+          shasum -a 256 "$ENCRYPTED/Telegram.ipa.enc" | awk '{print $1}' > "$ENCRYPTED/CIPHERTEXT_SHA256.txt"
+          cp "$RUNNER_TEMP/telegram-device-artifacts/BUILDINFO.json" "$ENCRYPTED/BUILDINFO.json"
+          rm -f "$RUNNER_TEMP/ipa-roundtrip-check.ipa" "$IPA" "$PASSPHRASE"
+          rm -rf "$RUNNER_TEMP/altstore-signing" "$RUNNER_TEMP/signing"
+
+      - name: Upload encrypted device IPA
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ayugram-altstore-device-${{ github.sha }}
+          path: ${{ runner.temp }}/telegram-device-encrypted/
+          if-no-files-found: error
+          retention-days: 7
