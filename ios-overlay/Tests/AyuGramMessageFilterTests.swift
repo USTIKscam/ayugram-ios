@@ -18,7 +18,9 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(first.save(configuration))
         XCTAssertEqual(changedAccountKey, "ayugram.localFilters.100")
         XCTAssertEqual(first.load(), configuration)
+        XCTAssertEqual(first.loadEditedMessageLabel(), "Modified")
         XCTAssertEqual(second.load(), AyuGramLocalFilterConfiguration())
+        XCTAssertNil(second.loadEditedMessageLabel())
     }
 
     func testFiltersAreDisabledByDefault() throws {

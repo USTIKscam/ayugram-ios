@@ -131,16 +131,22 @@ def main() -> int:
             raise SystemExit("Could not find unique ChatMessageDateAndStatusNode import anchor")
         date_status_text = date_status_text.replace(anchor, anchor + "import SettingsModel\n", 1)
     old_edited_label = 'updatedDateText = "\\(arguments.presentationData.strings.Conversation_MessageEditedLabel) \\(updatedDateText)"'
-    new_edited_label = '''let customLabel = AyuGramLocalFilterStore(accountPeerId: arguments.context.account.peerId.toInt64()).load().editedMessageLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
+    new_edited_label = '''let customLabel = AyuGramLocalFilterStore(accountPeerId: arguments.context.account.peerId.toInt64()).loadEditedMessageLabel()?.trimmingCharacters(in: .whitespacesAndNewlines)
                     if let customLabel, !customLabel.isEmpty {
                         updatedDateText = "\\(customLabel) \\(updatedDateText)"
                     } else {
                         updatedDateText = "\\(arguments.presentationData.strings.Conversation_MessageEditedLabel) \\(updatedDateText)"
                     }'''
-    if "AyuGramLocalFilterStore(accountPeerId: arguments.context.account.peerId.toInt64()).load().editedMessageLabel" not in date_status_text:
-        if date_status_text.count(old_edited_label) != 1:
+    if "AyuGramLocalFilterStore(accountPeerId: arguments.context.account.peerId.toInt64()).loadEditedMessageLabel()" not in date_status_text:
+        previous_overlay_label = '''let customLabel = AyuGramLocalFilterStore(accountPeerId: arguments.context.account.peerId.toInt64()).load().editedMessageLabel
+                    let label = customLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    updatedDateText = "\\(label?.isEmpty == false ? label! : arguments.presentationData.strings.Conversation_MessageEditedLabel) \\(updatedDateText)"'''
+        if date_status_text.count(previous_overlay_label) == 1:
+            date_status_text = date_status_text.replace(previous_overlay_label, new_edited_label, 1)
+        elif date_status_text.count(old_edited_label) == 1:
+            date_status_text = date_status_text.replace(old_edited_label, new_edited_label, 1)
+        else:
             raise SystemExit("Could not find unique edited-message label insertion point")
-        date_status_text = date_status_text.replace(old_edited_label, new_edited_label, 1)
     date_status.write_text(date_status_text, encoding="utf-8", newline="\n")
 
     date_status_build = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/BUILD"

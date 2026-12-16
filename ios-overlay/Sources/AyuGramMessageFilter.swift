@@ -26,6 +26,8 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
 /// Local account-scoped persistence. The caller must pass the stable Telegram account peer id.
 /// Values are stored only on-device and are not synchronized to Telegram.
 public struct AyuGramLocalFilterStore {
+    private static let editedMessageLabelCache = NSCache<NSString, NSString>()
+
     private let defaults: UserDefaults
     private let key: String
 
@@ -42,12 +44,23 @@ public struct AyuGramLocalFilterStore {
         return configuration
     }
 
+    public func loadEditedMessageLabel() -> String? {
+        if let cached = Self.editedMessageLabelCache.object(forKey: self.key as NSString) {
+            let value = cached as String
+            return value.isEmpty ? nil : value
+        }
+        let value = self.load().editedMessageLabel ?? ""
+        Self.editedMessageLabelCache.setObject(value as NSString, forKey: self.key as NSString)
+        return value.isEmpty ? nil : value
+    }
+
     @discardableResult
     public func save(_ configuration: AyuGramLocalFilterConfiguration) -> Bool {
         guard let data = try? JSONEncoder().encode(configuration) else {
             return false
         }
         self.defaults.set(data, forKey: self.key)
+        Self.editedMessageLabelCache.setObject((configuration.editedMessageLabel ?? "") as NSString, forKey: self.key as NSString)
         NotificationCenter.default.post(name: .ayuGramLocalFilterConfigurationDidChange, object: self.key)
         return true
     }
