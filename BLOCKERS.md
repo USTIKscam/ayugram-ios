@@ -34,3 +34,5 @@
 - Simulator Bazel job выполняется более часа и сейчас занят Lean-файлом `TelegramCore/SyncCore/Proofs/History/Safety.lean`; найденные сообщения — linter warnings, не ошибки. До результата приложения ещё не дошёл, поэтому дальнейшая доступность runner зависит от завершения или 180-minute timeout текущего job.
 
 - Bazel продвинулся до `8,465 / 14,793`, компилирует TelegramUI RichTextEditor после Lean dependency. Ошибок в видимой части лога нет, интеграция AyuGram всё ещё не завершена.
+
+- 2026-12-17: GitHub job `49882308701` остаётся active более 1.5 часов в Bazel, без API conclusion. Это длительность free `xcode-27` runner, не платный сервис. Исправления кода пока невозможны без результата compile. Актуальные device/model tests на последнем source commit не прошли из-за отсутствия runner.
