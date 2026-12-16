@@ -1,0 +1,32 @@
+name: iOS AyuGram filter model tests
+
+on:
+  push:
+    paths:
+      - "ios-overlay/**"
+      - ".github/workflows/ios-filter-model-tests.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-filter-model-tests-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: macos-26
+    timeout-minutes: 10
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - name: Runner preflight
+        run: |
+          sw_vers
+          uname -m
+          xcodebuild -version
+          swift --version
+          df -h /
+      - name: Verify Swift model
+        run: swift test --package-path ios-overlay

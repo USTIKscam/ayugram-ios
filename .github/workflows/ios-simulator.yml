@@ -58,6 +58,8 @@ jobs:
           git -C ios-client -c core.longpaths=true submodule update --init --recursive
           test "$(git -C ios-client rev-parse HEAD)" = "$SHA"
           git -C ios-client submodule status --recursive
+      - name: Apply project iOS overlay
+        run: python3 tools/apply_ios_overlay.py --ios-dir ios-client
       - name: Generate private build configuration
         shell: bash
         run: python3 tools/create_build_config.py

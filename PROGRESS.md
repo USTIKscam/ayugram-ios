@@ -17,7 +17,7 @@
 - Осталось проверить повторный commit/helper-тест и фактическую установку на iPhone через AltStore Classic. IPA пока имеет временную upstream fake-подпись и не устанавливается напрямую; AltStore должен переподписать его локально. Совместимость Personal Team с 7 bundle IDs/entitlements не подтверждена.
 - AltStore source audit: re-sign implementation requires a matching provisioning profile for the app and each embedded extension. Pinned Telegram target declares six iOS extensions plus the app, with WidgetRuntime conditional. AltStore documents the free-account limit of 10 App IDs per 7 days and 3 active apps. Required App Group entitlement is used by Telegram and Share, while Wallet/Passcode paths also consult group/keychain access. Personal Team signing compatibility and actual phone install remain unverified.
 - `TG_API_ID` и `TG_API_HASH` внесены в GitHub Actions Secrets по прямому разрешению владельца. В аккаунте Telegram уже было API-приложение. `APP_BUNDLE_ID=com.ustikscam.ayugram` и `APP_URL_SCHEME=ayugram` сохранены как Actions variables. Bundle ID выбран по GitHub-имени владельца как временное уникальное значение.
-- Симуляторный и физический workflows разделены. IPA, simulator install, запуск на iPhone и AltStore импорт пока не подтверждены.
+- Пользователь сообщил, что IPA установился через AltServer, но приложение выглядит как обычный Telegram и в нём нет AyuGram-настроек. Это ожидаемо для сборки с неизменённого upstream SHA. Установка подтверждена сообщением пользователя, проверка cold launch и подписи системными данными пока отсутствует.
 
 ## Аудит Android
 
@@ -25,11 +25,14 @@
 - Проверен поиск всех 28 объявленных boolean-полей `AyuConfig` по Java-коду: у каждого найдено хотя бы одно внешнее квалифицированное использование. Трассировка экрана настроек выявила баг ключа WAL: экран сохраняет `WALMode`, загрузчик читает `walMode`. Это отмечено в `docs/ANDROID_FEATURES.csv`.
 - Проверены взаимодействия основных экранов настроек. Уточнены взаимные ограничения Ghost Mode, очистка флагов AyuState, пять областей сохранения медиа, destructive debug-действия базы и раздел AyuSync. Трассировка AyuFilter подтвердила call sites в диалогах, чате и DownloadController. Для каналов фильтр применяется даже при выключенном regexFiltersInChats, отдельного исключения рекламных сообщений в predicate не найдено. Подробности записаны в docs/SCREEN_MAP.md и docs/ANDROID_SOURCE_AUDIT.md.
 - Пути всех 52 Android-файлов LICENSE/NOTICE/COPYING сверены с деревом. По заголовкам исправлены ошибочные метки AyuGram4A LICENSE и FFmpeg COPYING.GPLv2 на GPL-2.0, ExoPlayer COPYING.FDL — на GFDL-1.2. Для G.722 сохранён ручной разбор компонента CMU 1993. Proprietary submodule не включён в checkout и портирование.
-- Кросс-платформенные функции приложения ещё не портировались. Базовая сборка Telegram-iOS должна пройти до начала портирования.
+- 2026-12-16: начат первый разрешённый порт A09 — локальные regex-фильтры. Добавлен отдельный Swift-модуль с компиляцией шаблонов, границами ресурсов, тестами семантики multiline/case и явным исключением sponsored messages. Интеграции с экраном настроек, account-scoped storage и message-rendering пока нет, поэтому функция остаётся `NOT_IMPLEMENTED`.
+- Добавлен `ios-overlay` как канонический слой проекта поверх закреплённого upstream checkout. `tools/apply_ios_overlay.py` проверяет точный Telegram SHA и добавляет модель/тесты в существующий `SettingsModel`; iOS workflows применяют overlay перед сборкой. Отдельный `ios-filter-model-tests.yml` запускает Foundation/XCTest package на стандартном GitHub `macos-26` runner.
+- Проверено локально: `python tools/apply_ios_overlay.py --ios-dir ios-client` — exit 0; `python tools/audit_android.py` — exit 0, 33 ключа сверены; `python -m pytest tools/tests -q` — exit 0, 4 tests passed; `python -m py_compile tools/apply_ios_overlay.py` — exit 0. Swift/XCTest и iOS/Bazel build пока не запускались: локальная среда Windows/Kali WSL не содержит Swift/Xcode. Новый macOS workflow создан, его результат ещё не получен.
 
 ## Следующие этапы
 
-1. Запустить новый AltStore device workflow на бесплатном публичном `xcode-27` runner и исправлять ошибки до получения зашифрованного IPA.
-2. Импортировать IPA через AltStore Classic на целевой iPhone и проверить подпись, запуск и базовый вход.
-3. После прохождения baseline начать ограниченное портирование, учитывая выводы Android-аудита.
-4. Обновлять этот файл и `BLOCKERS.md` после каждого проверенного этапа.
+1. Выполнить Swift/XCTest workflow, устранить ошибки фильтр-модели.
+2. Интегрировать account-scoped настройки и нативный экран AyuGram в iOS Settings.
+3. Подключить фильтр к обработке обычных chat messages, сохранив sponsored messages и серверную семантику.
+4. Сверить все функции из полного Android source ledger; переносить допустимые функции отдельно, с тестами и обновлением IPA.
+5. Повторно собрать и установить уже функционально изменённый IPA; текущая установленная сборка — baseline Telegram.

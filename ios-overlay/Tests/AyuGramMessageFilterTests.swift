@@ -1,0 +1,68 @@
+import XCTest
+@testable import AyuGramFilterModel
+
+final class AyuGramMessageFilterTests: XCTestCase {
+    func testFiltersAreDisabledByDefault() throws {
+        let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["spoiler"]))
+        XCTAssertFalse(filter.shouldHideMessage(text: "spoiler", isSponsoredMessage: false))
+    }
+
+    func testMatchesCaseInsensitivelyAcrossLines() throws {
+        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, patterns: ["^secret$"])
+        let filter = try AyuGramMessageFilter(configuration: configuration)
+        XCTAssertTrue(filter.shouldHideMessage(text: "first line\nSECRET\nlast line", isSponsoredMessage: false))
+    }
+
+    func testHonorsCaseSensitivityAndChatScope() throws {
+        let sensitive = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["secret"]))
+        XCTAssertFalse(sensitive.shouldHideMessage(text: "SECRET", isSponsoredMessage: false))
+        XCTAssertTrue(sensitive.shouldHideMessage(text: "secret", isSponsoredMessage: false))
+
+        let previewsOnly = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: false, patterns: ["secret"]))
+        XCTAssertFalse(previewsOnly.shouldHideMessage(text: "secret", isSponsoredMessage: false))
+    }
+
+    func testSponsoredMessagesAlwaysRemainVisible() throws {
+        let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, patterns: [".*"]))
+        XCTAssertFalse(filter.shouldHideMessage(text: "matching sponsored text", isSponsoredMessage: true))
+        XCTAssertTrue(filter.shouldHideMessage(text: "matching ordinary text", isSponsoredMessage: false))
+    }
+
+    func testRejectsInvalidAndUnsafeExpressions() {
+        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["("]))) { error in
+            XCTAssertEqual(error as? AyuGramLocalFilterError, .invalidPattern)
+        }
+        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["(.+)+"]))) { error in
+            XCTAssertEqual(error as? AyuGramLocalFilterError, .unsafePattern)
+        }
+        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["(a|aa)+"]))) { error in
+            XCTAssertEqual(error as? AyuGramLocalFilterError, .unsafePattern)
+        }
+        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["\\1"]))) { error in
+            XCTAssertEqual(error as? AyuGramLocalFilterError, .unsafePattern)
+        }
+    }
+
+    func testAllowsNonGreedyPatternsWithoutNestedRepetition() throws {
+        let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, patterns: ["a.+?b"]))
+        XCTAssertTrue(filter.shouldHideMessage(text: "a text b", isSponsoredMessage: false))
+    }
+
+    func testBoundsPatternCountLengthAndMessageLength() throws {
+        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: Array(repeating: "x", count: 33)))) { error in
+            XCTAssertEqual(error as? AyuGramLocalFilterError, .tooManyPatterns)
+        }
+        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: [String(repeating: "x", count: 129)]))) { error in
+            XCTAssertEqual(error as? AyuGramLocalFilterError, .patternTooLong)
+        }
+
+        let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, patterns: ["x"]))
+        XCTAssertFalse(filter.shouldHideMessage(text: "x" + String(repeating: "a", count: 4096), isSponsoredMessage: false))
+    }
+
+    func testRejectsEmptyPatterns() {
+        XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: [""]))) { error in
+            XCTAssertEqual(error as? AyuGramLocalFilterError, .emptyPattern)
+        }
+    }
+}

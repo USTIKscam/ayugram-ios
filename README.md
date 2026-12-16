@@ -4,15 +4,16 @@ This project tracks the implementation, source audit, and reproducible CI config
 
 ## Build status
 
-No application changes have passed the upstream baseline build gate yet. See [PROGRESS.md](PROGRESS.md), [BLOCKERS.md](BLOCKERS.md), and [docs/BUILD.md](docs/BUILD.md).
+The upstream baseline device IPA was built and the user reported installing it on an iPhone. It was still ordinary Telegram. The AyuGram port is in progress. See [PROGRESS.md](PROGRESS.md), [BLOCKERS.md](BLOCKERS.md), and [docs/BUILD.md](docs/BUILD.md).
 
 ## Workflows
 
 - `Source audit` runs on manually requested CI only and verifies the Android preference source ledger.
 - `iOS Simulator baseline` manually builds the pinned upstream baseline for the iOS Simulator.
 - `iOS device IPA` manually builds a device IPA using owner-supplied signing assets. It is not automatically released or published.
+- `iOS AyuGram filter model tests` runs the Foundation-only filter unit tests on a standard GitHub-hosted macOS runner.
 
-The macOS workflows use GitHub-hosted `xcode-27` runners. Private-repository compute may consume included billing allowance or incur charges. Do not dispatch them until the repository owner has reviewed the available budget.
+The app build workflows use GitHub-hosted `xcode-27` runners. The small model test workflow uses standard `macos-26`. For a public repository, standard hosted-runner usage follows GitHub's current public-repository policy. Do not select paid larger runners.
 
 ## Configuration
 

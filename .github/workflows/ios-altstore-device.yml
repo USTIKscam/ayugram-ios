@@ -58,6 +58,9 @@ jobs:
           test "$(git -C ios-client rev-parse HEAD)" = "$SHA"
           git -C ios-client submodule status --recursive
 
+      - name: Apply project iOS overlay
+        run: python3 tools/apply_ios_overlay.py --ios-dir ios-client
+
       - name: Create temporary profiles for local re-signing
         shell: bash
         env:

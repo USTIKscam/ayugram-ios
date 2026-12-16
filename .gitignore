@@ -5,6 +5,8 @@
 *.mobileprovision
 *.p12
 *.cer
+__pycache__/
+*.py[cod]
 *-private.pem
 .local-secrets/
 .env
