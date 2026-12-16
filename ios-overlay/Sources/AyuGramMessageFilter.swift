@@ -1,5 +1,9 @@
 import Foundation
 
+public extension Notification.Name {
+    static let ayuGramLocalFilterConfigurationDidChange = Notification.Name("AyuGramLocalFilterConfigurationDidChange")
+}
+
 /// Local-only AyuGram-compatible message filters. This model never changes Telegram server state.
 public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var isEnabled: Bool
@@ -40,6 +44,7 @@ public struct AyuGramLocalFilterStore {
             return false
         }
         self.defaults.set(data, forKey: self.key)
+        NotificationCenter.default.post(name: .ayuGramLocalFilterConfigurationDidChange, object: self.key)
         return true
     }
 }

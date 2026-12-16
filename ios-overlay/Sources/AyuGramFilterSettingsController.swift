@@ -1,0 +1,182 @@
+import Foundation
+import UIKit
+import Display
+import SwiftSignalKit
+import TelegramCore
+import TelegramPresentationData
+import ItemListUI
+import AccountContext
+import SettingsModel
+
+func ayuGramFilterString(_ english: String, _ russian: String) -> String {
+    return Locale.preferredLanguages.first?.hasPrefix("ru") == true ? russian : english
+}
+
+private struct AyuGramFilterSettingsState: Equatable {
+    var configuration: AyuGramLocalFilterConfiguration
+}
+
+private final class AyuGramFilterSettingsArguments {
+    let update: ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void
+    let editPattern: (Int?) -> Void
+
+    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void) {
+        self.update = update
+        self.editPattern = editPattern
+    }
+}
+
+private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
+    case enabled(Bool)
+    case chats(Bool)
+    case caseInsensitive(Bool)
+    case pattern(Int, String)
+    case add
+    case explanation(String)
+
+    var section: ItemListSectionId { 0 }
+
+    var stableId: Int {
+        switch self {
+        case .enabled: return 0
+        case .chats: return 1
+        case .caseInsensitive: return 2
+        case let .pattern(index, _): return 100 + index
+        case .add: return 1000
+        case .explanation: return 1001
+        }
+    }
+
+    static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
+        switch (lhs, rhs) {
+        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)):
+            return a == b
+        case let (.pattern(ai, ap), .pattern(bi, bp)):
+            return ai == bi && ap == bp
+        case (.add, .add): return true
+        case let (.explanation(a), .explanation(b)): return a == b
+        default: return false
+        }
+    }
+
+    static func < (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
+        lhs.stableId < rhs.stableId
+    }
+
+    func item(presentationData: ItemListPresentationData, arguments: Any) -> ListViewItem {
+        let arguments = arguments as! AyuGramFilterSettingsArguments
+        switch self {
+        case let .enabled(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Enable message filters", "Включить фильтры сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.isEnabled = value }
+            })
+        case let .chats(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Filter messages in chats", "Фильтровать сообщения в чатах"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.filterChatMessages = value }
+            })
+        case let .caseInsensitive(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Case-insensitive matching", "Без учёта регистра"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.caseInsensitive = value }
+            })
+        case let .pattern(index, pattern):
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Filter \(index + 1)", "Фильтр \(index + 1)"), label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+                arguments.editPattern(index)
+            })
+        case .add:
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Add regular expression", "Добавить регулярное выражение"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
+                arguments.editPattern(nil)
+            })
+        case let .explanation(text):
+            return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        }
+    }
+}
+
+private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterConfiguration) -> [AyuGramFilterSettingsEntry] {
+    var entries: [AyuGramFilterSettingsEntry] = [
+        .enabled(configuration.isEnabled),
+        .chats(configuration.filterChatMessages),
+        .caseInsensitive(configuration.caseInsensitive)
+    ]
+    for (index, pattern) in configuration.patterns.enumerated() {
+        entries.append(.pattern(index, pattern))
+    }
+    if configuration.patterns.count < 32 {
+        entries.append(.add)
+    }
+    entries.append(.explanation(ayuGramFilterString("Filters are stored only on this device for this account. Sponsored messages are always kept visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры хранятся только на этом устройстве отдельно для аккаунта. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
+    return entries
+}
+
+public func ayuGramFilterSettingsController(context: AccountContext) -> ViewController {
+    let store = AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64())
+    let initialState = AyuGramFilterSettingsState(configuration: store.load())
+    let statePromise = ValuePromise(initialState, ignoreRepeated: true)
+    let stateValue = Atomic(value: initialState)
+    let updateState: ((AyuGramFilterSettingsState) -> AyuGramFilterSettingsState) -> Void = { f in
+        statePromise.set(stateValue.modify(f))
+    }
+
+    var editPatternImpl: ((Int?) -> Void)?
+    let arguments = AyuGramFilterSettingsArguments(update: { update in
+        updateState { state in
+            var state = state
+            update(&state.configuration)
+            _ = store.save(state.configuration)
+            return state
+        }
+    }, editPattern: { index in
+        editPatternImpl?(index)
+    })
+
+    let signal = combineLatest(context.sharedContext.presentationData, statePromise.get())
+    |> deliverOnMainQueue
+    |> map { presentationData, state -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let controllerState = ItemListControllerState(presentationData: ItemListPresentationData(presentationData), title: .text("AyuGram"), leftNavigationButton: nil, rightNavigationButton: nil, backNavigationButton: ItemListBackButton(title: presentationData.strings.Common_Back), animateChanges: false)
+        let listState = ItemListNodeState(presentationData: ItemListPresentationData(presentationData), entries: ayuGramFilterSettingsEntries(state.configuration), style: .blocks, animateChanges: true)
+        return (controllerState, (listState, arguments))
+    }
+    let controller = ItemListController(context: context, state: signal)
+    editPatternImpl = { [weak controller] index in
+        guard let controller else { return }
+        let current = stateValue.with { $0.configuration }
+        let alert = UIAlertController(title: index == nil ? ayuGramFilterString("Add filter", "Добавить фильтр") : ayuGramFilterString("Edit filter", "Изменить фильтр"), message: ayuGramFilterString("Enter a regular expression. Unsafe patterns are rejected.", "Введите регулярное выражение. Небезопасные шаблоны отклоняются."), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = ayuGramFilterString("Regular expression", "Регулярное выражение")
+            if let index, current.patterns.indices.contains(index) {
+                field.text = current.patterns[index]
+            }
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+        }
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Save", "Сохранить"), style: .default, handler: { _ in
+            guard let text = alert.textFields?.first?.text else { return }
+            var updated = stateValue.with { $0.configuration }
+            if let index, updated.patterns.indices.contains(index) {
+                updated.patterns[index] = text
+            } else if updated.patterns.count < 32 {
+                updated.patterns.append(text)
+            }
+            do {
+                _ = try AyuGramMessageFilter(configuration: updated)
+                _ = store.save(updated)
+                updateState { AyuGramFilterSettingsState(configuration: updated) }
+            } catch {
+                let errorAlert = UIAlertController(title: ayuGramFilterString("Filter not saved", "Фильтр не сохранён"), message: ayuGramFilterString("This expression is invalid, empty, or outside the supported safe subset.", "Выражение пустое, некорректное или не входит в поддерживаемый безопасный набор."), preferredStyle: .alert)
+                errorAlert.addAction(UIAlertAction(title: "OK", style: .default))
+                controller.present(errorAlert, animated: true)
+            }
+        }))
+        if let index, current.patterns.indices.contains(index) {
+            alert.addAction(UIAlertAction(title: ayuGramFilterString("Delete", "Удалить"), style: .destructive, handler: { _ in
+                var updated = stateValue.with { $0.configuration }
+                updated.patterns.remove(at: index)
+                _ = store.save(updated)
+                updateState { AyuGramFilterSettingsState(configuration: updated) }
+            }))
+        }
+        controller.present(alert, animated: true)
+    }
+    return controller
+}

@@ -18,6 +18,22 @@ FILES = (
     (OVERLAY / "Sources/AyuGramMessageFilter.swift", DESTINATION / "Sources/AyuGramMessageFilter.swift"),
     (OVERLAY / "Tests/AyuGramMessageFilterTests.swift", DESTINATION / "Tests/AyuGramMessageFilterTests.swift"),
 )
+SCREEN_SOURCE = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/AyuGramFilterSettingsController.swift")
+SCREEN_OVERLAY = OVERLAY / "Sources/AyuGramFilterSettingsController.swift"
+HISTORY_SOURCE = Path("submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift")
+HISTORY_IMPORT = "import SettingsModel\n"
+HISTORY_FILTER_SETUP = """    let localMessageFilter: AyuGramMessageFilter? = {
+        guard localFilterConfiguration.isEnabled, localFilterConfiguration.filterChatMessages else {
+            return nil
+        }
+        return try? AyuGramMessageFilter(configuration: localFilterConfiguration)
+    }()
+"""
+HISTORY_FILTER_CALL = """        if let localMessageFilter,
+           localMessageFilter.shouldHideMessage(text: message.text, isSponsoredMessage: message.adAttribute != nil) {
+            continue loop
+        }
+"""
 
 
 def main() -> int:
@@ -42,6 +58,128 @@ def main() -> int:
             raise SystemExit(f"Refusing to overwrite differing source: {destination}")
         shutil.copyfile(source, destination)
         print(f"Applied {source.relative_to(ROOT)} -> {relative_destination}")
+
+    history_path = checkout / HISTORY_SOURCE
+    history = history_path.read_text(encoding="utf-8")
+    if HISTORY_IMPORT.strip() not in history:
+        anchor = "import TelegramStringFormatting\n"
+        if anchor not in history:
+            raise SystemExit(f"Could not find import anchor in {HISTORY_SOURCE}")
+        history = history.replace(anchor, anchor + HISTORY_IMPORT, 1)
+
+    signature_anchor = "    pinToTopStableId: EngineMessage.StableId?\n) -> ([ChatHistoryEntry], ChatHistoryEntriesForViewState) {\n"
+    if "localFilterConfiguration: AyuGramLocalFilterConfiguration" not in history:
+        if history.count(signature_anchor) != 1:
+            raise SystemExit(f"Could not find function signature anchor in {HISTORY_SOURCE}")
+        history = history.replace(signature_anchor, "    pinToTopStableId: EngineMessage.StableId?,\n    localFilterConfiguration: AyuGramLocalFilterConfiguration\n) -> ([ChatHistoryEntry], ChatHistoryEntriesForViewState) {\n", 1)
+
+    if "let localMessageFilter: AyuGramMessageFilter?" not in history:
+        anchor = "    var count = 0\n"
+        if history.count(anchor) != 1:
+            raise SystemExit(f"Expected one message-count anchor in {HISTORY_SOURCE}")
+        history = history.replace(anchor, HISTORY_FILTER_SETUP + "\n" + anchor, 1)
+
+    if "localMessageFilter.shouldHideMessage" not in history:
+        anchor = "        if pendingRemovedMessages.contains(message.id) {\n            continue\n        }\n"
+        if history.count(anchor) != 1:
+            raise SystemExit(f"Expected one pending-removal anchor in {HISTORY_SOURCE}")
+        history = history.replace(anchor, HISTORY_FILTER_CALL + "\n" + anchor, 1)
+
+    history_path.write_text(history, encoding="utf-8", newline="\n")
+    print(f"Integrated local message filtering in {HISTORY_SOURCE}")
+
+    history_node = checkout / "submodules/TelegramUI/Sources/ChatHistoryListNode.swift"
+    history_node_text = history_node.read_text(encoding="utf-8")
+    if "import SettingsModel\n" not in history_node_text:
+        anchor = "import Postbox\n"
+        if history_node_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique ChatHistoryListNode import anchor")
+        history_node_text = history_node_text.replace(anchor, anchor + "import SettingsModel\n", 1)
+    if "AyuGramLocalFilterStore(accountPeerId:" not in history_node_text:
+        anchor = "        let historyViewTransitionDisposable = (combineLatest(queue: messageViewQueue,\n"
+        if history_node_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique chat history transition anchor")
+        setup = """        let localFilterStore = AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64())
+        let localFilterConfiguration: Signal<AyuGramLocalFilterConfiguration, NoError> = Signal { subscriber in
+            subscriber.putNext(localFilterStore.load())
+            let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: nil) { _ in
+                subscriber.putNext(localFilterStore.load())
+            }
+            return ActionDisposable {
+                NotificationCenter.default.removeObserver(observer)
+            }
+        }
+
+"""
+        history_node_text = history_node_text.replace(anchor, setup + anchor, 1)
+
+    if "localFilterConfiguration |> debug_measureTimeToFirstEvent" not in history_node_text:
+        anchor = "            historyViewUpdate |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_historyViewUpdate\"),\n"
+        if history_node_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique history update signal in transition")
+        history_node_text = history_node_text.replace(anchor, anchor + "            localFilterConfiguration |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_ayuGramFilters\"),\n", 1)
+
+    if "let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers" in history_node_text and "ayuGramFilterConfiguration" not in history_node_text:
+        anchor = ") |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_firstChatHistoryTransition\")).startStrict(next: { [weak self] update, chatPresentationData, selectedMessages, updatingMedia, networkType, preferredStoryHighQuality, animatedEmojiAndGiftStickers, additionalAnimatedEmojiStickers, customChannelDiscussionReadState, customThreadOutgoingReadState, availableReactions, availableMessageEffects, savedMessageTags, defaultReaction, accountPeer, accountCountry, suggestAudioTranscription, promises, topicAuthorId, translationState, maxReadStoryId, recommendedChannels, audioTranscriptionTrial, chatThemes, deviceContactsNumbers, contentSettings in\n"
+        if history_node_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique transition closure parameter list")
+        replacement = anchor.replace("update, chatPresentationData", "update, localFilterConfiguration, chatPresentationData")
+        history_node_text = history_node_text.replace(anchor, replacement, 1)
+        history_node_text = history_node_text.replace("let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", "let ayuGramFilterConfiguration = localFilterConfiguration\n            let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", 1)
+
+    if "localFilterConfiguration: ayuGramFilterConfiguration" not in history_node_text:
+        anchor = "                    pinToTopStableId: pinToTopStableId\n                )\n"
+        if history_node_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique chat history filter call")
+        history_node_text = history_node_text.replace(anchor, "                    pinToTopStableId: pinToTopStableId,\n                    localFilterConfiguration: ayuGramFilterConfiguration\n                )\n", 1)
+
+    history_node.write_text(history_node_text, encoding="utf-8", newline="\n")
+
+    if not SCREEN_OVERLAY.is_file():
+        raise SystemExit(f"Missing overlay file: {SCREEN_OVERLAY}")
+    screen_path = checkout / SCREEN_SOURCE
+    screen_path.parent.mkdir(parents=True, exist_ok=True)
+    if screen_path.exists() and screen_path.read_bytes() != SCREEN_OVERLAY.read_bytes() and not args.force:
+        raise SystemExit(f"Refusing to overwrite differing source: {screen_path}")
+    shutil.copyfile(SCREEN_OVERLAY, screen_path)
+
+    peer_info = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift"
+    peer_info_text = peer_info.read_text(encoding="utf-8")
+    if "    case ayuGramFilters\n" not in peer_info_text:
+        anchor = "    case dataAndStorage\n"
+        if peer_info_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique PeerInfoSettingsSection insertion point")
+        peer_info_text = peer_info_text.replace(anchor, anchor + "    case ayuGramFilters\n", 1)
+        peer_info.write_text(peer_info_text, encoding="utf-8", newline="\n")
+
+    actions = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift"
+    actions_text = actions.read_text(encoding="utf-8")
+    if "case .ayuGramFilters:" not in actions_text:
+        anchor = "        case .dataAndStorage:\n            push(dataAndStorageController(context: self.context))\n"
+        if actions_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique settings action insertion point")
+        actions_text = actions_text.replace(anchor, anchor + "        case .ayuGramFilters:\n            push(ayuGramFilterSettingsController(context: self.context))\n", 1)
+        actions.write_text(actions_text, encoding="utf-8", newline="\n")
+
+    settings_items = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift"
+    settings_text = settings_items.read_text(encoding="utf-8")
+    if "interaction.openSettings(.ayuGramFilters)" not in settings_text:
+        anchor = "    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_ChatSettings, icon: PresentationResourcesSettings.dataAndStorage, action: {\n        interaction.openSettings(.dataAndStorage)\n    }))\n"
+        if settings_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique legacy Settings row insertion point")
+        row = "    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 7, text: ayuGramFilterString(\"AyuGram Filters\", \"Фильтры AyuGram\"), icon: PresentationResourcesSettings.security, action: {\n        interaction.openSettings(.ayuGramFilters)\n    }))\n"
+        settings_items.write_text(settings_text.replace(anchor, anchor + row, 1), encoding="utf-8", newline="\n")
+
+    build = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/BUILD"
+    build_text = build.read_text(encoding="utf-8")
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in build_text:
+        anchor = '        "//submodules/SettingsUI",\n'
+        if build_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique PeerInfoScreen dependency insertion point")
+        build.write_text(build_text.replace(anchor, dependency + anchor, 1), encoding="utf-8", newline="\n")
+
+    print(f"Added AyuGram filter settings screen in {SCREEN_SOURCE}")
     return 0
 
 
