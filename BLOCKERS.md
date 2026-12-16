@@ -20,3 +20,5 @@
 - Device IPA run `49885182173` на текущем overlay SHA `0823e8d` завершился без job start из-за недоступного hosted runner (`The job was not acquired by Runner of type hosted even after multiple attempts`). Артефакта и build logs нет. XCTest `49885062488` был cancelled до начала job. Это инфраструктурный статус, не результат компиляции; потребуется повтор после долгого simulator run.
 
 - Simulator Bazel сейчас `5,508 / 14,793` actions. Долгое выполнение third-party multimedia toolchain продолжается без ошибки, но source integration tests не достигнуты.
+
+- Simulator job остаётся активным и прогрессирует: `6,082 / 14,793` actions, текущий этап — upstream FFmpeg. До overlay compile и проверки package ещё не дошёл.
