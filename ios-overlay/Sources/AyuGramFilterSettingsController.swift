@@ -19,10 +19,12 @@ private struct AyuGramFilterSettingsState: Equatable {
 private final class AyuGramFilterSettingsArguments {
     let update: ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void
     let editPattern: (Int?) -> Void
+    let editEditedMessageLabel: () -> Void
 
-    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void) {
+    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void) {
         self.update = update
         self.editPattern = editPattern
+        self.editEditedMessageLabel = editEditedMessageLabel
     }
 }
 
@@ -30,6 +32,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case enabled(Bool)
     case chats(Bool)
     case caseInsensitive(Bool)
+    case editedMessageLabel(String)
     case pattern(Int, String)
     case add
     case explanation(String)
@@ -41,6 +44,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .enabled: return 0
         case .chats: return 1
         case .caseInsensitive: return 2
+        case .editedMessageLabel: return 3
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
         case .explanation: return 1001
@@ -50,6 +54,8 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
         switch (lhs, rhs) {
         case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)):
+            return a == b
+        case let (.editedMessageLabel(a), .editedMessageLabel(b)):
             return a == b
         case let (.pattern(ai, ap), .pattern(bi, bp)):
             return ai == bi && ap == bp
@@ -82,6 +88,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Filter \(index + 1)", "Фильтр \(index + 1)"), label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.editPattern(index)
             })
+        case let .editedMessageLabel(value):
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Edited message label", "Метка изменённого сообщения"), label: value.isEmpty ? ayuGramFilterString("Telegram default", "По умолчанию Telegram") : value, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+                arguments.editEditedMessageLabel()
+            })
         case .add:
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Add regular expression", "Добавить регулярное выражение"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
                 arguments.editPattern(nil)
@@ -98,6 +108,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
         .chats(configuration.filterChatMessages),
         .caseInsensitive(configuration.caseInsensitive)
     ]
+    entries.append(.editedMessageLabel(configuration.editedMessageLabel ?? ""))
     for (index, pattern) in configuration.patterns.enumerated() {
         entries.append(.pattern(index, pattern))
     }
@@ -118,6 +129,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
     }
 
     var editPatternImpl: ((Int?) -> Void)?
+    var editEditedMessageLabelImpl: (() -> Void)?
     let arguments = AyuGramFilterSettingsArguments(update: { update in
         updateState { state in
             var state = state
@@ -127,6 +139,8 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         }
     }, editPattern: { index in
         editPatternImpl?(index)
+    }, editEditedMessageLabel: {
+        editEditedMessageLabelImpl?()
     })
 
     let signal = combineLatest(context.sharedContext.presentationData, statePromise.get())
@@ -137,6 +151,32 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         return (controllerState, (listState, arguments))
     }
     let controller = ItemListController(context: context, state: signal)
+    editEditedMessageLabelImpl = { [weak controller] in
+        guard let controller else { return }
+        let current = stateValue.with { $0.configuration }
+        let alert = UIAlertController(title: ayuGramFilterString("Edited message label", "Метка изменённого сообщения"), message: ayuGramFilterString("Leave empty to use Telegram's localized label. The value is stored only on this device for this account.", "Оставьте поле пустым, чтобы использовать подпись Telegram. Значение хранится только на этом устройстве отдельно для аккаунта."), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = ayuGramFilterString("Edited", "Изменено")
+            field.text = current.editedMessageLabel
+            field.autocapitalizationType = .sentences
+            field.autocorrectionType = .default
+        }
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Save", "Сохранить"), style: .default, handler: { _ in
+            let text = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard text.count <= 32 else {
+                let errorAlert = UIAlertController(title: ayuGramFilterString("Label not saved", "Метка не сохранена"), message: ayuGramFilterString("The label must be 32 characters or fewer.", "Метка должна содержать не более 32 символов."), preferredStyle: .alert)
+                errorAlert.addAction(UIAlertAction(title: "OK", style: .default))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { controller.present(errorAlert, animated: true) }
+                return
+            }
+            var updated = stateValue.with { $0.configuration }
+            updated.editedMessageLabel = text.isEmpty ? nil : text
+            _ = store.save(updated)
+            updateState { AyuGramFilterSettingsState(configuration: updated) }
+        }))
+        controller.present(alert, animated: true)
+    }
     editPatternImpl = { [weak controller] index in
         guard let controller else { return }
         let current = stateValue.with { $0.configuration }

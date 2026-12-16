@@ -8,7 +8,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let first = AyuGramLocalFilterStore(accountPeerId: 100, defaults: defaults)
         let second = AyuGramLocalFilterStore(accountPeerId: 200, defaults: defaults)
-        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"])
+        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified")
         var changedAccountKey: String?
         let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: nil) { notification in
             changedAccountKey = notification.object as? String

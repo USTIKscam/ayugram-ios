@@ -10,12 +10,16 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var filterChatMessages: Bool
     public var caseInsensitive: Bool
     public var patterns: [String]
+    /// Optional per-account replacement for Telegram's localized edited-message marker.
+    /// An empty or nil value keeps Telegram's built-in localized label.
+    public var editedMessageLabel: String?
 
-    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = []) {
+    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil) {
         self.isEnabled = isEnabled
         self.filterChatMessages = filterChatMessages
         self.caseInsensitive = caseInsensitive
         self.patterns = patterns
+        self.editedMessageLabel = editedMessageLabel
     }
 }
 

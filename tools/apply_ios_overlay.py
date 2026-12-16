@@ -123,6 +123,35 @@ def main() -> int:
 
     history_node.write_text(history_node_text, encoding="utf-8", newline="\n")
 
+    date_status = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift"
+    date_status_text = date_status.read_text(encoding="utf-8")
+    if "import SettingsModel\n" not in date_status_text:
+        anchor = "import AccountContext\n"
+        if date_status_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique ChatMessageDateAndStatusNode import anchor")
+        date_status_text = date_status_text.replace(anchor, anchor + "import SettingsModel\n", 1)
+    old_edited_label = 'updatedDateText = "\\(arguments.presentationData.strings.Conversation_MessageEditedLabel) \\(updatedDateText)"'
+    new_edited_label = '''let customLabel = AyuGramLocalFilterStore(accountPeerId: arguments.context.account.peerId.toInt64()).load().editedMessageLabel?.trimmingCharacters(in: .whitespacesAndNewlines)
+                    if let customLabel, !customLabel.isEmpty {
+                        updatedDateText = "\\(customLabel) \\(updatedDateText)"
+                    } else {
+                        updatedDateText = "\\(arguments.presentationData.strings.Conversation_MessageEditedLabel) \\(updatedDateText)"
+                    }'''
+    if "AyuGramLocalFilterStore(accountPeerId: arguments.context.account.peerId.toInt64()).load().editedMessageLabel" not in date_status_text:
+        if date_status_text.count(old_edited_label) != 1:
+            raise SystemExit("Could not find unique edited-message label insertion point")
+        date_status_text = date_status_text.replace(old_edited_label, new_edited_label, 1)
+    date_status.write_text(date_status_text, encoding="utf-8", newline="\n")
+
+    date_status_build = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/BUILD"
+    date_status_build_text = date_status_build.read_text(encoding="utf-8")
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in date_status_build_text:
+        anchor = '        "//submodules/AccountContext",\n'
+        if date_status_build_text.count(anchor) != 1:
+            raise SystemExit("Could not find unique date/status SettingsModel dependency insertion point")
+        date_status_build.write_text(date_status_build_text.replace(anchor, anchor + dependency, 1), encoding="utf-8", newline="\n")
+
     if not SCREEN_OVERLAY.is_file():
         raise SystemExit(f"Missing overlay file: {SCREEN_OVERLAY}")
     screen_path = checkout / SCREEN_SOURCE
