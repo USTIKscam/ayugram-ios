@@ -69,6 +69,25 @@ jobs:
           APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
           TELEGRAM_SOURCE: ios-client
           BUILD_CONFIG_PATH: ${{ runner.temp }}/telegram-build-config.json
+      - name: Apply simulator provisioning flag to pinned Make.py
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          path = Path('ios-client/build-system/Make/Make.py')
+          source = path.read_text(encoding='utf-8')
+          anchor = '    bazel_command_line.invoke_build()\n'
+          replacement = (
+              "    if arguments.configuration in ('debug_sim_arm64', 'release_sim_arm64'):\n"
+              "        bazel_command_line.set_disable_provisioning_profiles()\n"
+              + anchor
+          )
+          if source.count(anchor) != 1:
+              raise SystemExit('Pinned Make.py build hook changed; review before applying the simulator-only profile flag')
+          path.write_text(source.replace(anchor, replacement), encoding='utf-8')
+          print('Enabled the pinned Bazel simulator disableProvisioningProfiles flag for simulator targets only')
+          PY
       - name: Build simulator baseline
         shell: bash
         run: |

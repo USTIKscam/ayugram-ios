@@ -1,6 +1,6 @@
 # Текущие блокеры
 
-- **Simulator baseline выполняется**. Workflow `iOS Simulator baseline`, run `49757160194`, прошёл preflight на macOS 27.0.1 / Xcode 27.1 / Simulator SDK 27.1. На последней проверке шаг загрузки Telegram-iOS и рекурсивных подмодулей ещё выполнялся. Baseline gate не пройден до успешной сборки и проверки артефакта.
+- **Simulator baseline пока не пройден**. Run `49757160194` прошёл preflight, скачал точный checkout и сгенерировал конфигурацию, затем Bazel остановился на отсутствии `NotificationContent.mobileprovision`. Корень ошибки — upstream Make.py для команды `build` не вызывает предусмотренный setter `disableProvisioningProfiles` для Simulator. Workflow исправлен локальным runner-only патчем, ждёт повторного запуска и проверки.
 - **Отдельный API ID создавать нельзя**: Telegram Core показал существующее приложение аккаунта и предупреждение, что аккаунту доступен один `api_id`. Его реквизиты настроены для workflow. Секреты не находятся в git.
 - **Bundle ID временный**: Actions variable выставлена в `com.ustikscam.ayugram`, URL scheme — `ayugram`. Для физической установки bundle ID должен совпасть с профилями подписи.
 - **Подпись физического устройства**: в GitHub пока нет `APPLE_TEAM_ID` и допустимого набора сертификата/provisioning profiles (`SIGNING_BUNDLE_BASE64`). Не создавать тестовые профили и не публиковать подпись.
