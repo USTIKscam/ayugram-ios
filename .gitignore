@@ -1,0 +1,9 @@
+# Generated files, source checkouts and secrets
+/ios-client/
+/android-reference/
+.build-config.json
+*.mobileprovision
+*.p12
+*.cer
+.env
+.env.*

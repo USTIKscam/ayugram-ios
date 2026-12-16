@@ -1,0 +1,31 @@
+name: Source audit
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: source-audit-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android-ledger:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - name: Fetch pinned public Android reference
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA="$(python3 -c 'import json; print(json.load(open("UPSTREAM_LOCK.json"))["android_reference"]["sha"])')"
+          git init android-reference
+          git -C android-reference remote add origin https://github.com/AyuGram/AyuGram4A.git
+          git -C android-reference fetch --depth=1 origin "$SHA"
+          git -C android-reference checkout --detach FETCH_HEAD
+          test "$(git -C android-reference rev-parse HEAD)" = "$SHA"
+      - name: Validate source ledger
+        run: python3 tools/audit_android.py

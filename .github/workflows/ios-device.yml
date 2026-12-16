@@ -1,0 +1,131 @@
+name: iOS device IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-device-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - name: Runner preflight
+        shell: bash
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+          APP_URL_SCHEME: ${{ vars.APP_URL_SCHEME }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          SIGNING_BUNDLE_BASE64: ${{ secrets.SIGNING_BUNDLE_BASE64 }}
+        run: |
+          set -euo pipefail
+          echo "Architecture: $(uname -m)"
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          df -h /
+          python3 - <<'PY'
+          import json,os,subprocess
+          v=json.load(open('UPSTREAM_LOCK.json'))['ios_versions_json']
+          xcode=subprocess.check_output(['xcodebuild','-version'],text=True)
+          actual=next((s.split()[-1] for s in xcode.splitlines() if s.startswith('Xcode ')), '')
+          if actual != v['xcode']:
+              raise SystemExit(f"Expected Xcode {v['xcode']}, got {actual}")
+          missing=[k for k in ('TG_API_ID','TG_API_HASH','APP_BUNDLE_ID','APP_URL_SCHEME','APPLE_TEAM_ID','SIGNING_BUNDLE_BASE64') if not os.environ.get(k)]
+          if missing:
+              raise SystemExit('Missing protected GitHub secrets/variables: '+', '.join(missing))
+          print(f"Pinned Bazel {v['bazel'].split(':')[0]} will be downloaded and SHA-256 verified by upstream Make.py")
+          PY
+      - name: Fetch pinned Telegram-iOS source
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA="$(python3 -c 'import json; print(json.load(open("UPSTREAM_LOCK.json"))["ios"]["sha"])')"
+          git init ios-client
+          git -C ios-client remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
+          git -C ios-client fetch --depth=1 origin "$SHA"
+          git -C ios-client checkout --detach FETCH_HEAD
+          git -C ios-client submodule update --init --recursive
+          test "$(git -C ios-client rev-parse HEAD)" = "$SHA"
+      - name: Prepare temporary signing assets
+        shell: bash
+        env:
+          SIGNING_BUNDLE_BASE64: ${{ secrets.SIGNING_BUNDLE_BASE64 }}
+        run: |
+          set -euo pipefail
+          mkdir -m 700 "$RUNNER_TEMP/signing"
+          printf '%s' "$SIGNING_BUNDLE_BASE64" | base64 --decode > "$RUNNER_TEMP/signing-assets.zip"
+          unzip -q "$RUNNER_TEMP/signing-assets.zip" -d "$RUNNER_TEMP/signing"
+          rm -f "$RUNNER_TEMP/signing-assets.zip"
+          test -d "$RUNNER_TEMP/signing/certs"
+          test -d "$RUNNER_TEMP/signing/profiles"
+          python3 ios-client/build-system/Make/ImportCertificates.py --path "$RUNNER_TEMP/signing/certs"
+          CERT_COUNT=$(find "$RUNNER_TEMP/signing/certs" -type f | wc -l)
+          PROFILE_COUNT=$(find "$RUNNER_TEMP/signing/profiles" -type f -name '*.mobileprovision' | wc -l)
+          test "$CERT_COUNT" -gt 0
+          test "$PROFILE_COUNT" -gt 0
+      - name: Generate private build configuration
+        shell: bash
+        run: python3 tools/create_build_config.py
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+          APP_URL_SCHEME: ${{ vars.APP_URL_SCHEME }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          TELEGRAM_SOURCE: ios-client
+          BUILD_CONFIG_PATH: ${{ runner.temp }}/telegram-build-config.json
+      - name: Build arm64 device IPA
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ios-client
+          python3 build-system/Make/Make.py \
+            --cacheDir="$RUNNER_TEMP/telegram-bazel-cache" \
+            build \
+            --configurationPath="$RUNNER_TEMP/telegram-build-config.json" \
+            --codesigningInformationPath="$RUNNER_TEMP/signing" \
+            --buildNumber="$GITHUB_RUN_NUMBER" \
+            --configuration=release_arm64 \
+            --enableParallelSwiftmoduleGeneration \
+            --outputBuildArtifactsPath="$RUNNER_TEMP/telegram-device-artifacts"
+      - name: Verify device IPA and create checksums
+        shell: bash
+        run: |
+          set -euo pipefail
+          IPA="$RUNNER_TEMP/telegram-device-artifacts/Telegram.ipa"
+          test -s "$IPA"
+          unzip -t "$IPA"
+          TMP="$RUNNER_TEMP/ipa-check"
+          mkdir -p "$TMP"
+          unzip -q "$IPA" -d "$TMP"
+          APP="$TMP/Payload/Telegram.app"
+          test -d "$APP"
+          BIN="$APP/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
+          test -s "$BIN"
+          lipo -archs "$BIN" | grep -qw arm64
+          plutil -lint "$APP/Info.plist"
+          codesign --verify --deep --strict --verbose=2 "$APP"
+          shasum -a 256 "$IPA" > "$RUNNER_TEMP/telegram-device-artifacts/SHA256SUMS.txt"
+          python3 - <<'PY' > "$RUNNER_TEMP/telegram-device-artifacts/BUILDINFO.json"
+          import json,subprocess
+          lock=json.load(open('UPSTREAM_LOCK.json'))
+          print(json.dumps({'ios_sha':lock['ios']['sha'],'android_sha':lock['android_reference']['sha'],'xcode':subprocess.check_output(['xcodebuild','-version'],text=True).splitlines()[0],'runner_arch':subprocess.check_output(['uname','-m'],text=True).strip(),'configuration':'release_arm64','device_install_verified':False,'altstore_import_verified':False},indent=2))
+          PY
+          rm -rf "$TMP"
+      - name: Upload device IPA
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ayugram-device-${{ github.sha }}
+          path: ${{ runner.temp }}/telegram-device-artifacts/
+          if-no-files-found: error
+          retention-days: 7

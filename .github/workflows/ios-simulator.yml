@@ -1,0 +1,134 @@
+name: iOS Simulator baseline
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-simulator-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - name: Checkout project
+        uses: actions/checkout@1af3b93b6815bc44a9784bd300feb67ff0d1eeb3 # v6.0.0
+      - name: Runner preflight
+        shell: bash
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+          APP_URL_SCHEME: ${{ vars.APP_URL_SCHEME }}
+        run: |
+          set -euo pipefail
+          echo "Architecture: $(uname -m)"
+          sw_vers
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-version
+          df -h /
+          python3 --version
+          python3 - <<'PY'
+          import json, subprocess
+          v=json.load(open('UPSTREAM_LOCK.json'))['ios_versions_json']
+          xv=subprocess.check_output(['xcodebuild','-version'], text=True)
+          expected=v['xcode']
+          actual=next((x.split()[-1] for x in xv.splitlines() if x.startswith('Xcode ')), '')
+          if actual != expected:
+              raise SystemExit(f'Pinned Xcode {expected} required, runner has {actual}')
+          print(f"Pinned Bazel {v['bazel'].split(':')[0]} will be downloaded and SHA-256 verified by upstream Make.py")
+          PY
+          if [[ -z "$TG_API_ID" || -z "$TG_API_HASH" || -z "$APP_BUNDLE_ID" || -z "$APP_URL_SCHEME" ]]; then
+            echo 'Configure TG_API_ID/TG_API_HASH secrets and APP_BUNDLE_ID/APP_URL_SCHEME variables before dispatch.' >&2
+            exit 2
+          fi
+      - name: Fetch pinned Telegram-iOS source
+        shell: bash
+        run: |
+          set -euo pipefail
+          SHA="$(python3 -c 'import json; print(json.load(open("UPSTREAM_LOCK.json"))["ios"]["sha"])')"
+          git init ios-client
+          git -C ios-client remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
+          git -C ios-client fetch --depth=1 origin "$SHA"
+          git -C ios-client checkout --detach FETCH_HEAD
+          git -C ios-client -c core.longpaths=true submodule update --init --recursive
+          test "$(git -C ios-client rev-parse HEAD)" = "$SHA"
+          git -C ios-client submodule status --recursive
+      - name: Generate private build configuration
+        shell: bash
+        run: python3 tools/create_build_config.py
+        env:
+          TG_API_ID: ${{ secrets.TG_API_ID }}
+          TG_API_HASH: ${{ secrets.TG_API_HASH }}
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+          APP_URL_SCHEME: ${{ vars.APP_URL_SCHEME }}
+          APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+          TELEGRAM_SOURCE: ios-client
+          BUILD_CONFIG_PATH: ${{ runner.temp }}/telegram-build-config.json
+      - name: Build simulator baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd ios-client
+          python3 build-system/Make/Make.py \
+            --cacheDir="$RUNNER_TEMP/telegram-bazel-cache" \
+            build \
+            --configurationPath="$RUNNER_TEMP/telegram-build-config.json" \
+            --xcodeManagedCodesigning \
+            --buildNumber="$GITHUB_RUN_NUMBER" \
+            --configuration=release_sim_arm64 \
+            --enableParallelSwiftmoduleGeneration \
+            --outputBuildArtifactsPath="$RUNNER_TEMP/telegram-simulator-artifacts"
+      - name: Verify simulator package and record build metadata
+        shell: bash
+        env:
+          APP_BUNDLE_ID: ${{ vars.APP_BUNDLE_ID }}
+        run: |
+          set -euo pipefail
+          IPA="$RUNNER_TEMP/telegram-simulator-artifacts/Telegram.ipa"
+          test -s "$IPA"
+          unzip -t "$IPA"
+          TMP="$RUNNER_TEMP/simulator-check"
+          mkdir -p "$TMP"
+          unzip -q "$IPA" -d "$TMP"
+          APP=$(find "$TMP/Payload" -maxdepth 1 -type d -name '*.app' -print -quit)
+          test -n "$APP"
+          BIN="$APP/$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$APP/Info.plist")"
+          test -s "$BIN"
+          lipo -archs "$BIN" | grep -qw arm64
+          python3 - "$APP/Info.plist" "$APP_BUNDLE_ID" <<'PY'
+          import plistlib,sys
+          info=plistlib.load(open(sys.argv[1],'rb'))
+          expected=sys.argv[2]
+          if info.get('CFBundleIdentifier') != expected:
+              raise SystemExit('Built bundle ID does not match configured owner bundle ID')
+          if info.get('DTPlatformName') != 'iphonesimulator':
+              raise SystemExit(f"Expected iOS Simulator product, got {info.get('DTPlatformName')}")
+          print('Simulator architecture arm64; product type verified')
+          PY
+          python3 - "$IPA" <<'PY'
+          import sys,zipfile
+          with zipfile.ZipFile(sys.argv[1]) as z:
+              names=z.namelist()
+              apps=[n for n in names if n.startswith('Payload/') and n.endswith('.app/Info.plist')]
+              if len(apps) != 1:
+                  raise SystemExit(f'Expected one Payload app, found {len(apps)}')
+              print('Verified IPA Payload app structure')
+          PY
+          shasum -a 256 "$IPA" > "$RUNNER_TEMP/telegram-simulator-artifacts/SHA256SUMS.txt"
+          python3 - <<'PY' > "$RUNNER_TEMP/telegram-simulator-artifacts/BUILDINFO.json"
+          import json,subprocess
+          lock=json.load(open('UPSTREAM_LOCK.json'))
+          print(json.dumps({'ios_sha':lock['ios']['sha'],'android_sha':lock['android_reference']['sha'],'xcode':subprocess.check_output(['xcodebuild','-version'],text=True).splitlines()[0],'runner_arch':subprocess.check_output(['uname','-m'],text=True).strip(),'configuration':'release_sim_arm64','device_install_verified':False},indent=2))
+          PY
+      - name: Upload simulator-only artifact
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: ayugram-simulator-${{ github.sha }}
+          path: ${{ runner.temp }}/telegram-simulator-artifacts/
+          if-no-files-found: error
+          retention-days: 7
