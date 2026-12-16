@@ -2,6 +2,19 @@ import XCTest
 @testable import AyuGramFilterModel
 
 final class AyuGramMessageFilterTests: XCTestCase {
+    func testFilterConfigurationPersistsPerAccount() {
+        let suiteName = "AyuGramFilterTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let first = AyuGramLocalFilterStore(accountPeerId: 100, defaults: defaults)
+        let second = AyuGramLocalFilterStore(accountPeerId: 200, defaults: defaults)
+        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"])
+
+        XCTAssertTrue(first.save(configuration))
+        XCTAssertEqual(first.load(), configuration)
+        XCTAssertEqual(second.load(), AyuGramLocalFilterConfiguration())
+    }
+
     func testFiltersAreDisabledByDefault() throws {
         let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["spoiler"]))
         XCTAssertFalse(filter.shouldHideMessage(text: "spoiler", isSponsoredMessage: false))

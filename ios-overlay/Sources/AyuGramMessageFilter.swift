@@ -1,7 +1,7 @@
 import Foundation
 
 /// Local-only AyuGram-compatible message filters. This model never changes Telegram server state.
-public struct AyuGramLocalFilterConfiguration: Equatable {
+public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var isEnabled: Bool
     public var filterChatMessages: Bool
     public var caseInsensitive: Bool
@@ -12,6 +12,35 @@ public struct AyuGramLocalFilterConfiguration: Equatable {
         self.filterChatMessages = filterChatMessages
         self.caseInsensitive = caseInsensitive
         self.patterns = patterns
+    }
+}
+
+/// Local account-scoped persistence. The caller must pass the stable Telegram account peer id.
+/// Values are stored only on-device and are not synchronized to Telegram.
+public struct AyuGramLocalFilterStore {
+    private let defaults: UserDefaults
+    private let key: String
+
+    public init(accountPeerId: Int64, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        self.key = "ayugram.localFilters.\(accountPeerId)"
+    }
+
+    public func load() -> AyuGramLocalFilterConfiguration {
+        guard let data = self.defaults.data(forKey: self.key),
+              let configuration = try? JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: data) else {
+            return AyuGramLocalFilterConfiguration()
+        }
+        return configuration
+    }
+
+    @discardableResult
+    public func save(_ configuration: AyuGramLocalFilterConfiguration) -> Bool {
+        guard let data = try? JSONEncoder().encode(configuration) else {
+            return false
+        }
+        self.defaults.set(data, forKey: self.key)
+        return true
     }
 }
 
