@@ -1,9 +1,9 @@
 {
-  "captured_utc": "2026-12-16",
+  "captured_utc": "2026-12-17",
   "ios": {"repository":"https://github.com/TelegramMessenger/Telegram-iOS.git","ref":"refs/heads/master","sha":"4334a025cfdfcbf10ed5d98d5f07914797e7c19f","shallow":true,"license":"GNU GPL v2 or later per https://telegram.org/apps"},
   "android_reference": {"repository":"https://github.com/AyuGram/AyuGram4A.git","ref":"refs/heads/rewrite","sha":"7013145676d36d82ee13c02a89f72097b7490dcd","shallow":true,"license":"See pinned LICENSE"},
   "android_proprietary_submodule": {"path":"TMessagesProj/src/main/java/com/radolyn/ayugram/proprietary","url":"https://github.com/AyuGram/AyuGram4A_proprietary.git","checked_out":false,"reason":"Excluded by task requirements"},
   "ios_submodules_manifest":"UPSTREAM_SUBMODULES.json",
-  "ios_versions_json": {"app":"13.5","xcode":"27.1","deploy_xcode":"27.1","bazel":"9.2.0:dd466352a3e4d3581b8898740ee1ff208866ccbe25f8d367c5dcb950219587e6","macos":"27", "runner_label":"xcode-27", "runner_verified":"2026-12-16", "runner_specs":"arm64 M1, 3 cores, 7 GB RAM, 14 GB SSD"},
+  "ios_versions_json": {"app":"13.5","xcode":"27.1","deploy_xcode":"27.1","bazel":"9.2.0:dd466352a3e4d3581b8898740ee1ff208866ccbe25f8d367c5dcb950219587e6","macos":"27", "runner_label":"xcode-27", "runner_verified":"2026-12-17", "runner_specs":"arm64 M1, 3 cores, 7 GB RAM, 14 GB SSD"},
   "checkout_notes":"Telegram-iOS checkout required git core.longpaths=true due to long asset paths on Windows"
 }

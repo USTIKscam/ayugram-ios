@@ -1,5 +1,7 @@
 # Текущие блокеры
 
+- 2026-12-17: Актуальный XCTest прошёл (`49921592825`). Device run `49922074515` теперь выполняет Bazel `release_arm64` после успешных профилей/config; Simulator run `49922385768` проходит pinned checkout. Новая IPA и simulator baseline пока не подтверждены. SHA обеих upstream-веток повторно проверены `git ls-remote` и актуальны. Android feature matrix по-прежнему содержит в основном не реализованные или ограниченные по ТЗ функции.
+
 - 2026-12-17: Исправление Swift closure проверено актуальным XCTest `49921592825` (success). Device workflow `49922074515` на SHA `cfaf0a5` сейчас выполняет pinned-source checkout; Simulator baseline `49922385768` queued. Обе app-сборки и gate ещё не завершены, IPA для новой AyuGram-сборки отсутствует.
 
 - **IPA всё ещё baseline Telegram.** В overlay добавлены regex-фильтры и account-scoped подпись изменённого сообщения; последним изменением фильтр расширен на предпросмотры. Установленный IPA собран без этих изменений. Simulator run `49882308701` работает в checkout на более раннем SHA, до изменения предпросмотров. На текущем SHA `0823e8df7ad4f5e80c8be55defc931041c5c72b1` device IPA run `49885182173` ожидает runner. Дальше требуется compile, затем скачать и локально расшифровать IPA и переподписать AltServer.

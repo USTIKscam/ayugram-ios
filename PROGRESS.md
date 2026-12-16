@@ -4,6 +4,8 @@
 
 ## Baseline и инфраструктура
 
+- 2026-12-17: Повторный `git ls-remote` по URLs из `UPSTREAM_LOCK.json` подтвердил Telegram-iOS `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` и AyuGram4A `7013145676d36d82ee13c02a89f72097b7490dcd` без drift. XCTest run `49921592825` на исправленном overlay SHA `cfaf0a534a9b35c2ae158a92369d71d9df9b59ec` прошёл. Device run `49922074515` успешно прошёл runner preflight, pinned checkout, overlay и config/profile setup, сейчас выполняется Bazel `release_arm64`; IPA ещё не создана. Simulator baseline `49922385768` получил `xcode-27` runner и проходит pinned checkout. Локально `python tools/audit_android.py` прошёл (33 ключа), `python -m pytest tools/tests -q` прошёл (4 теста), JSON lock и `git diff --check` валидны.
+
 - 2026-12-17: На исправленном коммите `cfaf0a534a9b35c2ae158a92369d71d9df9b59ec` прошёл актуальный XCTest workflow `49921592825` (job `153861375237`, success). Device IPA workflow `49922074515` запущен и прошёл runner preflight, сейчас выполняется загрузка Telegram-iOS по закреплённому SHA. Simulator workflow `49922385768` отправлен в очередь на том же коммите. Сборка приложения ещё не завершена, IPA/ baseline gate не подтверждены.
 
 - Закреплённые версии подтверждены через `git ls-remote`: Telegram-iOS `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` (`master`) и AyuGram4A `7013145676d36d82ee13c02a89f72097b7490dcd` (`rewrite`). SHA совпадают с HEAD соответствующих веток.
