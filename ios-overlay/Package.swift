@@ -7,7 +7,7 @@ let package = Package(
         .library(name: "AyuGramFilterModel", targets: ["AyuGramFilterModel"])
     ],
     targets: [
-        .target(name: "AyuGramFilterModel", path: "Sources"),
-        .testTarget(name: "AyuGramFilterModelTests", dependencies: ["AyuGramFilterModel"], path: "Tests")
+        .target(name: "AyuGramFilterModel", path: "Sources", sources: ["AyuGramMessageFilter.swift"]),
+        .testTarget(name: "AyuGramFilterModelTests", dependencies: ["AyuGramFilterModel"], path: "Tests", sources: ["AyuGramMessageFilterTests.swift"])
     ]
 )
