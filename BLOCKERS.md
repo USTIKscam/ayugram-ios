@@ -1,6 +1,7 @@
 # Текущие блокеры
 
 - 2026-12-17: Актуальный XCTest прошёл (`49921592825`). Device run `49922074515` теперь выполняет Bazel `release_arm64` после успешных профилей/config; Simulator run `49922385768` проходит pinned checkout. Новая IPA и simulator baseline пока не подтверждены. SHA обеих upstream-веток повторно проверены `git ls-remote` и актуальны. Android feature matrix по-прежнему содержит в основном не реализованные или ограниченные по ТЗ функции.
+- 2026-12-17: Оба job сейчас реально исполняют Bazel. REST endpoint логов для текущих незавершённых jobs отвечает `BlobNotFound`, поэтому читаем статус шагов и запросим полные логи после завершения этапа/job. Это ограничение наблюдаемости, не build failure.
 
 - 2026-12-17: Исправление Swift closure проверено актуальным XCTest `49921592825` (success). Device workflow `49922074515` на SHA `cfaf0a5` сейчас выполняет pinned-source checkout; Simulator baseline `49922385768` queued. Обе app-сборки и gate ещё не завершены, IPA для новой AyuGram-сборки отсутствует.
 
