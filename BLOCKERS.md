@@ -12,3 +12,5 @@
 - На момент последней проверки GitHub API simulator run `49882308701` всё ещё выполнял Bazel на старом SHA `e1361d7340a7a499474b2d208ba8c8e38173d54b`, а актуальные XCTest `49885062488` и device IPA `49885182173` ожидали runner без job steps. Требуется доступность GitHub-hosted macOS runner. Платный self-hosted runner не подключается.
 
 - Simulator Bazel baseline `49882308701` получил runner и проходит compilation actions. Последний просмотр GitHub UI показывал `3,049 / 14,793` действий, только upstream/toolchain warnings. Сборка старого source commit `e1361d7`, поэтому не проверяет chat-list preview patch. Актуальные workflow на `0823e8d` ещё queued.
+
+- Simulator job `49882308701` достиг `4,011 / 14,793` actions, сейчас компилирует Rust toolchain dependency `uniffi_bindgen` (108 files). Полная Bazel-цель остаётся в пределах 180-minute job timeout, но длительность этого первого clean build высока. App-target integration и текущий overlay ещё не проверены.
