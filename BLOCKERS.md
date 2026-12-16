@@ -1,6 +1,6 @@
 # Текущие блокеры
 
-- **Simulator baseline пока не пройден**. Run `49757160194` выявил отсутствие `NotificationContent.mobileprovision` из-за того, что upstream Make.py не вызывает setter `disableProvisioningProfiles` при `build`. Run `49758792841` с runner-only исправлением всё ещё выполняется. GitHub API пока не отдаёт логи активного job, поэтому ожидается результат сборки и проверка IPA.
+- **Simulator baseline пока не пройден**. Run `49757160194` завершился из-за отсутствующего `NotificationContent.mobileprovision`; workflow вызвал предусмотренный setter отключения simulator provisioning profiles. Run `49758792841` завершился ошибкой `unexpected input file: "-j"` и `"2"` при включённом upstream параллельном Swift module generation. Флаг удалён из workflow. Проверка исправления идёт в run `49788732606` на коммите `43c332b`.
 - **Отдельный API ID создавать нельзя**: Telegram Core показал существующее приложение аккаунта и предупреждение, что аккаунту доступен один `api_id`. Его реквизиты настроены для workflow. Секреты не находятся в git.
 - **Bundle ID временный**: Actions variable выставлена в `com.ustikscam.ayugram`, URL scheme — `ayugram`. Для физической установки bundle ID должен совпасть с профилями подписи.
 - **Подпись физического устройства**: в GitHub пока нет `APPLE_TEAM_ID` и допустимого набора сертификата/provisioning profiles (`SIGNING_BUNDLE_BASE64`). Не создавать тестовые профили и не публиковать подпись.

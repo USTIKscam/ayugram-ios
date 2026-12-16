@@ -8,7 +8,8 @@
 - Публичный репозиторий проекта: https://github.com/USTIKscam/ayugram-ios. Исходники upstream в проектный репозиторий не добавляются, они загружаются workflow по закреплённым SHA.
 - Linux workflow `Source audit` успешно завершился, run `49756053630`. Проверены закреплённый AyuGram4A checkout и все 33 объявления настроек `AyuConfig` против `docs/ANDROID_FEATURES.csv`.
 - Simulator workflow run `49757160194` подтвердил runner и конфигурацию, затем завершился ошибкой Bazel: upstream Make.py для `build` не передавал флаг отключения provisioning profiles для Simulator, поэтому Bazel искал отсутствующий `NotificationContent.mobileprovision`. В `.github/workflows/ios-simulator.yml` добавлен точечный runner-only патч, который вызывает предусмотренный upstream setter только для `debug_sim_arm64` и `release_sim_arm64`. Сам SHA исходников не меняется.
-- Повторный запуск `49758792841` прошёл preflight, полный pinned checkout, создание приватной конфигурации и runner-only патч. На последней проверке job всё ещё выполняет Bazel build; GitHub Jobs API не предоставляет логи до завершения job. Результат и IPA пока не подтверждены.
+- Запуск `49758792841` завершился ошибкой Bazel через 33 минуты после успешного preflight и анализа графа. Лог показал `error: unexpected input file: "-j"` и `"2"` в генерации `WidgetItems_iOS14`: workflow активировал `--enableParallelSwiftmoduleGeneration`, а upstream `Make.py` добавил эти параметры как отдельные Swift входные пути. Опция убрана из Simulator workflow, YAML и diff проверены.
+- Исправленный запуск `49788732606` на коммите `43c332b` запущен через GitHub Actions UI и выполняется. IPA пока не подтверждён.
 - `TG_API_ID` и `TG_API_HASH` внесены в GitHub Actions Secrets по прямому разрешению владельца. В аккаунте Telegram уже было API-приложение. `APP_BUNDLE_ID=com.ustikscam.ayugram` и `APP_URL_SCHEME=ayugram` сохранены как Actions variables. Bundle ID выбран по GitHub-имени владельца как временное уникальное значение.
 - Симуляторный и физический workflows разделены. IPA, simulator install, запуск на iPhone и AltStore импорт пока не подтверждены.
 
@@ -21,7 +22,7 @@
 
 ## Следующие этапы
 
-1. Дождаться завершения run `49758792841`, получить логи после завершения job, разобрать ошибки/предупреждения, исправить workflow при необходимости и проверить simulator IPA.
+1. Дождаться завершения run `49788732606`, получить логи после завершения job, разобрать ошибки/предупреждения, исправить workflow при необходимости и проверить simulator IPA.
 2. При успешной сборке проверить Simulator IPA и артефакт. Затем выполнить первый ограниченный порт функций.
 3. Уточнить допустимый путь получения device IPA для подписи AltStore. Собственные сертификаты Apple и provisioning profiles пользователя пока отсутствуют.
 4. Обновлять этот файл и `BLOCKERS.md` после каждого проверенного этапа.
