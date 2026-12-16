@@ -100,7 +100,6 @@ jobs:
             --xcodeManagedCodesigning \
             --buildNumber="$GITHUB_RUN_NUMBER" \
             --configuration=release_sim_arm64 \
-            --enableParallelSwiftmoduleGeneration \
             --outputBuildArtifactsPath="$RUNNER_TEMP/telegram-simulator-artifacts"
       - name: Verify simulator package and record build metadata
         shell: bash
