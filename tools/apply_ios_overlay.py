@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import shutil
 import subprocess
 from pathlib import Path
@@ -180,6 +181,32 @@ def main() -> int:
         build.write_text(build_text.replace(anchor, dependency + anchor, 1), encoding="utf-8", newline="\n")
 
     print(f"Added AyuGram filter settings screen in {SCREEN_SOURCE}")
+
+    app_build = checkout / "Telegram/BUILD"
+    app_build_text = app_build.read_text(encoding="utf-8")
+    app_name_fragment = '''    name = "AppNameInfoPlist",
+    extension = "plist",
+    template =
+    """
+    <key>CFBundleDisplayName</key>
+    <string>Telegram</string>
+    """
+)'''
+    if "<string>AyuGram</string>" not in app_build_text:
+        if app_build_text.count(app_name_fragment) != 1:
+            raise SystemExit("Could not find unique main app display-name fragment")
+        app_build.write_text(app_build_text.replace(app_name_fragment, app_name_fragment.replace("<string>Telegram</string>", "<string>AyuGram</string>"), 1), encoding="utf-8", newline="\n")
+
+    for locale in ("ar", "ko"):
+        localized_info = checkout / f"Telegram/Telegram-iOS/{locale}.lproj/InfoPlist.strings"
+        if not localized_info.exists():
+            continue
+        localized_text = localized_info.read_text(encoding="utf-8")
+        if '"CFBundleDisplayName" = "AyuGram";' not in localized_text:
+            localized_text, count = re.subn(r'"CFBundleDisplayName"\s*=\s*"[^"]*";', '"CFBundleDisplayName" = "AyuGram";', localized_text, count=1)
+            if count != 1:
+                raise SystemExit(f"Could not update localized display name: {localized_info}")
+            localized_info.write_text(localized_text, encoding="utf-8", newline="\n")
     return 0
 
 
