@@ -23,13 +23,6 @@ SCREEN_SOURCE = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/S
 SCREEN_OVERLAY = OVERLAY / "Sources/AyuGramFilterSettingsController.swift"
 HISTORY_SOURCE = Path("submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift")
 HISTORY_IMPORT = "import SettingsModel\n"
-HISTORY_FILTER_SETUP = """    let localMessageFilter: AyuGramMessageFilter? = {
-        guard localFilterConfiguration.isEnabled, localFilterConfiguration.filterChatMessages else {
-            return nil
-        }
-        return try? AyuGramMessageFilter(configuration: localFilterConfiguration)
-    }()
-"""
 HISTORY_FILTER_CALL = """        if let localMessageFilter,
            localMessageFilter.shouldHideMessage(text: message.text, isSponsoredMessage: message.adAttribute != nil) {
             continue loop
@@ -69,16 +62,10 @@ def main() -> int:
         history = history.replace(anchor, anchor + HISTORY_IMPORT, 1)
 
     signature_anchor = "    pinToTopStableId: EngineMessage.StableId?\n) -> ([ChatHistoryEntry], ChatHistoryEntriesForViewState) {\n"
-    if "localFilterConfiguration: AyuGramLocalFilterConfiguration" not in history:
+    if "localMessageFilter: AyuGramMessageFilter?" not in history:
         if history.count(signature_anchor) != 1:
             raise SystemExit(f"Could not find function signature anchor in {HISTORY_SOURCE}")
-        history = history.replace(signature_anchor, "    pinToTopStableId: EngineMessage.StableId?,\n    localFilterConfiguration: AyuGramLocalFilterConfiguration\n) -> ([ChatHistoryEntry], ChatHistoryEntriesForViewState) {\n", 1)
-
-    if "let localMessageFilter: AyuGramMessageFilter?" not in history:
-        anchor = "    var count = 0\n"
-        if history.count(anchor) != 1:
-            raise SystemExit(f"Expected one message-count anchor in {HISTORY_SOURCE}")
-        history = history.replace(anchor, HISTORY_FILTER_SETUP + "\n" + anchor, 1)
+        history = history.replace(signature_anchor, "    pinToTopStableId: EngineMessage.StableId?,\n    localMessageFilter: AyuGramMessageFilter?\n) -> ([ChatHistoryEntry], ChatHistoryEntriesForViewState) {\n", 1)
 
     if "localMessageFilter.shouldHideMessage" not in history:
         anchor = "        if pendingRemovedMessages.contains(message.id) {\n            continue\n        }\n"
@@ -101,10 +88,10 @@ def main() -> int:
         if history_node_text.count(anchor) != 1:
             raise SystemExit("Could not find unique chat history transition anchor")
         setup = """        let localFilterStore = AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64())
-        let localFilterConfiguration: Signal<AyuGramLocalFilterConfiguration, NoError> = Signal { subscriber in
-            subscriber.putNext(localFilterStore.load())
+        let localMessageFilter: Signal<AyuGramMessageFilter?, NoError> = Signal { subscriber in
+            subscriber.putNext(try? AyuGramMessageFilter(configuration: localFilterStore.load()))
             let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: nil) { _ in
-                subscriber.putNext(localFilterStore.load())
+                subscriber.putNext(try? AyuGramMessageFilter(configuration: localFilterStore.load()))
             }
             return ActionDisposable {
                 NotificationCenter.default.removeObserver(observer)
@@ -114,25 +101,25 @@ def main() -> int:
 """
         history_node_text = history_node_text.replace(anchor, setup + anchor, 1)
 
-    if "localFilterConfiguration |> debug_measureTimeToFirstEvent" not in history_node_text:
+    if "localMessageFilter |> debug_measureTimeToFirstEvent" not in history_node_text:
         anchor = "            historyViewUpdate |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_historyViewUpdate\"),\n"
         if history_node_text.count(anchor) != 1:
             raise SystemExit("Could not find unique history update signal in transition")
-        history_node_text = history_node_text.replace(anchor, anchor + "            localFilterConfiguration |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_ayuGramFilters\"),\n", 1)
+        history_node_text = history_node_text.replace(anchor, anchor + "            localMessageFilter |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_ayuGramFilters\"),\n", 1)
 
-    if "let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers" in history_node_text and "ayuGramFilterConfiguration" not in history_node_text:
+    if "let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers" in history_node_text and "ayuGramMessageFilter" not in history_node_text:
         anchor = ") |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_firstChatHistoryTransition\")).startStrict(next: { [weak self] update, chatPresentationData, selectedMessages, updatingMedia, networkType, preferredStoryHighQuality, animatedEmojiAndGiftStickers, additionalAnimatedEmojiStickers, customChannelDiscussionReadState, customThreadOutgoingReadState, availableReactions, availableMessageEffects, savedMessageTags, defaultReaction, accountPeer, accountCountry, suggestAudioTranscription, promises, topicAuthorId, translationState, maxReadStoryId, recommendedChannels, audioTranscriptionTrial, chatThemes, deviceContactsNumbers, contentSettings in\n"
         if history_node_text.count(anchor) != 1:
             raise SystemExit("Could not find unique transition closure parameter list")
-        replacement = anchor.replace("update, chatPresentationData", "update, localFilterConfiguration, chatPresentationData")
+        replacement = anchor.replace("update, chatPresentationData", "update, localMessageFilter, chatPresentationData")
         history_node_text = history_node_text.replace(anchor, replacement, 1)
-        history_node_text = history_node_text.replace("let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", "let ayuGramFilterConfiguration = localFilterConfiguration\n            let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", 1)
+        history_node_text = history_node_text.replace("let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", "let ayuGramMessageFilter = localMessageFilter\n            let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", 1)
 
-    if "localFilterConfiguration: ayuGramFilterConfiguration" not in history_node_text:
+    if "localMessageFilter: ayuGramMessageFilter" not in history_node_text:
         anchor = "                    pinToTopStableId: pinToTopStableId\n                )\n"
         if history_node_text.count(anchor) != 1:
             raise SystemExit("Could not find unique chat history filter call")
-        history_node_text = history_node_text.replace(anchor, "                    pinToTopStableId: pinToTopStableId,\n                    localFilterConfiguration: ayuGramFilterConfiguration\n                )\n", 1)
+        history_node_text = history_node_text.replace(anchor, "                    pinToTopStableId: pinToTopStableId,\n                    localMessageFilter: ayuGramMessageFilter\n                )\n", 1)
 
     history_node.write_text(history_node_text, encoding="utf-8", newline="\n")
 

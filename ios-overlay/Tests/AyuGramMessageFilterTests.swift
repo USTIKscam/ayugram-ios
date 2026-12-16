@@ -9,8 +9,14 @@ final class AyuGramMessageFilterTests: XCTestCase {
         let first = AyuGramLocalFilterStore(accountPeerId: 100, defaults: defaults)
         let second = AyuGramLocalFilterStore(accountPeerId: 200, defaults: defaults)
         let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"])
+        var changedAccountKey: String?
+        let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: nil) { notification in
+            changedAccountKey = notification.object as? String
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
 
         XCTAssertTrue(first.save(configuration))
+        XCTAssertEqual(changedAccountKey, "ayugram.localFilters.100")
         XCTAssertEqual(first.load(), configuration)
         XCTAssertEqual(second.load(), AyuGramLocalFilterConfiguration())
     }
