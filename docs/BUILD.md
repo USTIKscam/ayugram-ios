@@ -2,7 +2,7 @@
 
 Both macOS builds are `workflow_dispatch` only. The runner is the standard `xcode-27` arm64 image, pinned to Xcode 27.1 by preflight. It has 3 M1 cores, 7 GB RAM and 14 GB SSD. The job reports real free disk, SDK and architecture before fetching source. Bazel is downloaded by the pinned upstream Make.py and its SHA-256 is validated against `versions.json`.
 
-The repository is public. Simulator run `49757160194` failed during Bazel setup because a simulator provisioning-profile flag was not passed. Retry `49758792841` is currently building on the verified `xcode-27` runner. The device workflow has not been dispatched. GitHub-hosted macOS compute is metered and may consume included allowance or incur charges. The project owner approved use of Actions for this baseline work. No paid third-party runner or service is configured.
+The repository is public. Simulator run `49757160194` failed because the simulator provisioning-profile flag was not passed. Retry `49758792841` failed when Swift received parallelism flags as source inputs. Run `49788732606` on the verified `xcode-27` runner is currently compiling the graph after successful analysis. The device workflow has not been dispatched. GitHub-hosted macOS compute is metered and may consume included allowance or incur charges. The project owner approved use of Actions for this baseline work. No paid third-party runner or service is configured.
 
 ## Simulator workflow
 
