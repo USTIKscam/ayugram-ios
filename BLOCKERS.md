@@ -10,6 +10,7 @@
 - 2026-12-17: Device теперь примерно `6,106/14,883` (TelegramUI Swift/WebRTC), активен. Simulator сохраняет `3,253/14,793` и около 40 минут проверяет большой Lean target; статус job in_progress, ещё в пределах timeout. Не классифицировать как failure до terminal status.
 - 2026-12-17: Simulator вышел из длинного Lean proof-check и собирает upstream `libdav1d`/FFmpeg; device проходит Lean proof warnings. Оба jobs в progress, видимых AyuGram errors нет. До app target/package остаётся ждать.
 - 2026-12-17: Live logs показывают device около `9,136/14,883` Bazel actions, Simulator занимается `libdav1d` C compile. Обе сборки активны, статус terminal не получен, IPA отсутствует.
+- 2026-12-17: Примерно через час выполнения оба run всё ещё активны. Проверить compile результат можно только после завершения Bazel target; timeout workflow — 180 минут.
 
 - 2026-12-17: Исправление Swift closure проверено актуальным XCTest `49921592825` (success). Device workflow `49922074515` на SHA `cfaf0a5` сейчас выполняет pinned-source checkout; Simulator baseline `49922385768` queued. Обе app-сборки и gate ещё не завершены, IPA для новой AyuGram-сборки отсутствует.
 
