@@ -34,13 +34,16 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var saveFormatting: Bool
     /// Preserves reaction counts and selection state in the deleted-message archive.
     public var saveReactions: Bool
+    /// Enables Telegram's locally evaluated Premium interface limits for this account.
+    /// Telegram may still reject server operations because this does not change subscription state.
+    public var localPremium: Bool
     /// Optional per-account replacement for Telegram's localized edited-message marker.
     /// An empty or nil value keeps Telegram's built-in localized label.
     public var editedMessageLabel: String?
     /// Local marker shown beside entries in the deleted-message archive.
     public var deletedMessageMark: String
 
-    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true, sendReadPackets: Bool = true, sendUploadProgress: Bool = true, sendOfflinePacketAfterOnline: Bool = false, markReadAfterSend: Bool = true, hideSponsoredMessages: Bool = true, saveMessagesHistory: Bool = true, saveForBots: Bool = true, saveDeletedMessages: Bool = true, saveFormatting: Bool = true, saveReactions: Bool = true, deletedMessageMark: String = "🧹") {
+    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true, sendReadPackets: Bool = true, sendUploadProgress: Bool = true, sendOfflinePacketAfterOnline: Bool = false, markReadAfterSend: Bool = true, hideSponsoredMessages: Bool = true, saveMessagesHistory: Bool = true, saveForBots: Bool = true, saveDeletedMessages: Bool = true, saveFormatting: Bool = true, saveReactions: Bool = true, deletedMessageMark: String = "🧹", localPremium: Bool = false) {
         self.isEnabled = isEnabled
         self.filterChatMessages = filterChatMessages
         self.caseInsensitive = caseInsensitive
@@ -56,6 +59,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.saveDeletedMessages = saveDeletedMessages
         self.saveFormatting = saveFormatting
         self.saveReactions = saveReactions
+        self.localPremium = localPremium
         self.deletedMessageMark = deletedMessageMark
         self.sendOfflinePacketAfterOnline = sendOfflinePacketAfterOnline
         self.markReadAfterSend = markReadAfterSend
@@ -80,6 +84,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         case saveFormatting
         case saveReactions
         case deletedMessageMark
+        case localPremium
     }
 
     public init(from decoder: Decoder) throws {
@@ -102,6 +107,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.saveFormatting = try container.decodeIfPresent(Bool.self, forKey: .saveFormatting) ?? true
         self.saveReactions = try container.decodeIfPresent(Bool.self, forKey: .saveReactions) ?? true
         self.deletedMessageMark = try container.decodeIfPresent(String.self, forKey: .deletedMessageMark) ?? "🧹"
+        self.localPremium = try container.decodeIfPresent(Bool.self, forKey: .localPremium) ?? false
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -124,6 +130,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         try container.encode(self.saveFormatting, forKey: .saveFormatting)
         try container.encode(self.saveReactions, forKey: .saveReactions)
         try container.encode(self.deletedMessageMark, forKey: .deletedMessageMark)
+        try container.encode(self.localPremium, forKey: .localPremium)
     }
 
     public var isGhostModeActive: Bool {

@@ -152,12 +152,14 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case deletedHistory
     case saveFormatting(Bool)
     case saveReactions(Bool)
+    case localPremium(Bool)
     case editedMessageLabel(String)
     case deletedMessageMark(String)
     case pattern(Int, String)
     case add
     case clear
     case explanation(String)
+    case localPremiumExplanation
     case about
 
     var section: ItemListSectionId { 0 }
@@ -183,17 +185,19 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .editedMessageLabel: return 3
         case .deletedMessageMark: return 18
         case .saveReactions: return 19
+        case .localPremium: return 20
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
         case .clear: return 1001
         case .explanation: return 1002
+        case .localPremiumExplanation: return 1004
         case .about: return 1003
         }
     }
 
     static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
         switch (lhs, rhs) {
-        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)), let (.saveReactions(a), .saveReactions(b)):
+        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)), let (.saveReactions(a), .saveReactions(b)), let (.localPremium(a), .localPremium(b)):
             return a == b
         case let (.editedMessageLabel(a), .editedMessageLabel(b)):
             return a == b
@@ -205,6 +209,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case (.clear, .clear): return true
         case let (.explanation(a), .explanation(b)): return a == b
         case (.about, .about): return true
+        case (.localPremiumExplanation, .localPremiumExplanation): return true
         case (.deletedHistory, .deletedHistory): return true
         default: return false
         }
@@ -295,6 +300,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Save deleted-message reactions", "Сохранять реакции удалённых сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.saveReactions = value }
             })
+        case let .localPremium(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Local Premium limits", "Локальные лимиты Premium"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.localPremium = value }
+            })
         case let .pattern(index, pattern):
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Filter \(index + 1)", "Фильтр \(index + 1)"), label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.editPattern(index)
@@ -317,6 +326,8 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             })
         case let .explanation(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        case .localPremiumExplanation:
+            return ItemListTextItem(presentationData: presentationData, text: .plain(ayuGramFilterString("Local Premium changes interface limits on this device only. It does not grant Telegram Premium, billing benefits, or server authorization. Telegram may reject premium-only operations.", "Локальный Premium меняет только ограничения интерфейса на этом устройстве. Он не предоставляет Telegram Premium, платные преимущества или разрешение сервера. Telegram может отклонить операции, доступные только Premium.")), sectionId: self.section)
         case .about:
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("About AyuGram", "О AyuGram"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.showAbout()
@@ -347,6 +358,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     entries.append(.deletedHistory)
     entries.append(.saveFormatting(configuration.saveFormatting))
     entries.append(.saveReactions(configuration.saveReactions))
+    entries.append(.localPremium(configuration.localPremium))
     for (index, pattern) in configuration.patterns.enumerated() {
         entries.append(.pattern(index, pattern))
     }
@@ -357,6 +369,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
         entries.append(.clear)
     }
     entries.append(.explanation(ayuGramFilterString("These account-local settings control filtered messages, scheduled sending, online visibility, read receipts, typing indicators, sponsored-message visibility, and text revision history. History is local, limited to 20 text revisions per message and 30 days, and excludes Secret Chats, protected messages, and messages with TTL or ephemeral attributes. Hiding sponsored messages affects display on this device only. Paused read-state operations remain pending locally and resume when re-enabled. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds.", "Эти настройки аккаунта управляют фильтрами, отложенной отправкой, статусом в сети, отметками прочтения, индикатором набора текста, рекламой и историей текста сообщений. История хранится локально, ограничена 20 версиями на сообщение и 30 днями; Secret Chats, защищённые сообщения, TTL и ephemeral-сообщения исключены. Скрытие рекламы действует только на этом устройстве. Отложенные операции read-state хранятся локально и продолжаются после повторного включения. Обычные сообщения можно отправлять через очередь запланированных сообщений Telegram через 11 секунд.")))
+    entries.append(.localPremiumExplanation)
     entries.append(.about)
     return entries
 }

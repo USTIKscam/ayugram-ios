@@ -208,3 +208,5 @@
 - 2026-12-18: Run 50172336241 завершился success, 18/18 XCTest в model package. Ограничение проверки прежнее: она не компилирует TelegramUI PeerInfoHeaderNode, settings controller или Bazel app target. Simulator workflow доступен только workflow_dispatch, а доступный GitHub connector не предоставляет dispatch. Нужна следующая полная app-сборка для типовой проверки, затем проверка на iPhone и IPA.
 
 - 2026-12-18: Полная Simulator workflow вручную отправлена с commit 7f350f, run 50173004401/job 154725747604 сейчас queued на стандартном бесплатном xcode-27. После старта требуется получить Bazel logs и проверить overlay; последняя 18/18 XCTest проверяла только модель. IPA и iPhone проверка не получены.
+
+- 2026-12-18: `localPremium` partial implementation exists only in working tree and has not passed XCTest/Bazel. `AccountContext` local override covers account-level UI limits; remaining views that inspect server peer premium may retain restrictions. Toggle never changes billing or server subscription. Full Simulator run 50173004401 remains queued at job 154725747604, dispatched from prior commit `a7f350f`, so it will not include this localPremium change.

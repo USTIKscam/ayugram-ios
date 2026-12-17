@@ -135,6 +135,19 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(configuration.isLikelyOfflineInProfile)
     }
 
+    func testLocalPremiumIsOptInAndRoundTripsPerAccount() throws {
+        XCTAssertFalse(AyuGramLocalFilterConfiguration().localPremium)
+        let suiteName = "AyuGramLocalPremiumTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = AyuGramLocalFilterStore(accountPeerId: 1234, defaults: defaults)
+        var configuration = store.load()
+        configuration.localPremium = true
+        XCTAssertTrue(store.save(configuration))
+        XCTAssertTrue(store.load().localPremium)
+        XCTAssertFalse(AyuGramLocalFilterStore(accountPeerId: 5678, defaults: defaults).load().localPremium)
+    }
+
     func testAutomaticSchedulingPolicyPreservesExplicitScheduleAndSkipsSecretChats() {
         XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_011)
         XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: 1_500, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_500)

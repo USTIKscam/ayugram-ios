@@ -1093,6 +1093,65 @@ def integrate_profile_presence_indicator(source: str) -> str:
     return source
 
 
+def integrate_local_premium_context(source: str) -> str:
+    """Apply account-local Premium UI limits while leaving server entitlement untouched."""
+    import_anchor = "import SettingsModel\n"
+    if import_anchor not in source:
+        raise SystemExit("Could not find AccountContext SettingsModel import")
+    legacy = '''        self.userLimitsConfigurationDisposable = (self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId))
+        |> mapToSignal { peer -> Signal<(Bool, EngineConfiguration.UserLimits), NoError> in
+            let isPremium = peer?.isPremium ?? false
+            return self.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: isPremium))
+            |> map { userLimits in
+                return (isPremium, userLimits)
+            }
+        }
+        |> deliverOnMainQueue).startStrict(next: { [weak self] isPremium, userLimits in
+'''
+    updated = '''        self.userLimitsConfigurationDisposable = (combineLatest(
+            self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId)),
+            ayuGramLocalPremiumSignal(accountPeerId: account.peerId.toInt64())
+        )
+        |> mapToSignal { peer, localPremium -> Signal<(Bool, EngineConfiguration.UserLimits), NoError> in
+            let isPremium = (peer?.isPremium ?? false) || localPremium
+            return self.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: isPremium))
+            |> map { userLimits in
+                return (isPremium, userLimits)
+            }
+        }
+        |> deliverOnMainQueue).startStrict(next: { [weak self] isPremium, userLimits in
+'''
+    if updated in source:
+        return source
+    if source.count(legacy) != 1:
+        raise SystemExit("Could not find unique AccountContext user-limit subscription")
+    source = source.replace(legacy, updated, 1)
+    helper_marker = "private final class DeviceSpecificContactImportContext {"
+    helper = '''private func ayuGramLocalPremiumSignal(accountPeerId: Int64) -> Signal<Bool, NoError> {
+    return Signal { subscriber in
+        let store = AyuGramLocalFilterStore(accountPeerId: accountPeerId)
+        let configurationKey = "ayugram.localFilters.\\(accountPeerId)"
+        subscriber.putNext(store.load().localPremium)
+        let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: .main) { notification in
+            guard notification.object as? String == configurationKey else {
+                return
+            }
+            subscriber.putNext(store.load().localPremium)
+        }
+        return ActionDisposable {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+}
+
+'''
+    if helper not in source:
+        if source.count(helper_marker) != 1:
+            raise SystemExit("Could not find AccountContext helper insertion point")
+        source = source.replace(helper_marker, helper + helper_marker, 1)
+    return source
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -1105,6 +1164,11 @@ def main() -> int:
     ).strip()
     if actual_sha != EXPECTED_SHA:
         raise SystemExit(f"Expected Telegram-iOS {EXPECTED_SHA}, found {actual_sha}")
+
+    account_context_path = checkout / "submodules/TelegramUI/Sources/AccountContext.swift"
+    account_context = integrate_local_premium_context(account_context_path.read_text(encoding="utf-8"))
+    account_context_path.write_text(account_context, encoding="utf-8", newline="\n")
+    print("Integrated account-scoped local Premium interface limits")
 
     for source, relative_destination in FILES:
         if not source.is_file():

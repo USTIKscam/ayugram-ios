@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_context, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -59,6 +59,27 @@ def test_own_profile_presence_indicator_matches_android_rule_and_is_idempotent()
     assert "localConfiguration.isLikelyOfflineInProfile" in result
     assert 'ayuGramFilterString("offline ?", "\\u{043E}\\u{0444}\\u{043B}\\u{0430}\\u{0439}\\u{043D} ?")' in result
     assert integrate_profile_presence_indicator(result) == result
+
+
+def test_local_premium_uses_account_scoped_setting_and_reacts_to_updates():
+    source = '''import Foundation
+import SettingsModel
+private final class DeviceSpecificContactImportContext {}
+        self.userLimitsConfigurationDisposable = (self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId))
+        |> mapToSignal { peer -> Signal<(Bool, EngineConfiguration.UserLimits), NoError> in
+            let isPremium = peer?.isPremium ?? false
+            return self.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: isPremium))
+            |> map { userLimits in
+                return (isPremium, userLimits)
+            }
+        }
+        |> deliverOnMainQueue).startStrict(next: { [weak self] isPremium, userLimits in
+'''
+    result = integrate_local_premium_context(source)
+    assert "AyuGramLocalFilterStore(accountPeerId: accountPeerId)" in result
+    assert 'notification.object as? String == configurationKey' in result
+    assert "(peer?.isPremium ?? false) || localPremium" in result
+    assert integrate_local_premium_context(result) == result
 
 
 def test_in_chat_prefetch_filters_matching_messages_and_keeps_sponsored_check():
