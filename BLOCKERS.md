@@ -88,3 +88,5 @@
 - 2026-12-17: Simulator baseline #12 49976751323 прошёл preflight/checkout/overlay/config и выполняет Bazel build. Device #6 49969935843 выполняет Bazel build на старом зашифровочном ключе; его артефакт невозможно восстановить локально, поэтому он служит только проверке компиляции. Новая ключевая пара проверена и закоммичена в 3fc1dc0; нужен новый device build после результата текущего compile.
 
 - 2026-12-17: Live UI device #6 49969935843 спустя ~1h14 показывает только [4%] Building C object после анализа графа; Swift overlay ещё не достигнут, IPA нет. В видимом логе ошибок нет. Simulator baseline #12 49976751323 также выполняет Bazel. Device #6 ссылается на отсутствовавший старый private key, поэтому зашифрованный артефакт будет непригоден; ключевая пара восстановлена для следующего device run.
+
+- 2026-12-17: Device run #6 elapsed ~1h35m and remains in upstream SVT-AV1 CMake compilation (visible 2–4% object progress), before AyuGram Swift targets. No sampled compiler error, but substantial work remains within the 180m limit. Simulator baseline #12 is still running Bazel after ~45m. Await terminal outcome; no IPA/artifact exists.
