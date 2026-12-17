@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - "ios-overlay/**"
+      - "tools/apply_ios_overlay.py"
+      - "tools/tests/test_apply_ios_overlay.py"
       - ".github/workflows/ios-filter-model-tests.yml"
   workflow_dispatch:
 
