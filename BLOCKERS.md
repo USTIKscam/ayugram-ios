@@ -214,3 +214,5 @@
 - 2026-12-18: `localPremium` теперь также формирует `ChatController` premium-state, но версия после этого расширения ещё не прошла model XCTest или app Bazel compile. Run 50173691079 относится к предыдущему SHA и пока queued; полный Simulator run 50173004401 также ожидает стандартного macOS runner.
 
 - 2026-12-18: Разрешено ожидание модельного XCTest 50174065264; job завершился success с 19/19. Это не компиляция AccountContext/ChatController. Актуальный полный Simulator build 50174139812 queued на последнем коде `7bef438`; stale run 50173004401 canceled before runner start. Остались app Bazel compile и устройство/IPA.
+
+- 2026-12-18: README-A03 audit закрыл поиск Android disableAds consumers. Функция локального скрытия реализована на iOS и отмечена IMPLEMENTED_UNVERIFIED; полная проверка блокируется только queued Simulator run 50174139812 (job 154729754302, commit 7bef438) и отсутствием iPhone runtime check. GitHub API всё ещё показывает pending/queued; локальный gh CLI отсутствует. Платные runners не использовались.
