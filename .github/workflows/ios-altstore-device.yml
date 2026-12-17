@@ -130,6 +130,8 @@ jobs:
           info=plistlib.loads((app/'Info.plist').read_bytes())
           if info.get('CFBundleIdentifier') != expected:
               raise SystemExit('Built app bundle ID differs from the configured app ID')
+          if info.get('CFBundleDisplayName') != 'AyuGram' or info.get('CFBundleName') != 'AyuGram':
+              raise SystemExit('Built app bundle is missing the AyuGram display name')
           extensions=sorted((app/'PlugIns').glob('*.appex')) if (app/'PlugIns').is_dir() else []
           print(f"Verified arm64 iPhone app and {len(extensions)} embedded extensions")
           for extension in extensions:

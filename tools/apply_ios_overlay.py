@@ -30,6 +30,31 @@ HISTORY_FILTER_CALL = """        if let localMessageFilter,
 """
 
 
+def set_main_app_display_name(app_build_text: str) -> str:
+    """Set the actual app bundle name in the pinned TelegramInfoPlist fragment."""
+    marker = '    name = "TelegramInfoPlist",'
+    start = app_build_text.find(marker)
+    if start < 0:
+        raise SystemExit("Could not find TelegramInfoPlist fragment")
+    end = app_build_text.find("\nplist_fragment(", start)
+    if end < 0:
+        end = len(app_build_text)
+    prefix, fragment, suffix = app_build_text[:start], app_build_text[start:end], app_build_text[end:]
+
+    for key in ("CFBundleDisplayName", "CFBundleName"):
+        pattern = rf'(<key>{re.escape(key)}</key>\s*<string>)([^<]*)(</string>)'
+        matches = list(re.finditer(pattern, fragment))
+        if len(matches) != 1:
+            raise SystemExit(f"Could not uniquely update {key} in TelegramInfoPlist")
+        if matches[0].group(2) == "AyuGram":
+            continue
+        if matches[0].group(2) != "Telegram":
+            raise SystemExit(f"Unexpected {key} in TelegramInfoPlist")
+        fragment = re.sub(pattern, rf'\g<1>AyuGram\g<3>', fragment, count=1)
+
+    return prefix + fragment + suffix
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -293,10 +318,12 @@ def main() -> int:
     <string>Telegram</string>
     """
 )'''
-    if "<string>AyuGram</string>" not in app_build_text:
-        if app_build_text.count(app_name_fragment) != 1:
-            raise SystemExit("Could not find unique main app display-name fragment")
-        app_build.write_text(app_build_text.replace(app_name_fragment, app_name_fragment.replace("<string>Telegram</string>", "<string>AyuGram</string>"), 1), encoding="utf-8", newline="\n")
+    if app_build_text.count(app_name_fragment) == 1:
+        app_build_text = app_build_text.replace(app_name_fragment, app_name_fragment.replace("<string>Telegram</string>", "<string>AyuGram</string>"), 1)
+    elif 'name = "AppNameInfoPlist"' not in app_build_text or app_build_text.count("<string>AyuGram</string>") < 1:
+        raise SystemExit("Could not find unique AppNameInfoPlist display-name fragment")
+    app_build_text = set_main_app_display_name(app_build_text)
+    app_build.write_text(app_build_text, encoding="utf-8", newline="\n")
 
     for locale in ("ar", "ko"):
         localized_info = checkout / f"Telegram/Telegram-iOS/{locale}.lproj/InfoPlist.strings"

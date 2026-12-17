@@ -126,6 +126,8 @@ jobs:
           expected=sys.argv[2]
           if info.get('CFBundleIdentifier') != expected:
               raise SystemExit('Built bundle ID does not match configured owner bundle ID')
+          if info.get('CFBundleDisplayName') != 'AyuGram' or info.get('CFBundleName') != 'AyuGram':
+              raise SystemExit('Built simulator app is missing the AyuGram display name')
           if info.get('DTPlatformName') != 'iphonesimulator':
               raise SystemExit(f"Expected iOS Simulator product, got {info.get('DTPlatformName')}")
           print('Simulator architecture arm64; product type verified')
