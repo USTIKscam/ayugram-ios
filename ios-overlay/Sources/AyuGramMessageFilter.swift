@@ -155,6 +155,11 @@ public struct AyuGramMessageFilter {
         return self.expressions.contains { $0.firstMatch(in: text, options: [], range: range) != nil }
     }
 
+    /// Matches Android's media auto-download hook, which applies configured filters even when chat rendering filters are off.
+    public func shouldPreventAutomaticDownload(text: String, isSponsoredMessage: Bool) -> Bool {
+        return self.shouldHideMessage(text: text, isSponsoredMessage: isSponsoredMessage)
+    }
+
     /// Conservative guard against common catastrophic-backtracking forms before passing a user pattern to ICU.
     private static func isSafePattern(_ pattern: String) -> Bool {
         struct GroupState {

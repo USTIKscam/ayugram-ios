@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import integrate_in_chat_prefetch, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -49,3 +49,27 @@ def test_about_metadata_rejects_bad_sha_or_missing_placeholder():
         render_about_metadata('"AYUGRAM_TELEGRAM_SHA_PLACEHOLDER" "AYUGRAM_ANDROID_SHA_PLACEHOLDER"', "bad", "b" * 40)
     with pytest.raises(SystemExit, match="exactly one About placeholder"):
         render_about_metadata('"AYUGRAM_TELEGRAM_SHA_PLACEHOLDER"', "a" * 40, "b" * 40)
+
+
+def test_in_chat_prefetch_filters_matching_messages_and_keeps_sponsored_check():
+    source = """import Foundation
+import AccountContext
+
+        guard let options = self.options else {
+            return
+        }
+
+        var validIds = Set<MediaId>()
+        for (message, media) in self.messages {
+            guard let id = media.id else {
+"""
+    result = integrate_in_chat_prefetch(source)
+    assert "import SettingsModel\n" in result
+    assert "shouldPreventAutomaticDownload(text: message.text, isSponsoredMessage: message.adAttribute != nil)" in result
+    assert result.index("shouldPreventAutomaticDownload") < result.index("guard let id = media.id")
+    assert integrate_in_chat_prefetch(result) == result
+
+
+def test_in_chat_prefetch_fails_when_upstream_anchor_changes():
+    with pytest.raises(SystemExit, match="prefetch options anchor"):
+        integrate_in_chat_prefetch("import Foundation\nimport AccountContext\nfunc changed() {}\n")

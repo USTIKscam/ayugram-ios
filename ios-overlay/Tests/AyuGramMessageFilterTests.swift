@@ -71,6 +71,13 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(filter.shouldHideMessage(text: "matching ordinary text", isSponsoredMessage: false))
     }
 
+    func testAutoDownloadFilteringUsesPatternsWhenChatRenderingFilterIsOff() throws {
+        let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: false, patterns: ["spoiler"]))
+        XCTAssertTrue(filter.shouldPreventAutomaticDownload(text: "spoiler ahead", isSponsoredMessage: false))
+        XCTAssertFalse(filter.shouldPreventAutomaticDownload(text: "spoiler ahead", isSponsoredMessage: true))
+        XCTAssertFalse(filter.shouldPreventAutomaticDownload(text: "ordinary message", isSponsoredMessage: false))
+    }
+
     func testRejectsInvalidAndUnsafeExpressions() {
         XCTAssertThrowsError(try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(patterns: ["("]))) { error in
             XCTAssertEqual(error as? AyuGramLocalFilterError, .invalidPattern)

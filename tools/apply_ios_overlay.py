@@ -23,6 +23,7 @@ FILES = (
 SCREEN_SOURCE = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/AyuGramFilterSettingsController.swift")
 SCREEN_OVERLAY = OVERLAY / "Sources/AyuGramFilterSettingsController.swift"
 HISTORY_SOURCE = Path("submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift")
+PREFETCH_SOURCE = Path("submodules/TelegramUI/Sources/InChatPrefetchManager.swift")
 HISTORY_IMPORT = "import SettingsModel\n"
 HISTORY_FILTER_CALL = """        if let localMessageFilter,
            localMessageFilter.shouldHideMessage(text: message.text, isSponsoredMessage: message.adAttribute != nil, isChatMessage: true) {
@@ -68,6 +69,52 @@ def render_about_metadata(source: str, ios_sha: str, android_sha: str) -> str:
         if source.count(placeholder) != 1:
             raise SystemExit(f"Expected exactly one About placeholder: {placeholder}")
         source = source.replace(placeholder, sha, 1)
+    return source
+
+
+def integrate_in_chat_prefetch(source: str) -> str:
+    """Apply account-local regex filters to automatic media prefetch in open chats."""
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique SettingsModel import anchor in InChatPrefetchManager.swift")
+        source = source.replace(anchor, anchor + HISTORY_IMPORT, 1)
+    if "shouldPreventAutomaticDownload(text: message.text" not in source:
+        options_anchor = re.compile(
+            r"        guard let options = self\.options else \{\n"
+            r"            return\n"
+            r"        \}\n"
+            r"[ \t]*\n"
+            r"        var validIds = Set<MediaId>\(\)\n"
+        )
+        matches = list(options_anchor.finditer(source))
+        if len(matches) != 1:
+            raise SystemExit("Could not find unique prefetch options anchor in InChatPrefetchManager.swift")
+        replacement = """        guard let options = self.options else {
+            return
+        }
+
+        let localMessageFilter = AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).loadMessageFilter()
+        var validIds = Set<MediaId>()
+"""
+        match = matches[0]
+        source = source[:match.start()] + replacement + source[match.end():]
+        message_anchor = """        for (message, media) in self.messages {
+            guard let id = media.id else {
+"""
+        if source.count(message_anchor) != 1:
+            raise SystemExit("Could not find unique message iteration anchor in InChatPrefetchManager.swift")
+        source = source.replace(
+            message_anchor,
+            """        for (message, media) in self.messages {
+            if let localMessageFilter,
+               localMessageFilter.shouldPreventAutomaticDownload(text: message.text, isSponsoredMessage: message.adAttribute != nil) {
+                continue
+            }
+            guard let id = media.id else {
+""",
+            1,
+        )
     return source
 
 
@@ -122,6 +169,11 @@ def main() -> int:
 
     history_path.write_text(history, encoding="utf-8", newline="\n")
     print(f"Integrated local message filtering in {HISTORY_SOURCE}")
+
+    prefetch_path = checkout / PREFETCH_SOURCE
+    prefetch_text = integrate_in_chat_prefetch(prefetch_path.read_text(encoding="utf-8"))
+    prefetch_path.write_text(prefetch_text, encoding="utf-8", newline="\n")
+    print(f"Integrated regex-aware in-chat media prefetch in {PREFETCH_SOURCE}")
 
     chat_list_item = checkout / "submodules/ChatListUI/Sources/Node/ChatListItem.swift"
     chat_list_text = chat_list_item.read_text(encoding="utf-8")
