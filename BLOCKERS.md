@@ -66,3 +66,5 @@
 - Simulator job #9 сейчас 2h43m из 3h; Bazel не выдаёт logs около 80 минут с WebRTC `sctp_transport.cc`. Job API активен. Ожидается 180-minute timeout примерно в 01:28 MSK; далее потребуется диагностика/повтор на актуальном commit.
 
 - Simulator baseline #9 больше не active. Он завершился с двумя Swift compile errors в AyuGram screen, код исправлен. Повторный XCTest запустится от push overlay file; повторный Simulator/device build требуется на исправленном commit. Предыдущие run #3 и #10 не запускались из-за hosted runner acquisition error. Локальный компьютер не содержит Swift/Xcode.
+
+- 2026-12-17: Исправление ошибки `ChatHistoryListNode.swift` отправлено в `36767ae`; новые device (`49948238909`) и simulator (`49948325721`) jobs запущены. Пока не известно, пройдут ли компиляция и упаковка IPA. Предыдущий simulator `49922385768` отменён из-за заведомо того же дефекта. Ждём вывод свежих сборок.
