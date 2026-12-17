@@ -1,6 +1,6 @@
 # AyuGram iOS — текущий статус
 
-Обновлено: 2026-12-17
+Обновлено: 2026-12-18
 
 ## Baseline и инфраструктура
 
@@ -219,3 +219,5 @@
 - 2026-12-18: `AyuMessageUtils` для сохранения edit/deleted media импортируется из отсутствующего `com.radolyn.ayugram.proprietary` пакета. Публичный AyuGram code показывает DB attachment paths/cleanup, но не media copier/serialization implementation; полноценная media-history parity требует недоступного proprietary source contract.
 
 - 2026-12-18: GitHub Actions run 50172336241 завершился success на macOS 27 / Xcode 27.1; Swift model XCTest 18/18, включая условие likely-offline профиля. Это подтверждает только SettingsModel. PeerInfoHeaderNode и полное приложение не компилировались, IPA не собиралась. Workflow выдал warning о неучтённом AyuGramFilterSettingsController.swift, ожидаемом для model-only Swift package. Репозиторий локально чистый кроме пользовательского tools/ozon-cheapest.js.
+
+- 2026-12-18: Запущена полная ручная Simulator baseline сборка run 50173004401 на main, commit 7f350f. Стандартный xcode-27 runner проверен по GitHub Docs как бесплатный для публичного репозитория; крупный xcode-27-xlarge не используется. По состоянию первой проверки job 154725747604 queued. Workflow проверяет Xcode/Bazel, pinned source, overlay и release_sim_arm64 Bazel build. Это первый полный app compile после likely-offline интеграции; результат и артефакт ожидаются.

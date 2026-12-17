@@ -206,3 +206,5 @@
 - 2026-12-18: AyuSync remains unported pending backend ownership/protocol audit and safer token/TLS contract. Android `keepAliveService` has no iOS indefinite-background equivalent. Public AyuGram4A omits proprietary `AyuMessageUtils` used for media archiving, so media snapshot parity cannot yet be reconstructed from available implementation.
 
 - 2026-12-18: Run 50172336241 завершился success, 18/18 XCTest в model package. Ограничение проверки прежнее: она не компилирует TelegramUI PeerInfoHeaderNode, settings controller или Bazel app target. Simulator workflow доступен только workflow_dispatch, а доступный GitHub connector не предоставляет dispatch. Нужна следующая полная app-сборка для типовой проверки, затем проверка на iPhone и IPA.
+
+- 2026-12-18: Полная Simulator workflow вручную отправлена с commit 7f350f, run 50173004401/job 154725747604 сейчас queued на стандартном бесплатном xcode-27. После старта требуется получить Bazel logs и проверить overlay; последняя 18/18 XCTest проверяла только модель. IPA и iPhone проверка не получены.
