@@ -161,3 +161,4 @@
 - 2026-12-17 15:06 UTC: Последний проверенный IPA собран на SHA `a956b5f` и не содержит сегодняшних изменений очистки фильтров и media-prefetch. Новый overlay пока не прошёл Bazel сборку. Пользователь сообщает, что iPhone подключён, однако Windows PnP и Apple Mobile Device Service не обнаруживают его. AltStore установка/запуск не подтверждены.
 
 - 2026-12-17 15:07 UTC: Device run #11 (`50084197231`, commit `6f70f8b`) is queued, while model tests are still running. No new IPA can be claimed until the arm64 job completes its verification and artifact upload. The current previous IPA path exists, but it does not include commit `6f70f8b`.
+- 2026-12-17 15:09 UTC: Device run #11 всё ещё queued, поэтому свежая IPA не построена. AltServer теперь запущен, но Windows по-прежнему не обнаруживает подключённый iPhone. Предыдущий IPA остаётся единственным доступным для установки и не содержит коммит `6f70f8b`.
