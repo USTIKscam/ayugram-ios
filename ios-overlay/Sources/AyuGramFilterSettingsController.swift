@@ -23,12 +23,14 @@ private final class AyuGramFilterSettingsArguments {
     let update: ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void
     let editPattern: (Int?) -> Void
     let editEditedMessageLabel: () -> Void
+    let clearFilters: () -> Void
     let showAbout: () -> Void
 
-    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, showAbout: @escaping () -> Void) {
+    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, clearFilters: @escaping () -> Void, showAbout: @escaping () -> Void) {
         self.update = update
         self.editPattern = editPattern
         self.editEditedMessageLabel = editEditedMessageLabel
+        self.clearFilters = clearFilters
         self.showAbout = showAbout
     }
 }
@@ -40,6 +42,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case editedMessageLabel(String)
     case pattern(Int, String)
     case add
+    case clear
     case explanation(String)
     case about
 
@@ -53,8 +56,9 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .editedMessageLabel: return 3
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
-        case .explanation: return 1001
-        case .about: return 1002
+        case .clear: return 1001
+        case .explanation: return 1002
+        case .about: return 1003
         }
     }
 
@@ -67,6 +71,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case let (.pattern(ai, ap), .pattern(bi, bp)):
             return ai == bi && ap == bp
         case (.add, .add): return true
+        case (.clear, .clear): return true
         case let (.explanation(a), .explanation(b)): return a == b
         case (.about, .about): return true
         default: return false
@@ -104,6 +109,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Add regular expression", "Добавить регулярное выражение"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
                 arguments.editPattern(nil)
             })
+        case .clear:
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Clear all message filters", "Сбросить все фильтры сообщений"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
+                arguments.clearFilters()
+            })
         case let .explanation(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
         case .about:
@@ -127,6 +136,9 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     if configuration.patterns.count < 32 {
         entries.append(.add)
     }
+    if !configuration.patterns.isEmpty || configuration.isEnabled || configuration.filterChatMessages {
+        entries.append(.clear)
+    }
     entries.append(.explanation(ayuGramFilterString("Filters are stored only on this device for this account. Chat-list previews are filtered when filters are enabled. The chat switch controls messages inside open chats. Sponsored messages are always kept visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры хранятся только на этом устройстве отдельно для аккаунта. Предпросмотр последнего сообщения в списке чатов фильтруется при включённых фильтрах. Переключатель выше управляет сообщениями внутри открытых чатов. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
     entries.append(.about)
     return entries
@@ -143,6 +155,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
 
     var editPatternImpl: ((Int?) -> Void)?
     var editEditedMessageLabelImpl: (() -> Void)?
+    var clearFiltersImpl: (() -> Void)?
     var showAboutImpl: (() -> Void)?
     let arguments = AyuGramFilterSettingsArguments(update: { update in
         updateState { state in
@@ -155,6 +168,8 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         editPatternImpl?(index)
     }, editEditedMessageLabel: {
         editEditedMessageLabelImpl?()
+    }, clearFilters: {
+        clearFiltersImpl?()
     }, showAbout: {
         showAboutImpl?()
     })
@@ -167,6 +182,18 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         return (controllerState, (listState, arguments))
     }
     let controller = ItemListController(context: context, state: signal)
+    clearFiltersImpl = { [weak controller] in
+        guard let controller else { return }
+        let confirmation = UIAlertController(title: ayuGramFilterString("Clear message filters?", "Сбросить фильтры сообщений?"), message: ayuGramFilterString("All regular-expression filters will be removed. Your edited-message label will be kept.", "Все регулярные выражения будут удалены. Метка изменённого сообщения сохранится."), preferredStyle: .alert)
+        confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+        confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Clear", "Сбросить"), style: .destructive, handler: { _ in
+            var updated = stateValue.with { $0.configuration }
+            updated.clearMessageFilters()
+            _ = store.save(updated)
+            updateState { _ in AyuGramFilterSettingsState(configuration: updated) }
+        }))
+        controller.present(confirmation, animated: true)
+    }
     showAboutImpl = { [weak controller] in
         guard let controller else { return }
         let info = Bundle.main.infoDictionary ?? [:]

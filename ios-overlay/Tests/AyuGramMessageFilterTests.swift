@@ -28,6 +28,16 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertFalse(filter.shouldHideMessage(text: "spoiler", isSponsoredMessage: false))
     }
 
+    func testClearingFiltersPreservesEditedMessageLabel() {
+        var configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified")
+        configuration.clearMessageFilters()
+        XCTAssertFalse(configuration.isEnabled)
+        XCTAssertFalse(configuration.filterChatMessages)
+        XCTAssertTrue(configuration.caseInsensitive)
+        XCTAssertTrue(configuration.patterns.isEmpty)
+        XCTAssertEqual(configuration.editedMessageLabel, "Modified")
+    }
+
     func testCachedCompiledFilterUpdatesAfterSavingSettings() throws {
         let suiteName = "AyuGramCompiledFilterTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!

@@ -21,6 +21,14 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.patterns = patterns
         self.editedMessageLabel = editedMessageLabel
     }
+
+    /// Clears regex filtering while preserving the separately configured edited-message label.
+    public mutating func clearMessageFilters() {
+        self.isEnabled = false
+        self.filterChatMessages = false
+        self.caseInsensitive = true
+        self.patterns = []
+    }
 }
 
 /// Local account-scoped persistence. The caller must pass the stable Telegram account peer id.

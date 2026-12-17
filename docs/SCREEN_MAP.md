@@ -17,3 +17,7 @@ Navigation registration and all runtime states are not yet exhaustively traced. 
 - Message-saving media scope is edited in a modal with five chat/media categories and persisted only after pressing Save. This control can change local media downloads and requires explicit handling of protected, ephemeral and secret-chat content before porting.
 - The debug section exposes actions that clear the Ayu database or delete message rows from the main local database. These are destructive diagnostics and are excluded from the iOS settings surface.
 - AyuSync settings expose server URL and token fields, connection enablement, secure-connection toggle, force sync, profile navigation and diagnostic event/device/status fields. UI inspection does not establish server trust or protocol safety. Keep the feature disabled until its backend and data flows are audited.
+
+## iOS parity follow-up
+
+The iOS filter screen now offers a confirmation-backed clear-all action. It resets regex filtering and keeps the separate edited-message label. Android also checks regex matches in DownloadController.java at AyuGram4A SHA 7013145676d36d82ee13c02a89f72097b7490dcd, lines 616–621. An equivalent iOS automatic-media-download integration has not been implemented or verified.
