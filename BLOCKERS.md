@@ -212,3 +212,5 @@
 - 2026-12-18: `localPremium` partial implementation exists only in working tree and has not passed XCTest/Bazel. `AccountContext` local override covers account-level UI limits; remaining views that inspect server peer premium may retain restrictions. Toggle never changes billing or server subscription. Full Simulator run 50173004401 remains queued at job 154725747604, dispatched from prior commit `a7f350f`, so it will not include this localPremium change.
 
 - 2026-12-18: `localPremium` теперь также формирует `ChatController` premium-state, но версия после этого расширения ещё не прошла model XCTest или app Bazel compile. Run 50173691079 относится к предыдущему SHA и пока queued; полный Simulator run 50173004401 также ожидает стандартного macOS runner.
+
+- 2026-12-18: Разрешено ожидание модельного XCTest 50174065264; job завершился success с 19/19. Это не компиляция AccountContext/ChatController. Актуальный полный Simulator build 50174139812 queued на последнем коде `7bef438`; stale run 50173004401 canceled before runner start. Остались app Bazel compile и устройство/IPA.
