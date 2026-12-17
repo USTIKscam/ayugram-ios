@@ -74,3 +74,5 @@
 - 2026-12-17: Live UI device job `49948238909` прошёл preflight и overlay, Bazel достиг `2,142 / 14,883`; только предупреждения upstream. AyuGram Swift compilation ещё не достигнута. Simulator job `49948325721` тоже собирается. Ошибки/IPA пока не подтверждены.
 
 - 2026-12-17: Device run `49948238909` завершился Swift compile failure: refresh-поток ссылался на `localMessageFilter` до объявления. Поправлен порядок вставки в overlay. Активный simulator run `49948325721` был начат до этой правки и может завершиться той же ошибкой. Следующий device build ещё нужно запустить и проверить.
+
+- 2026-12-17: Device run `49969935843` запущен на исправленном commit `f6b5d2d`. Ждём Swift compile и IPA verification. Simulator `49948325721` всё ещё выполняется на ошибочном commit `36767ae`, затем будет разобран отдельно.
