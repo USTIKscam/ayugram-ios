@@ -39,6 +39,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case enabled(Bool)
     case chats(Bool)
     case caseInsensitive(Bool)
+    case automaticallyScheduleMessages(Bool)
     case editedMessageLabel(String)
     case pattern(Int, String)
     case add
@@ -53,6 +54,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .enabled: return 0
         case .chats: return 1
         case .caseInsensitive: return 2
+        case .automaticallyScheduleMessages: return 4
         case .editedMessageLabel: return 3
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
@@ -64,7 +66,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
 
     static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
         switch (lhs, rhs) {
-        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)):
+        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)):
             return a == b
         case let (.editedMessageLabel(a), .editedMessageLabel(b)):
             return a == b
@@ -96,6 +98,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case let .caseInsensitive(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Case-insensitive matching", "Без учёта регистра"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.caseInsensitive = value }
+            })
+        case let .automaticallyScheduleMessages(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Automatically schedule messages", "Автоматически откладывать отправку сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.automaticallyScheduleMessages = value }
             })
         case let .pattern(index, pattern):
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Filter \(index + 1)", "Фильтр \(index + 1)"), label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
@@ -130,6 +136,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
         .caseInsensitive(configuration.caseInsensitive)
     ]
     entries.append(.editedMessageLabel(configuration.editedMessageLabel ?? ""))
+    entries.append(.automaticallyScheduleMessages(configuration.automaticallyScheduleMessages))
     for (index, pattern) in configuration.patterns.enumerated() {
         entries.append(.pattern(index, pattern))
     }
@@ -139,7 +146,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     if !configuration.patterns.isEmpty || configuration.isEnabled || configuration.filterChatMessages {
         entries.append(.clear)
     }
-    entries.append(.explanation(ayuGramFilterString("Filters are stored only on this device for this account. Chat-list previews are filtered when filters are enabled. The chat switch controls messages inside open chats. Sponsored messages are always kept visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры хранятся только на этом устройстве отдельно для аккаунта. Предпросмотр последнего сообщения в списке чатов фильтруется при включённых фильтрах. Переключатель выше управляет сообщениями внутри открытых чатов. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
+    entries.append(.explanation(ayuGramFilterString("Filters and scheduling are stored only on this device for this account. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds. It is off by default and does not apply to Secret Chats. Existing manually selected schedule times are preserved. Sponsored messages are always kept visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры и настройка отложенной отправки хранятся только на этом устройстве отдельно для аккаунта. При включении обычные сообщения отправляются через очередь запланированных сообщений Telegram через 11 секунд. По умолчанию функция выключена и не применяется в секретных чатах. Выбранное вручную время отправки сохраняется. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
     entries.append(.about)
     return entries
 }

@@ -118,6 +118,67 @@ def integrate_in_chat_prefetch(source: str) -> str:
     return source
 
 
+def integrate_auto_scheduling(source: str) -> str:
+    """Apply AyuGram's opt-in 11-second schedule policy to common chat send paths."""
+    if "import SettingsModel\n" not in source:
+        anchor = "import Foundation\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique ChatController SettingsModel import anchor")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+
+    policy_call = """        let effectiveScheduleTime = AyuGramScheduledMessagePolicy.effectiveScheduleTime(
+            requestedTime: scheduleTime,
+            enabled: AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().automaticallyScheduleMessages,
+            isSecretChat: self.chatLocation.peerId?.namespace == Namespaces.Peer.SecretChat,
+            isScheduledMessagesView: self.presentationInterfaceState.subject == .scheduledMessages,
+            now: Int32(self.context.account.network.globalTime)
+        )
+"""
+    transform_anchor = "    func transformEnqueueMessages(_ messages: [EnqueueMessage], silentPosting: Bool, scheduleTime: Int32? = nil, repeatPeriod: Int32? = nil, postpone: Bool = false) -> [EnqueueMessage] {\n"
+    if "let effectiveScheduleTime = AyuGramScheduledMessagePolicy" not in source:
+        if source.count(transform_anchor) != 1:
+            raise SystemExit("Could not find unique transformEnqueueMessages anchor")
+        source = source.replace(transform_anchor, transform_anchor + policy_call, 1)
+
+    transform_start = source.find(transform_anchor)
+    transform_end = source.find("    func shouldDivertMessagesToScheduled", transform_start)
+    if transform_start < 0 or transform_end < 0:
+        raise SystemExit("Could not delimit transformEnqueueMessages")
+    transform = source[transform_start:transform_end]
+    transform = transform.replace("if silentPosting || scheduleTime != nil {", "if silentPosting || effectiveScheduleTime != nil {")
+    transform = transform.replace("} else if let _ = scheduleTime, attributes[i] is OutgoingScheduleInfoMessageAttribute {", "} else if let _ = effectiveScheduleTime, attributes[i] is OutgoingScheduleInfoMessageAttribute {")
+    transform = transform.replace("if let scheduleTime {\n                         attributes.append(OutgoingScheduleInfoMessageAttribute(scheduleTime: scheduleTime, repeatPeriod: repeatPeriod))", "if let effectiveScheduleTime {\n                         attributes.append(OutgoingScheduleInfoMessageAttribute(scheduleTime: effectiveScheduleTime, repeatPeriod: repeatPeriod))")
+    source = source[:transform_start] + transform + source[transform_end:]
+
+    context_anchor = """        let sendMessage: (Int32?, Bool) -> Void = { [weak self] scheduleTime, silentPosting in
+            guard let self else {
+                return
+            }
+"""
+    if "let effectiveContextScheduleTime = AyuGramScheduledMessagePolicy" not in source:
+        if source.count(context_anchor) != 1:
+            raise SystemExit("Could not find unique inline-result send closure")
+        context_policy = context_anchor + """            let effectiveContextScheduleTime = AyuGramScheduledMessagePolicy.effectiveScheduleTime(
+                requestedTime: scheduleTime,
+                enabled: AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().automaticallyScheduleMessages,
+                isSecretChat: peerId.namespace == Namespaces.Peer.SecretChat,
+                isScheduledMessagesView: isScheduledMessages,
+                now: Int32(self.context.account.network.globalTime)
+            )
+"""
+        source = source.replace(context_anchor, context_policy, 1)
+
+    enqueue_anchor = "hideVia: hideVia, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone"
+    if "hideVia: hideVia, silentPosting: silentPosting, scheduleTime: effectiveContextScheduleTime" not in source:
+        if source.count(enqueue_anchor) != 1:
+            raise SystemExit("Could not find unique inline-result enqueue call")
+        source = source.replace(enqueue_anchor, enqueue_anchor.replace("scheduleTime: scheduleTime", "scheduleTime: effectiveContextScheduleTime"), 1)
+
+    source = source.replace("now: Int32(Date().timeIntervalSince1970)", "now: Int32(self.context.account.network.globalTime)")
+
+    return source
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -295,6 +356,11 @@ def main() -> int:
 
     history_node.write_text(history_node_text, encoding="utf-8", newline="\n")
 
+    chat_controller = checkout / "submodules/TelegramUI/Sources/ChatController.swift"
+    chat_controller_text = integrate_auto_scheduling(chat_controller.read_text(encoding="utf-8"))
+    chat_controller.write_text(chat_controller_text, encoding="utf-8", newline="\n")
+    print("Integrated opt-in automatic scheduling in common chat send paths")
+
     date_status = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift"
     date_status_text = date_status.read_text(encoding="utf-8")
     if "import SettingsModel\n" not in date_status_text:
@@ -367,8 +433,10 @@ def main() -> int:
         anchor = "    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_ChatSettings, icon: PresentationResourcesSettings.dataAndStorage, action: {\n        interaction.openSettings(.dataAndStorage)\n    }))\n"
         if settings_text.count(anchor) != 1:
             raise SystemExit("Could not find unique legacy Settings row insertion point")
-        row = "    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 7, text: ayuGramFilterString(\"AyuGram Filters\", \"Фильтры AyuGram\"), icon: PresentationResourcesSettings.security, action: {\n        interaction.openSettings(.ayuGramFilters)\n    }))\n"
+        row = "    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 7, text: ayuGramFilterString(\"AyuGram\", \"AyuGram\"), icon: PresentationResourcesSettings.security, action: {\n        interaction.openSettings(.ayuGramFilters)\n    }))\n"
         settings_items.write_text(settings_text.replace(anchor, anchor + row, 1), encoding="utf-8", newline="\n")
+    elif "AyuGram Filters\", \"Фильтры AyuGram" in settings_text:
+        settings_items.write_text(settings_text.replace("AyuGram Filters\", \"Фильтры AyuGram", "AyuGram\", \"AyuGram"), encoding="utf-8", newline="\n")
 
     build = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/BUILD"
     build_text = build.read_text(encoding="utf-8")

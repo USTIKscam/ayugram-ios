@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import integrate_in_chat_prefetch, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import integrate_auto_scheduling, integrate_in_chat_prefetch, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -73,3 +73,60 @@ import AccountContext
 def test_in_chat_prefetch_fails_when_upstream_anchor_changes():
     with pytest.raises(SystemExit, match="prefetch options anchor"):
         integrate_in_chat_prefetch("import Foundation\nimport AccountContext\nfunc changed() {}\n")
+
+
+def test_auto_scheduling_uses_native_schedule_attributes_and_is_idempotent():
+    source = '''import Foundation
+
+    func transformEnqueueMessages(_ messages: [EnqueueMessage], silentPosting: Bool, scheduleTime: Int32? = nil, repeatPeriod: Int32? = nil, postpone: Bool = false) -> [EnqueueMessage] {
+        return messages.map { message in
+            return message.withUpdatedAttributes { attributes in
+                if silentPosting || scheduleTime != nil {
+                    for i in (0 ..< attributes.count).reversed() {
+                        if attributes[i] is NotificationInfoMessageAttribute {
+                            attributes.remove(at: i)
+                        } else if let _ = scheduleTime, attributes[i] is OutgoingScheduleInfoMessageAttribute {
+                            attributes.remove(at: i)
+                        }
+                    }
+                    if let scheduleTime {
+                         attributes.append(OutgoingScheduleInfoMessageAttribute(scheduleTime: scheduleTime, repeatPeriod: repeatPeriod))
+                    }
+                }
+                return attributes
+            }
+        }
+    }
+
+    func shouldDivertMessagesToScheduled(targetPeer: EnginePeer? = nil, messages: [EnqueueMessage]) -> Signal<Bool, NoError> {
+        return .single(false)
+    }
+
+    func enqueueChatContextResult(_ results: ChatContextResultCollection, _ result: ChatContextResult, hideVia: Bool = false, closeMediaInput: Bool = false, silentPosting: Bool = false, scheduleTime: Int32? = nil, resetTextInputState: Bool = true, postpone: Bool = false) {
+        var isScheduledMessages = false
+        if case .scheduledMessages = self.presentationInterfaceState.subject {
+            isScheduledMessages = true
+        }
+
+        let sendMessage: (Int32?, Bool) -> Void = { [weak self] scheduleTime, silentPosting in
+            guard let self else {
+                return
+            }
+            if self.context.engine.messages.enqueueOutgoingMessageWithChatContextResult(to: peerId, threadId: threadId, botId: results.botId, result: result, replyToMessageId: replyMessageSubject?.subjectModel, replyToStoryId: nil, hideVia: hideVia, silentPosting: silentPosting, scheduleTime: scheduleTime, sendPaidMessageStars: sendPaidMessageStars, postpone: postpone) {
+            }
+        }
+    }
+'''
+    result = integrate_auto_scheduling(source)
+    assert "import SettingsModel\n" in result
+    assert "enabled: AyuGramLocalFilterStore" in result
+    assert "isSecretChat: self.chatLocation.peerId?.namespace == Namespaces.Peer.SecretChat" in result
+    assert "scheduleTime: effectiveScheduleTime" in result
+    assert "scheduleTime: effectiveContextScheduleTime" in result
+    assert result.index("guard let self else") < result.index("let effectiveContextScheduleTime")
+    assert integrate_auto_scheduling(result) == result
+
+
+def test_auto_scheduling_fails_closed_when_upstream_send_anchor_changes():
+    with pytest.raises(SystemExit, match="transformEnqueueMessages anchor"):
+        integrate_auto_scheduling("import Foundation\nfunc changed() {}\n")

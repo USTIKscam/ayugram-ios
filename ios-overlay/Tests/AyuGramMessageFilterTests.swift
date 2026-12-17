@@ -8,7 +8,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let first = AyuGramLocalFilterStore(accountPeerId: 100, defaults: defaults)
         let second = AyuGramLocalFilterStore(accountPeerId: 200, defaults: defaults)
-        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified")
+        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true)
         var changedAccountKey: String?
         let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: nil) { notification in
             changedAccountKey = notification.object as? String
@@ -29,13 +29,31 @@ final class AyuGramMessageFilterTests: XCTestCase {
     }
 
     func testClearingFiltersPreservesEditedMessageLabel() {
-        var configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified")
+        var configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true)
         configuration.clearMessageFilters()
         XCTAssertFalse(configuration.isEnabled)
         XCTAssertFalse(configuration.filterChatMessages)
         XCTAssertTrue(configuration.caseInsensitive)
         XCTAssertTrue(configuration.patterns.isEmpty)
         XCTAssertEqual(configuration.editedMessageLabel, "Modified")
+        XCTAssertTrue(configuration.automaticallyScheduleMessages)
+    }
+
+    func testOlderSavedConfigurationsDecodeWithSchedulingDisabled() throws {
+        let data = Data(#"{"isEnabled":true,"filterChatMessages":false,"caseInsensitive":true,"patterns":["test"],"editedMessageLabel":null}"#.utf8)
+        let configuration = try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: data)
+        XCTAssertTrue(configuration.isEnabled)
+        XCTAssertEqual(configuration.patterns, ["test"])
+        XCTAssertFalse(configuration.automaticallyScheduleMessages)
+    }
+
+    func testAutomaticSchedulingPolicyPreservesExplicitScheduleAndSkipsSecretChats() {
+        XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_011)
+        XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: 1_500, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_500)
+        XCTAssertNil(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: true, isScheduledMessagesView: false, now: 1_000))
+        XCTAssertNil(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: true, now: 1_000))
+        XCTAssertNil(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: false, isSecretChat: false, isScheduledMessagesView: false, now: 1_000))
+        XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: Int32.max), Int32.max)
     }
 
     func testCachedCompiledFilterUpdatesAfterSavingSettings() throws {

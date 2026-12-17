@@ -10,16 +10,48 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var filterChatMessages: Bool
     public var caseInsensitive: Bool
     public var patterns: [String]
+    /// Opt-in scheduling of ordinary outgoing messages through Telegram's native scheduled-message queue.
+    public var automaticallyScheduleMessages: Bool
     /// Optional per-account replacement for Telegram's localized edited-message marker.
     /// An empty or nil value keeps Telegram's built-in localized label.
     public var editedMessageLabel: String?
 
-    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil) {
+    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false) {
         self.isEnabled = isEnabled
         self.filterChatMessages = filterChatMessages
         self.caseInsensitive = caseInsensitive
         self.patterns = patterns
         self.editedMessageLabel = editedMessageLabel
+        self.automaticallyScheduleMessages = automaticallyScheduleMessages
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case isEnabled
+        case filterChatMessages
+        case caseInsensitive
+        case patterns
+        case editedMessageLabel
+        case automaticallyScheduleMessages
+    }
+
+    public init(from decoder: Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        self.isEnabled = try container.decodeIfPresent(Bool.self, forKey: .isEnabled) ?? false
+        self.filterChatMessages = try container.decodeIfPresent(Bool.self, forKey: .filterChatMessages) ?? false
+        self.caseInsensitive = try container.decodeIfPresent(Bool.self, forKey: .caseInsensitive) ?? true
+        self.patterns = try container.decodeIfPresent([String].self, forKey: .patterns) ?? []
+        self.editedMessageLabel = try container.decodeIfPresent(String.self, forKey: .editedMessageLabel)
+        self.automaticallyScheduleMessages = try container.decodeIfPresent(Bool.self, forKey: .automaticallyScheduleMessages) ?? false
+    }
+
+    public func encode(to encoder: Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(self.isEnabled, forKey: .isEnabled)
+        try container.encode(self.filterChatMessages, forKey: .filterChatMessages)
+        try container.encode(self.caseInsensitive, forKey: .caseInsensitive)
+        try container.encode(self.patterns, forKey: .patterns)
+        try container.encodeIfPresent(self.editedMessageLabel, forKey: .editedMessageLabel)
+        try container.encode(self.automaticallyScheduleMessages, forKey: .automaticallyScheduleMessages)
     }
 
     /// Clears regex filtering while preserving the separately configured edited-message label.
@@ -28,6 +60,20 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.filterChatMessages = false
         self.caseInsensitive = true
         self.patterns = []
+    }
+}
+
+/// Decides whether a normal send should enter Telegram's scheduled queue.
+/// Existing user-selected schedule times take precedence, and Secret Chats are never scheduled.
+public enum AyuGramScheduledMessagePolicy {
+    public static func effectiveScheduleTime(requestedTime: Int32?, enabled: Bool, isSecretChat: Bool, isScheduledMessagesView: Bool, now: Int32) -> Int32? {
+        if let requestedTime {
+            return requestedTime
+        }
+        guard enabled, !isSecretChat, !isScheduledMessagesView else {
+            return nil
+        }
+        return Int32(clamping: Int64(now) + 11)
     }
 }
 
