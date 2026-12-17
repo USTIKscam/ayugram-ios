@@ -106,3 +106,5 @@
 - 2026-12-17: Live logs двигаются дальше: device #6 до ~5,597 (FFmpeg headers), simulator #12 до ~2,400 (Lean proofs). Оба продолжаются, #7 ожидает сериализованную очередь. До окончания build step IPA отсутствует, overlay build result ещё не подтверждён.
 
 - 2026-12-17: Device live output now shows TelegramCore Lean checks; simulator has reached `2,997 / 14,793` actions, also in Lean/Abseil compile. Viewed output contains warnings but no fatal error. Both runs remain incomplete, device #7 queued, IPA and iPhone install verification absent.
+
+- 2026-12-17: Device #6 продолжает длительную сборку зависимостей без подтверждения AyuGram target и IPA. Simulator #12 при повторной проверке всё ещё отображает 2,997/14,793 actions без новых строк, что требует повторного наблюдения для отличения медленного/stalled worker от обновления UI. GitHub REST API запросы сейчас ограничены rate limit, поэтому статус run #7 не перепроверен через API. IPA, установка и запуск на iPhone не подтверждены.
