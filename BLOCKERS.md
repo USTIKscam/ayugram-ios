@@ -14,6 +14,7 @@
 - 2026-12-17: Device compile прошёл прежний диапазон медленного Lean stage и выполняет SyncCoreExport bindings около строки 10,908 log. Simulator и device jobs по-прежнему in_progress.
 - 2026-12-17: Обновлённая job API проверка подтверждает обе активные Bazel сборки около половины 180-minute timeout. Результатов пока нет; длительность upstream Lean/toolchain — единственный текущий технический барьер.
 - 2026-12-17: Device live log после ~1h55 показывает продолжающиеся Swift/Lean/WebRTC VP9 actions, текущий Bazel graph около `8,371/14,883`. Workflow remains active; число действий может относиться к очередному подзапуску Bazel. Simulator также active. Terminal result пока отсутствует.
+- 2026-12-17: Device job превышает 2 часа и по-прежнему исполняет Lean/VP9 actions (`8,375/14,883` в текущем графе). Остаётся менее часа до штатного 180m timeout, terminal result нет. Simulator run также ещё активен.
 
 - 2026-12-17: Исправление Swift closure проверено актуальным XCTest `49921592825` (success). Device workflow `49922074515` на SHA `cfaf0a5` сейчас выполняет pinned-source checkout; Simulator baseline `49922385768` queued. Обе app-сборки и gate ещё не завершены, IPA для новой AyuGram-сборки отсутствует.
 
