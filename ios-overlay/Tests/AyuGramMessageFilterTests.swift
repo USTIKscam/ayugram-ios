@@ -123,6 +123,18 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertFalse(configuration.sendOfflinePacketAfterOnline)
     }
 
+    func testLikelyOfflineProfileIndicatorMatchesAndroidCondition() {
+        var configuration = AyuGramLocalFilterConfiguration()
+        XCTAssertFalse(configuration.isLikelyOfflineInProfile)
+
+        configuration.sendReadPackets = false
+        XCTAssertTrue(configuration.isLikelyOfflineInProfile)
+
+        configuration.sendReadPackets = true
+        configuration.sendOfflinePacketAfterOnline = true
+        XCTAssertTrue(configuration.isLikelyOfflineInProfile)
+    }
+
     func testAutomaticSchedulingPolicyPreservesExplicitScheduleAndSkipsSecretChats() {
         XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_011)
         XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: 1_500, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_500)

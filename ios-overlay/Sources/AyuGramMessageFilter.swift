@@ -130,6 +130,10 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         return !self.sendReadPackets && !self.sendOnlinePackets && !self.sendUploadProgress && self.sendOfflinePacketAfterOnline
     }
 
+    public var isLikelyOfflineInProfile: Bool {
+        return !self.sendReadPackets || self.sendOfflinePacketAfterOnline
+    }
+
     public mutating func setGhostMode(_ enabled: Bool) {
         self.sendReadPackets = !enabled
         self.sendOnlinePackets = !enabled

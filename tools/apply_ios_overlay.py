@@ -1066,6 +1066,33 @@ def integrate_peer_info_settings_dependencies(source: str) -> str:
     return source
 
 
+def integrate_profile_presence_indicator(source: str) -> str:
+    """Show AyuGram's likely-offline label in the account's own profile."""
+    import_anchor = "import TelegramUIPreferences\n"
+    settings_import = "import SettingsModel\n"
+    if settings_import not in source:
+        if source.count(import_anchor) != 1:
+            raise SystemExit("Could not find unique PeerInfoHeaderNode SettingsModel import anchor")
+        source = source.replace(import_anchor, import_anchor + settings_import, 1)
+
+    legacy = "                subtitleStringText = presentationData.strings.Presence_online\n"
+    updated = (
+        "                let localConfiguration = AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load()\n"
+        "                if localConfiguration.isLikelyOfflineInProfile {\n"
+        "                    subtitleStringText = ayuGramFilterString(\"offline ?\", \"\\u{043E}\\u{0444}\\u{043B}\\u{0430}\\u{0439}\\u{043D} ?\")\n"
+        "                } else {\n"
+        "                    subtitleStringText = presentationData.strings.Presence_online\n"
+        "                }\n"
+    )
+    if updated in source:
+        return source
+    if legacy in source:
+        source = source.replace(legacy, updated, 1)
+    else:
+        raise SystemExit("Could not find unique own-profile presence label")
+    return source
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -1371,6 +1398,11 @@ def main() -> int:
         raise SystemExit(f"Refusing to overwrite differing source: {screen_path}")
     if current_screen != rendered_screen.encode("utf-8"):
         screen_path.write_text(rendered_screen, encoding="utf-8", newline="\n")
+
+    profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
+    profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
+    profile_header.write_text(profile_header_text, encoding="utf-8", newline="\n")
+    print("Integrated account-scoped likely-offline profile indicator")
 
     peer_info = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift"
     peer_info_text = peer_info.read_text(encoding="utf-8")

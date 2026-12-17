@@ -29,3 +29,5 @@ The iOS filter screen offers a confirmation-backed clear-all action. It resets r
 
 - Secret Chat screenshot reporting: already provided by pinned Telegram-iOS. A visible foreground secret-chat screen observes iOS screenshot notifications and queues Telegram's history-screenshot service action. iOS receives this notification after the screenshot is taken, so prevention is not available. Recording capture is also reported. Device verification is pending.
 - Emulator detection: no AyuGram-specific simulator denial was found in the pinned iOS app. Existing simulator branches only gate development tooling and update checks; full Simulator build/launch is pending.
+
+- Own profile presence: when read receipts are disabled or offline-after-online Ghost Mode is active, the self-profile header shows a localized `offline ?` hint. This is a local status explanation and does not change presence signaling. App compile and live setting refresh are pending.
