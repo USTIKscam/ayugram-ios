@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -366,14 +366,52 @@ private func requestActivity(postbox: Postbox, network: Network, accountPeerId: 
 
 
 def test_read_receipt_gate_waits_for_account_setting_and_is_idempotent():
-    from tools.apply_ios_overlay import integrate_read_receipt_gate
-
     source = "import Foundation\nimport Postbox\nimport SwiftSignalKit\n"
     result = integrate_read_receipt_gate(source)
     assert "func ayuGramWaitForReadReceipts(accountPeerId: PeerId)" in result
     assert 'settings.sendReadPackets ?? true' in result
     assert 'notification.object as? String == key' in result
+    assert "func ayuGramConsumeOneShotReadReceipt(accountPeerId: PeerId) -> Bool" in result
+    assert "ayuGramConsumeOneShotReadReceipt(accountPeerId: accountPeerId)" not in result.split("func ayuGramWaitForReadReceipts", 1)[1].split("func ayuGramAllowOneReadReceipt", 1)[0]
     assert integrate_read_receipt_gate(result) == result
+
+
+def test_secret_ttl_action_offers_one_shot_read_and_is_idempotent():
+    context_source = '''        if data.messageActions.options.contains(.forward) {
+            actions.append(.action(item))
+        }
+'''
+    action = integrate_ttl_context_menu_action(context_source)
+    assert "message.id.peerId.namespace == Namespaces.Peer.SecretChat" in action
+    assert "ttlAttribute.countdownBeginTime == nil" in action
+    assert "allowAyuGramReadReceiptOnce()" in action
+    assert "markMessageContentAsConsumedInteractively(messageId: message.id)" in action
+    assert integrate_ttl_context_menu_action(action) == action
+
+    api_source = '''        public func markMessageContentAsConsumedInteractively(messageId: MessageId) -> Signal<Void, NoError> {
+            return _internal_markMessageContentAsConsumedInteractively(postbox: self.account.postbox, messageId: messageId)
+        }
+'''
+    api = integrate_ttl_read_receipt_api(api_source)
+    assert "allowAyuGramReadReceiptOnce()" in api
+    assert "accountPeerId: self.account.peerId" in api
+    assert integrate_ttl_read_receipt_api(api) == api
+
+    consumed_source = '''func _internal_markMessageContentAsConsumedInteractively(postbox: Postbox, messageId: MessageId) -> Signal<Void, NoError> {
+    return postbox.transaction { transaction -> Void in
+        if let message = transaction.getMessage(messageId), message.flags.contains(.Incoming) {
+            if let globallyUniqueId = message.globallyUniqueId {
+            }
+            if let state = state, let layer = layer, let globallyUniqueId = message.globallyUniqueId {
+            }
+        }
+    }
+}
+'''
+    gated = integrate_ttl_secret_read_gate(consumed_source)
+    assert "let allowSecretReadReceipt = ayuGramReadReceiptsEnabled(accountPeerId: accountPeerId) || ayuGramConsumeOneShotReadReceipt(accountPeerId: accountPeerId)" in gated
+    assert gated.count("if allowSecretReadReceipt,") == 2
+    assert integrate_ttl_secret_read_gate(gated) == gated
 
 
 def test_read_state_gates_legacy_and_lean_sync_without_fake_success():

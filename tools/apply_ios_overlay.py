@@ -30,6 +30,8 @@ LEGACY_READ_SOURCE = Path("submodules/TelegramCore/Sources/State/SynchronizePeer
 CORE_READ_SOURCE = Path("submodules/TelegramCore/Sources/State/Core/SyncCoreReadStateExecutors.swift")
 PENDING_MESSAGE_SOURCE = Path("submodules/TelegramCore/Sources/State/PendingMessageManager.swift")
 MESSAGE_REPLAY_SOURCE = Path("submodules/TelegramCore/Sources/State/Sync/StateReplay+Messages.swift")
+CONSUMED_MESSAGE_SOURCE = Path("submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkMessageContentAsConsumedInteractively.swift")
+ENGINE_MESSAGES_SOURCE = Path("submodules/TelegramCore/Sources/TelegramEngine/Messages/TelegramEngineMessages.swift")
 READ_CONSUMERS = (
     (Path("submodules/TelegramCore/Sources/State/ManagedConsumePersonalMessagesActions.swift"), "stateManager.accountPeerId"),
     (Path("submodules/TelegramCore/Sources/State/ManagedSynchronizeConsumeMessageContentsOperations.swift"), "stateManager.accountPeerId"),
@@ -346,7 +348,7 @@ def integrate_ghost_read_state(source: str, *, core: bool) -> str:
 
 def integrate_read_receipt_gate(source: str) -> str:
     marker = "private struct AyuGramReadReceiptSettings: Decodable {"
-    if marker in source:
+    if marker in source and "private let ayuGramOneShotReadReceiptPermits = Atomic" in source:
         return source
     anchor = "import SwiftSignalKit\n"
     if source.count(anchor) != 1:
@@ -356,7 +358,9 @@ private struct AyuGramReadReceiptSettings: Decodable {
     let sendReadPackets: Bool?
 }
 
-private func ayuGramReadReceiptsEnabled(accountPeerId: PeerId) -> Bool {
+private let ayuGramOneShotReadReceiptPermits = Atomic(value: [Int64: TimeInterval]())
+
+func ayuGramReadReceiptsEnabled(accountPeerId: PeerId) -> Bool {
     let key = "ayugram.localFilters.\\(accountPeerId.toInt64())"
     guard let data = UserDefaults.standard.data(forKey: key),
           let settings = try? JSONDecoder().decode(AyuGramReadReceiptSettings.self, from: data) else {
@@ -390,8 +394,103 @@ func ayuGramWaitForReadReceipts(accountPeerId: PeerId) -> Signal<Void, NoError> 
         }
     }
 }
+
+func ayuGramAllowOneReadReceipt(accountPeerId: PeerId) {
+    guard !ayuGramReadReceiptsEnabled(accountPeerId: accountPeerId) else {
+        return
+    }
+    let key = accountPeerId.toInt64()
+    let _ = ayuGramOneShotReadReceiptPermits.modify { permits in
+        permits[key] = Date().timeIntervalSince1970 + 5.0
+    }
+    NotificationCenter.default.post(name: Notification.Name("AyuGramLocalFilterConfigurationDidChange"), object: "ayugram.localFilters.\\(key)")
+}
+
+func ayuGramConsumeOneShotReadReceipt(accountPeerId: PeerId) -> Bool {
+    let key = accountPeerId.toInt64()
+    let now = Date().timeIntervalSince1970
+    return ayuGramOneShotReadReceiptPermits.modify { permits in
+        guard let expiry = permits.removeValue(forKey: key), expiry >= now else {
+            return false
+        }
+        return true
+    }
+}
 '''
+    if marker in source:
+        existing_start = source.index(marker)
+        existing_end = source.find("private final class SynchronizePeerReadStatesContextImpl", existing_start)
+        if existing_end < 0:
+            raise SystemExit("Could not find end of existing read-state helper block")
+        return source[:existing_start] + helper.lstrip("\n") + "\n" + source[existing_end:]
     return source.replace(anchor, anchor + helper, 1)
+
+
+def integrate_ttl_read_receipt_api(source: str) -> str:
+    marker = "public func allowAyuGramReadReceiptOnce()"
+    if marker in source:
+        return source
+    anchor = "        public func markMessageContentAsConsumedInteractively(messageId: MessageId) -> Signal<Void, NoError> {\n"
+    method = '''        public func allowAyuGramReadReceiptOnce() {
+            ayuGramAllowOneReadReceipt(accountPeerId: self.account.peerId)
+        }
+
+'''
+    if source.count(anchor) != 1:
+        raise SystemExit("Could not find unique API insertion point for one-shot TTL read receipt")
+    source = source.replace(anchor, method + anchor, 1)
+    original_call = "return _internal_markMessageContentAsConsumedInteractively(postbox: self.account.postbox, messageId: messageId)"
+    replacement_call = "return _internal_markMessageContentAsConsumedInteractively(postbox: self.account.postbox, messageId: messageId, accountPeerId: self.account.peerId)"
+    if original_call in source:
+        source = source.replace(original_call, replacement_call, 1)
+    elif replacement_call not in source:
+        raise SystemExit("Could not find consumed-message call for TTL read-receipt gate")
+    return source
+
+
+def integrate_ttl_context_menu_action(source: str) -> str:
+    marker = "Start TTL timer now"
+    if marker in source:
+        return source
+    anchor = "        if data.messageActions.options.contains(.forward) {\n"
+    action = '''        if message.id.peerId.namespace == Namespaces.Peer.SecretChat,
+           message.flags.contains(.Incoming),
+           let ttlAttribute = message.attributes.compactMap({ $0 as? AutoremoveTimeoutMessageAttribute }).first,
+           ttlAttribute.countdownBeginTime == nil {
+            let title = Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Запустить таймер TTL (\\(ttlAttribute.timeout) с)" : "Start TTL timer now (\\(ttlAttribute.timeout)s)"
+            actions.append(.action(ContextMenuActionItem(text: title, icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Clock"), color: theme.actionSheet.primaryTextColor)
+            }, action: { _, f in
+                f(.dismissWithoutContent)
+                context.engine.messages.allowAyuGramReadReceiptOnce()
+                let _ = context.engine.messages.markMessageContentAsConsumedInteractively(messageId: message.id).startStandalone()
+            })))
+        }
+
+'''
+    if source.count(anchor) != 1:
+        raise SystemExit("Could not find unique context menu insertion point for TTL timer action")
+    return source.replace(anchor, action + anchor, 1)
+
+
+def integrate_ttl_secret_read_gate(source: str) -> str:
+    marker = "let allowSecretReadReceipt = ayuGramReadReceiptsEnabled(accountPeerId: accountPeerId)"
+    if marker in source:
+        return source
+    signature = "func _internal_markMessageContentAsConsumedInteractively(postbox: Postbox, messageId: MessageId) -> Signal<Void, NoError> {"
+    replacement = "func _internal_markMessageContentAsConsumedInteractively(postbox: Postbox, messageId: MessageId, accountPeerId: PeerId) -> Signal<Void, NoError> {"
+    if source.count(signature) != 1:
+        raise SystemExit("Could not find unique consumed-message function for TTL read gate")
+    source = source.replace(signature, replacement, 1)
+    function_start = source.index(replacement)
+    transaction_start = source.find("    return postbox.transaction { transaction -> Void in\n", function_start)
+    message_guard = "        if let message = transaction.getMessage(messageId), message.flags.contains(.Incoming) {"
+    if transaction_start < 0 or source.find(message_guard, transaction_start) != transaction_start + len("    return postbox.transaction { transaction -> Void in\n"):
+        raise SystemExit("Could not find consumed-message incoming-message transaction")
+    source = source[:transaction_start] + "    let allowSecretReadReceipt = ayuGramReadReceiptsEnabled(accountPeerId: accountPeerId) || ayuGramConsumeOneShotReadReceipt(accountPeerId: accountPeerId)\n" + source[transaction_start:]
+    source = source.replace("if let globallyUniqueId = message.globallyUniqueId {", "if allowSecretReadReceipt, let globallyUniqueId = message.globallyUniqueId {", 1)
+    source = source.replace("if let state = state, let layer = layer, let globallyUniqueId = message.globallyUniqueId {", "if allowSecretReadReceipt, let state = state, let layer = layer, let globallyUniqueId = message.globallyUniqueId {", 1)
+    return source
 
 
 def integrate_read_consumer(source: str, account_expression: str, calls: tuple[str, ...]) -> str:
@@ -1095,6 +1194,12 @@ def main() -> int:
     read_sync_path = checkout / READ_SYNC_SOURCE
     read_sync_text = integrate_read_receipt_gate(read_sync_path.read_text(encoding="utf-8"))
     read_sync_path.write_text(read_sync_text, encoding="utf-8", newline="\n")
+    engine_messages_path = checkout / ENGINE_MESSAGES_SOURCE
+    engine_messages_text = integrate_ttl_read_receipt_api(engine_messages_path.read_text(encoding="utf-8"))
+    engine_messages_path.write_text(engine_messages_text, encoding="utf-8", newline="\n")
+    consumed_message_path = checkout / CONSUMED_MESSAGE_SOURCE
+    consumed_message_text = integrate_ttl_secret_read_gate(consumed_message_path.read_text(encoding="utf-8"))
+    consumed_message_path.write_text(consumed_message_text, encoding="utf-8", newline="\n")
     legacy_read_path = checkout / LEGACY_READ_SOURCE
     legacy_read_text = integrate_ghost_read_state(legacy_read_path.read_text(encoding="utf-8"), core=False)
     legacy_read_path.write_text(legacy_read_text, encoding="utf-8", newline="\n")
@@ -1109,6 +1214,7 @@ def main() -> int:
     message_replay_path.write_text(message_replay_text, encoding="utf-8", newline="\n")
     context_menu_path = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift"
     context_menu_text = integrate_message_history_viewer(context_menu_path.read_text(encoding="utf-8"))
+    context_menu_text = integrate_ttl_context_menu_action(context_menu_text)
     context_menu_path.write_text(context_menu_text, encoding="utf-8", newline="\n")
     print("Integrated local message text revision viewer")
     read_calls = {
