@@ -1175,6 +1175,105 @@ def integrate_local_premium_chat_state(source: str) -> str:
     return source.replace(legacy, updated, 1)
 
 
+def integrate_local_premium_chat_ui_gates(source: str) -> str:
+    """Use account-local Premium for chat reaction suggestions and sticker UI gates."""
+    old_history_gate = '''                var isPremium = false
+                if case let .user(user) = accountPeer, user.isPremium {
+                    isPremium = true
+                }
+'''
+    new_history_gate = '''                var isPremium = AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium
+                if case let .user(user) = accountPeer, user.isPremium {
+                    isPremium = true
+                }
+'''
+    if new_history_gate not in source and old_history_gate in source:
+        if source.count(old_history_gate) != 1:
+            raise SystemExit("Could not find unique chat history Premium gate")
+        source = source.replace(old_history_gate, new_history_gate, 1)
+
+    old_story_gate = '''        let preferredStoryHighQuality: Signal<Bool, NoError> = combineLatest(
+            context.sharedContext.automaticMediaDownloadSettings
+            |> map { settings in
+                return settings.highQualityStories
+            }
+            |> distinctUntilChanged,
+            context.engine.data.subscribe(
+                TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+            )
+        )
+        |> map { setting, peer -> Bool in
+            let isPremium = peer?.isPremium ?? false
+            return setting && isPremium
+        }
+'''
+    new_story_gate = '''        let preferredStoryHighQuality: Signal<Bool, NoError> = combineLatest(
+            context.sharedContext.automaticMediaDownloadSettings
+            |> map { settings in
+                return settings.highQualityStories
+            }
+            |> distinctUntilChanged,
+            context.engine.data.subscribe(
+                TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+            ),
+            ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+        )
+        |> map { setting, peer, localPremium -> Bool in
+            let isPremium = (peer?.isPremium ?? false) || localPremium
+            return setting && isPremium
+        }
+'''
+    if new_story_gate not in source and old_story_gate in source:
+        if source.count(old_story_gate) != 1:
+            raise SystemExit("Could not find unique high-quality stories Premium gate")
+        source = source.replace(old_story_gate, new_story_gate, 1)
+
+    legacy_reaction = '''        let defaultReaction: Signal<(MessageReaction.Reaction?, Bool), NoError> = combineLatest(
+            self.context.engine.data.subscribe(
+                TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+            ),
+            peerReactionSettings,
+            self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.reactionSettings))
+        )
+        |> map { peer, peerReactionSettings, preferencesView -> (MessageReaction.Reaction?, Bool) in
+'''
+    updated_reaction = '''        let defaultReaction: Signal<(MessageReaction.Reaction?, Bool), NoError> = combineLatest(
+            self.context.engine.data.subscribe(
+                TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+            ),
+            peerReactionSettings,
+            self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.reactionSettings)),
+            ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+        )
+        |> map { peer, peerReactionSettings, preferencesView, localPremium -> (MessageReaction.Reaction?, Bool) in
+'''
+    if updated_reaction not in source and legacy_reaction in source:
+        if source.count(legacy_reaction) != 1:
+            raise SystemExit("Could not find unique default reaction settings signal")
+        source = source.replace(legacy_reaction, updated_reaction, 1)
+    old_premium = '''            var hasPremium = false
+            if case let .user(user) = peer {
+                hasPremium = user.isPremium
+            }
+'''
+    new_premium = '''            var hasPremium = localPremium
+            if case let .user(user) = peer {
+                hasPremium = user.isPremium || localPremium
+            }
+'''
+    if new_premium not in source and old_premium in source:
+        if source.count(old_premium) != 1:
+            raise SystemExit("Could not find unique default reaction Premium check")
+        source = source.replace(old_premium, new_premium, 1)
+    old_context_gate = "        let isPremium = accountPeer?.isPremium ?? false" + "\n"
+    new_context_gate = "        let isPremium = chatPresentationInterfaceState.isPremium" + "\n"
+    if new_context_gate not in source and old_context_gate in source:
+        if source.count(old_context_gate) != 1:
+            raise SystemExit("Could not find unique message context-menu Premium gate")
+        source = source.replace(old_context_gate, new_context_gate, 1)
+    return source
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -1355,6 +1454,7 @@ def main() -> int:
             raise SystemExit("Could not find unique chat history filter call")
         history_node_text = history_node_text.replace(anchor, "                    pinToTopStableId: pinToTopStableId,\n                    localMessageFilter: ayuGramMessageFilter\n                )\n", 1)
 
+    history_node_text = integrate_local_premium_chat_ui_gates(history_node_text)
     history_node.write_text(history_node_text, encoding="utf-8", newline="\n")
 
     chat_controller = checkout / "submodules/TelegramUI/Sources/ChatController.swift"
@@ -1394,6 +1494,7 @@ def main() -> int:
     context_menu_path = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift"
     context_menu_text = integrate_message_history_viewer(context_menu_path.read_text(encoding="utf-8"))
     context_menu_text = integrate_ttl_context_menu_action(context_menu_text)
+    context_menu_text = integrate_local_premium_chat_ui_gates(context_menu_text)
     context_menu_path.write_text(context_menu_text, encoding="utf-8", newline="\n")
     print("Integrated local message text revision viewer")
     read_calls = {

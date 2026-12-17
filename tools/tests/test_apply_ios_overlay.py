@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_context, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -92,6 +92,53 @@ def test_local_premium_updates_chat_presentation_state_live():
     assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in result
     assert "(peerView.peers[peerView.peerId]?.isPremium ?? false) || localPremium" in result
     assert integrate_local_premium_chat_state(result) == result
+
+
+def test_local_premium_updates_chat_reaction_and_context_menu_gates():
+    history_source = '''                var isPremium = false
+                if case let .user(user) = accountPeer, user.isPremium {
+                    isPremium = true
+                }
+        let preferredStoryHighQuality: Signal<Bool, NoError> = combineLatest(
+            context.sharedContext.automaticMediaDownloadSettings
+            |> map { settings in
+                return settings.highQualityStories
+            }
+            |> distinctUntilChanged,
+            context.engine.data.subscribe(
+                TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+            )
+        )
+        |> map { setting, peer -> Bool in
+            let isPremium = peer?.isPremium ?? false
+            return setting && isPremium
+        }
+'''
+    reaction_source = '''        let defaultReaction: Signal<(MessageReaction.Reaction?, Bool), NoError> = combineLatest(
+            self.context.engine.data.subscribe(
+                TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+            ),
+            peerReactionSettings,
+            self.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Configuration.ApplicationSpecificPreference(key: PreferencesKeys.reactionSettings))
+        )
+        |> map { peer, peerReactionSettings, preferencesView -> (MessageReaction.Reaction?, Bool) in
+            var hasPremium = false
+            if case let .user(user) = peer {
+                hasPremium = user.isPremium
+            }
+'''
+    menu_source = "        let isPremium = accountPeer?.isPremium ?? false\n"
+    reaction = integrate_local_premium_chat_ui_gates(reaction_source)
+    menu = integrate_local_premium_chat_ui_gates(menu_source)
+    history = integrate_local_premium_chat_ui_gates(history_source)
+    assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in reaction
+    assert "hasPremium = user.isPremium || localPremium" in reaction
+    assert "chatPresentationInterfaceState.isPremium" in menu
+    assert "load().localPremium" in history
+    assert "let isPremium = (peer?.isPremium ?? false) || localPremium" in history
+    assert integrate_local_premium_chat_ui_gates(reaction) == reaction
+    assert integrate_local_premium_chat_ui_gates(menu) == menu
+    assert integrate_local_premium_chat_ui_gates(history) == history
 
 
 def test_in_chat_prefetch_filters_matching_messages_and_keeps_sponsored_check():
