@@ -140,9 +140,9 @@ def main() -> int:
             raise SystemExit("Could not find unique ChatHistoryListNode import anchor")
         history_node_text = history_node_text.replace(anchor, anchor + "import SettingsModel\n", 1)
     if "AyuGramLocalFilterStore(accountPeerId:" not in history_node_text:
-        anchor = "        let historyViewTransitionDisposable = (combineLatest(queue: messageViewQueue,\n"
+        anchor = "        let startTime = CFAbsoluteTimeGetCurrent()\n"
         if history_node_text.count(anchor) != 1:
-            raise SystemExit("Could not find unique chat history transition anchor")
+            raise SystemExit("Could not find unique history update setup anchor")
         setup = """        let localFilterStore = AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64())
         let localMessageFilter: Signal<AyuGramMessageFilter?, NoError> = Signal { subscriber in
             subscriber.putNext(try? AyuGramMessageFilter(configuration: localFilterStore.load()))
