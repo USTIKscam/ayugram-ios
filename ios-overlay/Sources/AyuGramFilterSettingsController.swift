@@ -466,10 +466,11 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
                 let title = "\(mark) \(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt))))"
                 alert.addAction(UIAlertAction(title: title, style: .default, handler: { _ in
                     let reactionText = (record.reactions ?? []).map { reaction -> String in
+                        let selected = reaction.isSelected ? " ✓" : ""
                         switch reaction.value {
-                        case let .builtin(emoji): return "\(emoji) \(reaction.count)"
-                        case let .custom(fileId): return "Custom reaction \(fileId) · \(reaction.count)"
-                        case .stars: return "⭐️ \(reaction.count)"
+                        case let .builtin(emoji): return "\(emoji)\(selected) \(reaction.count)"
+                        case let .custom(fileId): return "Custom reaction \(fileId)\(selected) · \(reaction.count)"
+                        case .stars: return "⭐️\(selected) \(reaction.count)"
                         }
                     }.joined(separator: "   ")
                     let text = reactionText.isEmpty ? record.text : "\(record.text)\n\n\(reactionText)"

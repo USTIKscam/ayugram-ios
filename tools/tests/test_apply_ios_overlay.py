@@ -103,6 +103,7 @@ def test_deleted_message_reactions_setting_is_exposed_and_archive_can_render_cou
     assert "case .saveReactions: return 19" in screen
     assert "$0.saveReactions = value" in screen
     assert 'case let .custom(fileId): return "Custom reaction \\(fileId)' in screen
+    assert 'let selected = reaction.isSelected ? " ✓" : ""' in screen
 
 
 def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():
@@ -183,6 +184,48 @@ extension ReplayContext {
     assert "let saveReactions: Bool?" in result
     assert "settings?.saveForBots == false" in result
     assert "private func ayuGramSaveDeletedMessageText" in result
+    assert integrate_message_text_history(result) == result
+
+
+def test_message_history_migrates_legacy_deleted_record_for_reactions():
+    source = '''import Postbox
+private struct AyuGramMessageHistorySettings: Decodable {
+    let saveMessagesHistory: Bool?
+    let saveForBots: Bool?
+    let saveDeletedMessages: Bool?
+    let saveFormatting: Bool?
+}
+private struct AyuGramDeletedMessageTextRecord: Codable {
+    let messageId: String
+    let peerTitle: String
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+}
+private func ayuGramSavePreviousMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message) {}
+private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message) {
+    let configurationKey = "ayugram.localFilters.\\(accountPeerId.toInt64())"
+    let settings = UserDefaults.standard.data(forKey: configurationKey).flatMap { try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: $0) }
+    guard settings?.saveDeletedMessages != false, !(settings?.saveForBots == false && (message.author as? TelegramUser)?.botInfo != nil) else { return }
+    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text))
+}
+extension ReplayContext {
+    func applyEditMessage(_ id: MessageId, _ message: StoreMessage) {
+        transaction.updateMessage(id, update: { _ in .update(message) })
+        transaction.recordMessageEdit(message)
+    }
+    func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
+        let attributed = transaction.messageIdsForGlobalIds(ids).count
+    }
+    func applyDeleteMessages(_ ids: [MessageId]) {
+        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids)
+    }
+}
+'''
+    result = integrate_message_text_history(source)
+    assert "let reactions: [MessageReaction]?" in result
+    assert "settings?.saveReactions == false ? nil" in result
+    assert "records.append(AyuGramDeletedMessageTextRecord" in result and "reactions: reactions" in result
     assert integrate_message_text_history(result) == result
 
 

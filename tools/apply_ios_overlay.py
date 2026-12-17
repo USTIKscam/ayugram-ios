@@ -847,6 +847,9 @@ private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeer
         return
     }
 '''
+    prior_save_guard = '''    let settings = UserDefaults.standard.data(forKey: configurationKey).flatMap { try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: $0) }
+    guard settings?.saveDeletedMessages != false, !(settings?.saveForBots == false && (message.author as? TelegramUser)?.botInfo != nil) else { return }
+'''
     updated_save_guard = '''    let settings = UserDefaults.standard.data(forKey: configurationKey).flatMap { try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: $0) }
     if settings?.saveMessagesHistory == false || settings?.saveForBots == false && (message.author as? TelegramUser)?.botInfo != nil {
         return
@@ -854,6 +857,8 @@ private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeer
 '''
     if legacy_save_guard in source:
         source = source.replace(legacy_save_guard, updated_save_guard, 1)
+    elif prior_save_guard in source:
+        source = source.replace(prior_save_guard, updated_save_guard, 1)
     elif updated_save_guard not in source:
         raise SystemExit("Could not verify message history settings guard")
 

@@ -26,3 +26,6 @@ The iOS filter screen offers a confirmation-backed clear-all action. It resets r
 - Secret-message TTL: The iOS chat context menu exposes a start-timer action for incoming, unopened Secret Chat TTL messages. It updates Telegram's existing TTL attribute and sends the selected content-read event through the existing secret-chat engine path. This does not archive secret/ephemeral media or intercept screenshot behavior. Swift compile and on-device behavior remain unverified.
 
 - Deleted-message reactions: saveReactions defaults on. The archive stores aggregate counts, selected state, built-in emojis and custom reaction IDs only. It excludes reacting-user records; custom emoji artwork is not yet resolved.
+
+- Secret Chat screenshot reporting: already provided by pinned Telegram-iOS. A visible foreground secret-chat screen observes iOS screenshot notifications and queues Telegram's history-screenshot service action. iOS receives this notification after the screenshot is taken, so prevention is not available. Recording capture is also reported. Device verification is pending.
+- Emulator detection: no AyuGram-specific simulator denial was found in the pinned iOS app. Existing simulator branches only gate development tooling and update checks; full Simulator build/launch is pending.
