@@ -130,3 +130,65 @@ def test_auto_scheduling_uses_native_schedule_attributes_and_is_idempotent():
 def test_auto_scheduling_fails_closed_when_upstream_send_anchor_changes():
     with pytest.raises(SystemExit, match="transformEnqueueMessages anchor"):
         integrate_auto_scheduling("import Foundation\nfunc changed() {}\n")
+
+
+def test_online_presence_preference_is_account_local_and_idempotent():
+    from tools.apply_ios_overlay import integrate_online_presence
+
+    source = '''import Foundation
+internal import TelegramApi
+import Postbox
+import SwiftSignalKit
+import MtProtoKit
+
+private typealias SignalKitTimer = SwiftSignalKit.Timer
+
+private final class AccountPresenceManagerImpl {
+    private let queue: Queue
+    private let network: Network
+    private var shouldKeepOnlinePresenceDisposable: Disposable?
+    private let currentRequestDisposable = MetaDisposable()
+    private var onlineTimer: SignalKitTimer?
+    private var wasOnline: Bool = false
+    init(queue: Queue, shouldKeepOnlinePresence: Signal<Bool, NoError>, network: Network) {
+        self.queue = queue
+        self.network = network
+        self.shouldKeepOnlinePresenceDisposable = (shouldKeepOnlinePresence).start(next: { [weak self] value in
+            guard let self = self else { return }
+            if self.wasOnline != value {
+                self.wasOnline = value
+                self.updatePresence(value)
+            }
+        })
+    }
+    private func updatePresence(_ isOnline: Bool) {
+        let request: Signal<Api.Bool, MTRpcError>
+        if isOnline {
+            request = self.network.request(Api.functions.account.updateStatus(offline: .boolFalse))
+        } else {
+            request = self.network.request(Api.functions.account.updateStatus(offline: .boolTrue))
+        }
+    }
+    deinit {
+        self.shouldKeepOnlinePresenceDisposable?.dispose()
+        self.currentRequestDisposable.dispose()
+        self.onlineTimer?.invalidate()
+    }
+}
+final class AccountPresenceManager {
+    private let queue = Queue()
+    private let impl: QueueLocalObject<AccountPresenceManagerImpl>
+    init(shouldKeepOnlinePresence: Signal<Bool, NoError>, network: Network) {
+        let queue = self.queue
+        self.impl = QueueLocalObject(queue: self.queue, generate: {
+            return AccountPresenceManagerImpl(queue: queue, shouldKeepOnlinePresence: shouldKeepOnlinePresence, network: network)
+        })
+    }
+}
+'''
+    result = integrate_online_presence(source)
+    assert "UserDefaults.standard.data(forKey: key)" in result
+    assert "Notification.Name(\"AyuGramLocalFilterConfigurationDidChange\")" in result
+    assert "shouldBeOnline = isOnline && ayuGramShouldSendOnlineStatus" in result
+    assert "currentShouldKeepOnlinePresence = value" in result
+    assert integrate_online_presence(result) == result

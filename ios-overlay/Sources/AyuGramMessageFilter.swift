@@ -12,17 +12,20 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var patterns: [String]
     /// Opt-in scheduling of ordinary outgoing messages through Telegram's native scheduled-message queue.
     public var automaticallyScheduleMessages: Bool
+    /// Controls whether this account is advertised as online while the app is in the foreground.
+    public var sendOnlinePackets: Bool
     /// Optional per-account replacement for Telegram's localized edited-message marker.
     /// An empty or nil value keeps Telegram's built-in localized label.
     public var editedMessageLabel: String?
 
-    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false) {
+    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true) {
         self.isEnabled = isEnabled
         self.filterChatMessages = filterChatMessages
         self.caseInsensitive = caseInsensitive
         self.patterns = patterns
         self.editedMessageLabel = editedMessageLabel
         self.automaticallyScheduleMessages = automaticallyScheduleMessages
+        self.sendOnlinePackets = sendOnlinePackets
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -32,6 +35,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         case patterns
         case editedMessageLabel
         case automaticallyScheduleMessages
+        case sendOnlinePackets
     }
 
     public init(from decoder: Decoder) throws {
@@ -42,6 +46,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.patterns = try container.decodeIfPresent([String].self, forKey: .patterns) ?? []
         self.editedMessageLabel = try container.decodeIfPresent(String.self, forKey: .editedMessageLabel)
         self.automaticallyScheduleMessages = try container.decodeIfPresent(Bool.self, forKey: .automaticallyScheduleMessages) ?? false
+        self.sendOnlinePackets = try container.decodeIfPresent(Bool.self, forKey: .sendOnlinePackets) ?? true
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -52,6 +57,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         try container.encode(self.patterns, forKey: .patterns)
         try container.encodeIfPresent(self.editedMessageLabel, forKey: .editedMessageLabel)
         try container.encode(self.automaticallyScheduleMessages, forKey: .automaticallyScheduleMessages)
+        try container.encode(self.sendOnlinePackets, forKey: .sendOnlinePackets)
     }
 
     /// Clears regex filtering while preserving the separately configured edited-message label.

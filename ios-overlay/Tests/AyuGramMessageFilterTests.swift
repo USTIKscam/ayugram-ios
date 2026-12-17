@@ -8,7 +8,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let first = AyuGramLocalFilterStore(accountPeerId: 100, defaults: defaults)
         let second = AyuGramLocalFilterStore(accountPeerId: 200, defaults: defaults)
-        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true)
+        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true, sendOnlinePackets: false)
         var changedAccountKey: String?
         let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: nil) { notification in
             changedAccountKey = notification.object as? String
@@ -18,6 +18,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(first.save(configuration))
         XCTAssertEqual(changedAccountKey, "ayugram.localFilters.100")
         XCTAssertEqual(first.load(), configuration)
+        XCTAssertFalse(first.load().sendOnlinePackets)
         XCTAssertEqual(first.loadEditedMessageLabel(), "Modified")
         XCTAssertEqual(second.load(), AyuGramLocalFilterConfiguration())
         XCTAssertNil(second.loadEditedMessageLabel())
@@ -29,7 +30,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
     }
 
     func testClearingFiltersPreservesEditedMessageLabel() {
-        var configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true)
+        var configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true, sendOnlinePackets: false)
         configuration.clearMessageFilters()
         XCTAssertFalse(configuration.isEnabled)
         XCTAssertFalse(configuration.filterChatMessages)
@@ -37,6 +38,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(configuration.patterns.isEmpty)
         XCTAssertEqual(configuration.editedMessageLabel, "Modified")
         XCTAssertTrue(configuration.automaticallyScheduleMessages)
+        XCTAssertFalse(configuration.sendOnlinePackets)
     }
 
     func testOlderSavedConfigurationsDecodeWithSchedulingDisabled() throws {
@@ -45,6 +47,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(configuration.isEnabled)
         XCTAssertEqual(configuration.patterns, ["test"])
         XCTAssertFalse(configuration.automaticallyScheduleMessages)
+        XCTAssertTrue(configuration.sendOnlinePackets)
     }
 
     func testAutomaticSchedulingPolicyPreservesExplicitScheduleAndSkipsSecretChats() {

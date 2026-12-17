@@ -40,6 +40,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case chats(Bool)
     case caseInsensitive(Bool)
     case automaticallyScheduleMessages(Bool)
+    case sendOnlinePackets(Bool)
     case editedMessageLabel(String)
     case pattern(Int, String)
     case add
@@ -55,6 +56,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .chats: return 1
         case .caseInsensitive: return 2
         case .automaticallyScheduleMessages: return 4
+        case .sendOnlinePackets: return 5
         case .editedMessageLabel: return 3
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
@@ -66,7 +68,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
 
     static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
         switch (lhs, rhs) {
-        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)):
+        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)):
             return a == b
         case let (.editedMessageLabel(a), .editedMessageLabel(b)):
             return a == b
@@ -103,6 +105,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Automatically schedule messages", "Автоматически откладывать отправку сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.automaticallyScheduleMessages = value }
             })
+        case let .sendOnlinePackets(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Show online status", "Показывать статус «в сети»"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.sendOnlinePackets = value }
+            })
         case let .pattern(index, pattern):
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Filter \(index + 1)", "Фильтр \(index + 1)"), label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.editPattern(index)
@@ -137,6 +143,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     ]
     entries.append(.editedMessageLabel(configuration.editedMessageLabel ?? ""))
     entries.append(.automaticallyScheduleMessages(configuration.automaticallyScheduleMessages))
+    entries.append(.sendOnlinePackets(configuration.sendOnlinePackets))
     for (index, pattern) in configuration.patterns.enumerated() {
         entries.append(.pattern(index, pattern))
     }
@@ -146,7 +153,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     if !configuration.patterns.isEmpty || configuration.isEnabled || configuration.filterChatMessages {
         entries.append(.clear)
     }
-    entries.append(.explanation(ayuGramFilterString("Filters and scheduling are stored only on this device for this account. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds. It is off by default and does not apply to Secret Chats. Existing manually selected schedule times are preserved. Sponsored messages are always kept visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры и настройка отложенной отправки хранятся только на этом устройстве отдельно для аккаунта. При включении обычные сообщения отправляются через очередь запланированных сообщений Telegram через 11 секунд. По умолчанию функция выключена и не применяется в секретных чатах. Выбранное вручную время отправки сохраняется. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
+    entries.append(.explanation(ayuGramFilterString("Filters, scheduling, and online-status preference are stored only on this device for this account. Turning off online status sends Telegram an offline status update while the app is active. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds. Sponsored messages remain visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры, отложенная отправка и настройка статуса хранятся только на этом устройстве отдельно для аккаунта. При выключении статуса клиент сообщает Telegram, что пользователь не в сети, пока приложение активно. Обычные сообщения можно отправлять через очередь запланированных сообщений Telegram через 11 секунд. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
     entries.append(.about)
     return entries
 }

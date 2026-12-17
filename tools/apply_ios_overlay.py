@@ -179,6 +179,95 @@ def integrate_auto_scheduling(source: str) -> str:
     return source
 
 
+def integrate_online_presence(source: str) -> str:
+    """Apply account-local online presence preference to status updates."""
+    model = "\n".join([
+        "private struct AyuGramOnlinePresenceSettings: Decodable {",
+        "    let sendOnlinePackets: Bool?",
+        "}",
+        "",
+        "private func ayuGramShouldSendOnlineStatus(accountPeerId: Int64) -> Bool {",
+        '    let key = "ayugram.localFilters.\\(accountPeerId)"',
+        "    guard let data = UserDefaults.standard.data(forKey: key),",
+        "          let settings = try? JSONDecoder().decode(AyuGramOnlinePresenceSettings.self, from: data) else {",
+        "        return true",
+        "    }",
+        "    return settings.sendOnlinePackets ?? true",
+        "}",
+        "",
+        "",
+    ])
+    marker = "private typealias SignalKitTimer = SwiftSignalKit.Timer\n"
+    if "private struct AyuGramOnlinePresenceSettings" not in source:
+        if source.count(marker) != 1:
+            raise SystemExit("Could not find unique online presence settings insertion point")
+        source = source.replace(marker, model + marker, 1)
+
+    property_anchor = "    private let network: Network\n"
+    if "private let accountPeerId: Int64" not in source:
+        if source.count(property_anchor) != 1:
+            raise SystemExit("Could not find unique account presence network property")
+        source = source.replace(property_anchor, property_anchor + "    private let accountPeerId: Int64\n", 1)
+    if "private var currentShouldKeepOnlinePresence: Bool" not in source:
+        source = source.replace("    private var wasOnline: Bool = false\n", "    private var wasOnline: Bool = false\n    private var currentShouldKeepOnlinePresence: Bool = false\n    private var ayuGramSettingsObserver: NSObjectProtocol?\n", 1)
+
+    impl_init = "init(queue: Queue, shouldKeepOnlinePresence: Signal<Bool, NoError>, network: Network) {"
+    if "init(queue: Queue, accountPeerId: Int64, shouldKeepOnlinePresence:" not in source:
+        if source.count(impl_init) != 1:
+            raise SystemExit("Could not find unique AccountPresenceManagerImpl initializer")
+        source = source.replace(impl_init, "init(queue: Queue, accountPeerId: Int64, shouldKeepOnlinePresence: Signal<Bool, NoError>, network: Network) {", 1)
+        source = source.replace("        self.network = network\n", "        self.network = network\n        self.accountPeerId = accountPeerId\n", 1)
+
+    if "AyuGramLocalFilterConfigurationDidChange" not in source:
+        anchor = "        self.network = network\n        self.accountPeerId = accountPeerId\n"
+        observer = "\n".join([
+            '        let configurationKey = "ayugram.localFilters.\\(accountPeerId)"',
+            '        self.ayuGramSettingsObserver = NotificationCenter.default.addObserver(forName: Notification.Name("AyuGramLocalFilterConfigurationDidChange"), object: nil, queue: nil) { [weak self] notification in',
+            "            guard let self, notification.object as? String == configurationKey else {",
+            "                return",
+            "            }",
+            "            self.queue.async {",
+            "                self.updatePresence(self.currentShouldKeepOnlinePresence)",
+            "            }",
+            "        }",
+            "",
+        ])
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique AccountPresenceManager observer insertion point")
+        source = source.replace(anchor, anchor + observer, 1)
+
+    if "self.currentShouldKeepOnlinePresence = value" not in source:
+        source = source.replace(
+            "            if self.wasOnline != value {\n                self.wasOnline = value\n                self.updatePresence(value)\n            }\n",
+            "            self.currentShouldKeepOnlinePresence = value\n            if self.wasOnline != value {\n                self.wasOnline = value\n                self.updatePresence(value)\n            }\n",
+            1,
+        )
+    if "let shouldBeOnline = isOnline && ayuGramShouldSendOnlineStatus" not in source:
+        anchor = "    private func updatePresence(_ isOnline: Bool) {\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique updatePresence method")
+        source = source.replace(anchor, anchor + "        let shouldBeOnline = isOnline && ayuGramShouldSendOnlineStatus(accountPeerId: self.accountPeerId)\n", 1)
+        start = source.find(anchor)
+        end = source.find("    deinit {", start)
+        block = source[start:end].replace("        if isOnline {", "        if shouldBeOnline {")
+        source = source[:start] + block + source[end:]
+
+    source = source.replace(
+        "        self.shouldKeepOnlinePresenceDisposable?.dispose()\n        self.currentRequestDisposable.dispose()\n",
+        "        self.shouldKeepOnlinePresenceDisposable?.dispose()\n        if let ayuGramSettingsObserver = self.ayuGramSettingsObserver {\n            NotificationCenter.default.removeObserver(ayuGramSettingsObserver)\n        }\n        self.currentRequestDisposable.dispose()\n",
+        1,
+    )
+
+    public_init = "init(shouldKeepOnlinePresence: Signal<Bool, NoError>, network: Network) {"
+    if "init(accountPeerId: Int64, shouldKeepOnlinePresence:" not in source:
+        if source.count(public_init) != 1:
+            raise SystemExit("Could not find unique AccountPresenceManager initializer")
+        source = source.replace(public_init, "init(accountPeerId: Int64, shouldKeepOnlinePresence: Signal<Bool, NoError>, network: Network) {", 1)
+        source = source.replace("AccountPresenceManagerImpl(queue: queue, shouldKeepOnlinePresence: shouldKeepOnlinePresence, network: network)", "AccountPresenceManagerImpl(queue: queue, accountPeerId: accountPeerId, shouldKeepOnlinePresence: shouldKeepOnlinePresence, network: network)", 1)
+
+    return source
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -360,6 +449,20 @@ def main() -> int:
     chat_controller_text = integrate_auto_scheduling(chat_controller.read_text(encoding="utf-8"))
     chat_controller.write_text(chat_controller_text, encoding="utf-8", newline="\n")
     print("Integrated opt-in automatic scheduling in common chat send paths")
+
+    presence_manager = checkout / "submodules/TelegramCore/Sources/State/ManagedAccountPresence.swift"
+    presence_text = integrate_online_presence(presence_manager.read_text(encoding="utf-8"))
+    presence_manager.write_text(presence_text, encoding="utf-8", newline="\n")
+    account_source = checkout / "submodules/TelegramCore/Sources/Account/Account.swift"
+    account_text = account_source.read_text(encoding="utf-8")
+    presence_call = "AccountPresenceManager(shouldKeepOnlinePresence: self.shouldKeepOnlinePresence.get(), network: network)"
+    account_call = "AccountPresenceManager(accountPeerId: self.peerId.toInt64(), shouldKeepOnlinePresence: self.shouldKeepOnlinePresence.get(), network: network)"
+    if account_call not in account_text:
+        if account_text.count(presence_call) != 1:
+            raise SystemExit("Could not find unique AccountPresenceManager call site")
+        account_text = account_text.replace(presence_call, account_call, 1)
+    account_source.write_text(account_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local online status preference")
 
     date_status = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift"
     date_status_text = date_status.read_text(encoding="utf-8")
