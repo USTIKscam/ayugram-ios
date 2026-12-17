@@ -1122,12 +1122,13 @@ def integrate_local_premium_context(source: str) -> str:
         |> deliverOnMainQueue).startStrict(next: { [weak self] isPremium, userLimits in
 '''
     if updated in source:
+        source = source.replace("private func ayuGramLocalPremiumSignal(", "func ayuGramLocalPremiumSignal(", 1)
         return source
     if source.count(legacy) != 1:
         raise SystemExit("Could not find unique AccountContext user-limit subscription")
     source = source.replace(legacy, updated, 1)
     helper_marker = "private final class DeviceSpecificContactImportContext {"
-    helper = '''private func ayuGramLocalPremiumSignal(accountPeerId: Int64) -> Signal<Bool, NoError> {
+    helper = '''func ayuGramLocalPremiumSignal(accountPeerId: Int64) -> Signal<Bool, NoError> {
     return Signal { subscriber in
         let store = AyuGramLocalFilterStore(accountPeerId: accountPeerId)
         let configurationKey = "ayugram.localFilters.\\(accountPeerId)"
@@ -1150,6 +1151,28 @@ def integrate_local_premium_context(source: str) -> str:
             raise SystemExit("Could not find AccountContext helper insertion point")
         source = source.replace(helper_marker, helper + helper_marker, 1)
     return source
+
+
+def integrate_local_premium_chat_state(source: str) -> str:
+    """Apply local Premium to the account-level premium state used by chat UI gates."""
+    legacy = '''        self.accountPeerDisposable = (context.account.postbox.peerView(id: context.account.peerId)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] peerView in
+            if let strongSelf = self {
+                let isPremium = peerView.peers[peerView.peerId]?.isPremium ?? false
+'''
+    updated = '''        self.accountPeerDisposable = (combineLatest(
+            context.account.postbox.peerView(id: context.account.peerId),
+            ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+        )
+        |> deliverOnMainQueue).startStrict(next: { [weak self] peerView, localPremium in
+            if let strongSelf = self {
+                let isPremium = (peerView.peers[peerView.peerId]?.isPremium ?? false) || localPremium
+'''
+    if updated in source:
+        return source
+    if source.count(legacy) != 1:
+        raise SystemExit("Could not find unique ChatController premium-state subscription")
+    return source.replace(legacy, updated, 1)
 
 
 def main() -> int:
@@ -1336,6 +1359,7 @@ def main() -> int:
 
     chat_controller = checkout / "submodules/TelegramUI/Sources/ChatController.swift"
     chat_controller_text = integrate_auto_scheduling(chat_controller.read_text(encoding="utf-8"))
+    chat_controller_text = integrate_local_premium_chat_state(chat_controller_text)
     chat_controller.write_text(chat_controller_text, encoding="utf-8", newline="\n")
     print("Integrated opt-in automatic scheduling in common chat send paths")
 
