@@ -1274,6 +1274,31 @@ def integrate_local_premium_chat_ui_gates(source: str) -> str:
     return source
 
 
+def integrate_local_premium_profile_story_gates(source: str) -> str:
+    """Use account-local Premium for self-profile story posting presentation gates."""
+    old = '''            let accountIsPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+            |> map { peer -> Bool in
+                return peer?.isPremium ?? false
+            }
+            |> distinctUntilChanged
+'''
+    new = '''            let accountIsPremium = combineLatest(
+                context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
+                ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+            )
+            |> map { peer, localPremium -> Bool in
+                return (peer?.isPremium ?? false) || localPremium
+            }
+            |> distinctUntilChanged
+'''
+    if new in source:
+        return source
+    count = source.count(old)
+    if count < 1:
+        raise SystemExit("Could not find account Premium subscriptions in PeerInfoData.swift")
+    return source.replace(old, new)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -1291,6 +1316,19 @@ def main() -> int:
     account_context = integrate_local_premium_context(account_context_path.read_text(encoding="utf-8"))
     account_context_path.write_text(account_context, encoding="utf-8", newline="\n")
     print("Integrated account-scoped local Premium interface limits")
+
+    peer_info_data_path = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift"
+    peer_info_data_text = integrate_local_premium_profile_story_gates(peer_info_data_path.read_text(encoding="utf-8"))
+    peer_info_data_path.write_text(peer_info_data_text, encoding="utf-8", newline="\n")
+    peer_info_build_path = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoData/BUILD"
+    peer_info_build_text = peer_info_build_path.read_text(encoding="utf-8")
+    settings_model_dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if settings_model_dependency not in peer_info_build_text:
+        dependency_anchor = '        "//submodules/TelegramCore",\n'
+        if peer_info_build_text.count(dependency_anchor) != 1:
+            raise SystemExit("Could not find PeerInfoData SettingsModel dependency insertion point")
+        peer_info_build_path.write_text(peer_info_build_text.replace(dependency_anchor, dependency_anchor + settings_model_dependency, 1), encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into profile story-posting gates")
 
     for source, relative_destination in FILES:
         if not source.is_file():
