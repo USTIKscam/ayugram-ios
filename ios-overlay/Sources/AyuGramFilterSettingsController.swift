@@ -3,6 +3,7 @@ import UIKit
 import Display
 import SwiftSignalKit
 import TelegramCore
+import Postbox
 import TelegramPresentationData
 import ItemListUI
 import AccountContext
@@ -19,19 +20,114 @@ private struct AyuGramFilterSettingsState: Equatable {
     var configuration: AyuGramLocalFilterConfiguration
 }
 
+private struct AyuGramDisplayedDeletedMessage: Codable {
+    let messageId: String
+    let peerTitle: String
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+}
+
+public final class AyuGramArchivedMessageTextController: UIViewController {
+    private let archivedText: NSAttributedString
+
+    public init(title: String, text: String, entities: [MessageTextEntity]) {
+        let value = NSMutableAttributedString(string: text, attributes: [
+            .font: UIFont.preferredFont(forTextStyle: .body),
+            .foregroundColor: UIColor.label
+        ])
+        let source = text as NSString
+        for entity in entities {
+            let lower = min(max(entity.range.lowerBound, 0), source.length)
+            let upper = min(max(entity.range.upperBound, lower), source.length)
+            guard upper > lower else { continue }
+            let range = NSRange(location: lower, length: upper - lower)
+            switch entity.type {
+            case .Code, .Pre:
+                let font = (value.attribute(.font, at: lower, effectiveRange: nil) as? UIFont) ?? UIFont.preferredFont(forTextStyle: .body)
+                value.addAttribute(.font, value: UIFont.monospacedSystemFont(ofSize: font.pointSize, weight: .regular), range: range)
+            case .Bold, .Italic:
+                let font = (value.attribute(.font, at: lower, effectiveRange: nil) as? UIFont) ?? UIFont.preferredFont(forTextStyle: .body)
+                var traits = font.fontDescriptor.symbolicTraits
+                if entity.type == .Bold { traits.insert(.traitBold) }
+                if entity.type == .Italic { traits.insert(.traitItalic) }
+                if let descriptor = font.fontDescriptor.withSymbolicTraits(traits) {
+                    value.addAttribute(.font, value: UIFont(descriptor: descriptor, size: font.pointSize), range: range)
+                }
+            case .Underline:
+                value.addAttribute(.underlineStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+            case .Strikethrough:
+                value.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: range)
+            case let .BlockQuote(isCollapsed):
+                let paragraph = NSMutableParagraphStyle()
+                paragraph.firstLineHeadIndent = 12
+                paragraph.headIndent = 12
+                paragraph.paragraphSpacing = isCollapsed ? 2 : 8
+                value.addAttribute(.paragraphStyle, value: paragraph, range: range)
+                value.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
+            case let .TextUrl(url):
+                if let parsed = URL(string: url), ["https", "http"].contains(parsed.scheme?.lowercased() ?? "") {
+                    value.addAttribute(.link, value: parsed, range: range)
+                }
+            case .Spoiler:
+                value.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
+                value.addAttribute(.backgroundColor, value: UIColor.secondaryLabel.withAlphaComponent(0.18), range: range)
+            default:
+                break
+            }
+        }
+        self.archivedText = value
+        super.init(nibName: nil, bundle: nil)
+        self.title = title
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    public override func viewDidLoad() {
+        super.viewDidLoad()
+        self.view.backgroundColor = .systemBackground
+        self.navigationItem.largeTitleDisplayMode = .never
+        self.navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(self.dismissViewer))
+        let textView = UITextView()
+        textView.translatesAutoresizingMaskIntoConstraints = false
+        textView.isEditable = false
+        textView.isSelectable = true
+        textView.dataDetectorTypes = []
+        textView.adjustsFontForContentSizeCategory = true
+        textView.backgroundColor = .clear
+        textView.attributedText = self.archivedText
+        self.view.addSubview(textView)
+        NSLayoutConstraint.activate([
+            textView.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
+            textView.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
+            textView.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor),
+            textView.bottomAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.bottomAnchor)
+        ])
+    }
+
+    @objc private func dismissViewer() {
+        self.dismiss(animated: true)
+    }
+}
+
 private final class AyuGramFilterSettingsArguments {
     let update: ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void
     let editPattern: (Int?) -> Void
     let editEditedMessageLabel: () -> Void
     let clearFilters: () -> Void
     let showAbout: () -> Void
+    let showDeletedHistory: () -> Void
 
-    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, clearFilters: @escaping () -> Void, showAbout: @escaping () -> Void) {
+    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, clearFilters: @escaping () -> Void, showAbout: @escaping () -> Void, showDeletedHistory: @escaping () -> Void) {
         self.update = update
         self.editPattern = editPattern
         self.editEditedMessageLabel = editEditedMessageLabel
         self.clearFilters = clearFilters
         self.showAbout = showAbout
+        self.showDeletedHistory = showDeletedHistory
     }
 }
 
@@ -41,6 +137,17 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case caseInsensitive(Bool)
     case automaticallyScheduleMessages(Bool)
     case sendOnlinePackets(Bool)
+    case sendReadPackets(Bool)
+    case sendUploadProgress(Bool)
+    case sendOfflinePacketAfterOnline(Bool)
+    case ghostMode(Bool)
+    case markReadAfterSend(Bool)
+    case hideSponsoredMessages(Bool)
+    case saveMessagesHistory(Bool)
+    case saveForBots(Bool)
+    case saveDeletedMessages(Bool)
+    case deletedHistory
+    case saveFormatting(Bool)
     case editedMessageLabel(String)
     case pattern(Int, String)
     case add
@@ -57,6 +164,17 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .caseInsensitive: return 2
         case .automaticallyScheduleMessages: return 4
         case .sendOnlinePackets: return 5
+        case .sendReadPackets: return 6
+        case .sendUploadProgress: return 7
+        case .sendOfflinePacketAfterOnline: return 8
+        case .ghostMode: return 9
+        case .markReadAfterSend: return 10
+        case .hideSponsoredMessages: return 11
+        case .saveMessagesHistory: return 12
+        case .saveForBots: return 13
+        case .saveDeletedMessages: return 14
+        case .deletedHistory: return 15
+        case .saveFormatting: return 16
         case .editedMessageLabel: return 3
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
@@ -68,7 +186,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
 
     static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
         switch (lhs, rhs) {
-        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)):
+        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)):
             return a == b
         case let (.editedMessageLabel(a), .editedMessageLabel(b)):
             return a == b
@@ -78,6 +196,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case (.clear, .clear): return true
         case let (.explanation(a), .explanation(b)): return a == b
         case (.about, .about): return true
+        case (.deletedHistory, .deletedHistory): return true
         default: return false
         }
     }
@@ -103,11 +222,65 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             })
         case let .automaticallyScheduleMessages(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Automatically schedule messages", "Автоматически откладывать отправку сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
-                arguments.update { $0.automaticallyScheduleMessages = value }
+                arguments.update {
+                    $0.automaticallyScheduleMessages = value
+                    if value {
+                        $0.markReadAfterSend = false
+                    }
+                }
             })
         case let .sendOnlinePackets(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Show online status", "Показывать статус «в сети»"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.sendOnlinePackets = value }
+            })
+        case let .sendReadPackets(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Send read receipts", "Отправлять статусы прочтения"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.sendReadPackets = value }
+            })
+        case let .sendUploadProgress(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Send typing status", "Отправлять статус набора текста"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.sendUploadProgress = value }
+            })
+        case let .sendOfflinePacketAfterOnline(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Offline-after-online Ghost Mode flag", "Флаг Ghost Mode «не в сети после подключения»"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.sendOfflinePacketAfterOnline = value }
+            })
+        case let .ghostMode(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Ghost Mode", "Режим Ghost Mode"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.setGhostMode(value) }
+            })
+        case let .markReadAfterSend(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Mark conversation as read after sending", "Отмечать переписку прочитанной после отправки"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update {
+                    $0.markReadAfterSend = value
+                    if value {
+                        $0.automaticallyScheduleMessages = false
+                    }
+                }
+            })
+        case let .hideSponsoredMessages(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Hide sponsored messages in chats", "Скрывать рекламные сообщения в чатах"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.hideSponsoredMessages = value }
+            })
+        case let .saveMessagesHistory(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Save message text revisions", "Сохранять историю текста сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.saveMessagesHistory = value }
+            })
+        case let .saveForBots(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Save bot message revisions", "Сохранять историю сообщений ботов"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.saveForBots = value }
+            })
+        case let .saveDeletedMessages(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Save deleted message text", "Сохранять текст удалённых сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.saveDeletedMessages = value }
+            })
+        case .deletedHistory:
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Saved deleted messages", "Архив удалённых сообщений"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+                arguments.showDeletedHistory()
+            })
+        case let .saveFormatting(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Preserve text formatting in history", "Сохранять форматирование в истории"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.saveFormatting = value }
             })
         case let .pattern(index, pattern):
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Filter \(index + 1)", "Фильтр \(index + 1)"), label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
@@ -144,6 +317,17 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     entries.append(.editedMessageLabel(configuration.editedMessageLabel ?? ""))
     entries.append(.automaticallyScheduleMessages(configuration.automaticallyScheduleMessages))
     entries.append(.sendOnlinePackets(configuration.sendOnlinePackets))
+    entries.append(.sendReadPackets(configuration.sendReadPackets))
+    entries.append(.sendUploadProgress(configuration.sendUploadProgress))
+    entries.append(.sendOfflinePacketAfterOnline(configuration.sendOfflinePacketAfterOnline))
+    entries.append(.ghostMode(configuration.isGhostModeActive))
+    entries.append(.markReadAfterSend(configuration.markReadAfterSend))
+    entries.append(.hideSponsoredMessages(configuration.hideSponsoredMessages))
+    entries.append(.saveMessagesHistory(configuration.saveMessagesHistory))
+    entries.append(.saveForBots(configuration.saveForBots))
+    entries.append(.saveDeletedMessages(configuration.saveDeletedMessages))
+    entries.append(.deletedHistory)
+    entries.append(.saveFormatting(configuration.saveFormatting))
     for (index, pattern) in configuration.patterns.enumerated() {
         entries.append(.pattern(index, pattern))
     }
@@ -153,7 +337,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     if !configuration.patterns.isEmpty || configuration.isEnabled || configuration.filterChatMessages {
         entries.append(.clear)
     }
-    entries.append(.explanation(ayuGramFilterString("Filters, scheduling, and online-status preference are stored only on this device for this account. Turning off online status sends Telegram an offline status update while the app is active. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds. Sponsored messages remain visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры, отложенная отправка и настройка статуса хранятся только на этом устройстве отдельно для аккаунта. При выключении статуса клиент сообщает Telegram, что пользователь не в сети, пока приложение активно. Обычные сообщения можно отправлять через очередь запланированных сообщений Telegram через 11 секунд. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
+    entries.append(.explanation(ayuGramFilterString("These account-local settings control filtered messages, scheduled sending, online visibility, read receipts, typing indicators, sponsored-message visibility, and text revision history. History is local, limited to 20 text revisions per message and 30 days, and excludes Secret Chats, protected messages, and messages with TTL or ephemeral attributes. Hiding sponsored messages affects display on this device only. Paused read-state operations remain pending locally and resume when re-enabled. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds.", "Эти настройки аккаунта управляют фильтрами, отложенной отправкой, статусом в сети, отметками прочтения, индикатором набора текста, рекламой и историей текста сообщений. История хранится локально, ограничена 20 версиями на сообщение и 30 днями; Secret Chats, защищённые сообщения, TTL и ephemeral-сообщения исключены. Скрытие рекламы действует только на этом устройстве. Отложенные операции read-state хранятся локально и продолжаются после повторного включения. Обычные сообщения можно отправлять через очередь запланированных сообщений Telegram через 11 секунд.")))
     entries.append(.about)
     return entries
 }
@@ -171,6 +355,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
     var editEditedMessageLabelImpl: (() -> Void)?
     var clearFiltersImpl: (() -> Void)?
     var showAboutImpl: (() -> Void)?
+    var showDeletedHistoryImpl: (() -> Void)?
     let arguments = AyuGramFilterSettingsArguments(update: { update in
         updateState { state in
             var state = state
@@ -186,6 +371,8 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         clearFiltersImpl?()
     }, showAbout: {
         showAboutImpl?()
+    }, showDeletedHistory: {
+        showDeletedHistoryImpl?()
     })
 
     let signal = combineLatest(context.sharedContext.presentationData, statePromise.get())
@@ -230,6 +417,58 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         }))
         alert.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .cancel))
         controller.present(alert, animated: true)
+    }
+    showDeletedHistoryImpl = { [weak controller] in
+        guard let controller else { return }
+        let key = NoticeEntryKey(namespace: ValueBoxKey("ayugram.deletedText.v1"), key: ValueBoxKey("records"))
+        let signal = context.account.postbox.transaction { transaction -> [AyuGramDisplayedDeletedMessage] in
+            let cutoff = Int64(Date().timeIntervalSince1970) - 30 * 24 * 60 * 60
+            let records = (transaction.getNoticeEntry(key: key)?.get([AyuGramDisplayedDeletedMessage].self) ?? []).filter { $0.savedAt >= cutoff }
+            transaction.setNoticeEntry(key: key, value: CodableEntry(records))
+            return records
+        }
+        |> deliverOnMainQueue
+        let _ = signal.start(next: { records in
+            guard !records.isEmpty else {
+                let alert = UIAlertController(title: ayuGramFilterString("Saved deleted messages", "Архив удалённых сообщений"), message: ayuGramFilterString("No saved messages are available.", "Сохранённых сообщений нет."), preferredStyle: .alert)
+                alert.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .default))
+                controller.present(alert, animated: true)
+                return
+            }
+            let alert = UIAlertController(title: ayuGramFilterString("Saved deleted messages", "Архив удалённых сообщений"), message: ayuGramFilterString("Up to 100 messages · 30 days", "До 100 сообщений · 30 дней"), preferredStyle: .actionSheet)
+            let formatter = DateFormatter()
+            formatter.dateStyle = .medium
+            formatter.timeStyle = .short
+            for record in records.sorted(by: { $0.savedAt > $1.savedAt }) {
+                let title = "\(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt))))"
+                alert.addAction(UIAlertAction(title: title, style: .default, handler: { _ in
+                    let detail = AyuGramArchivedMessageTextController(title: record.peerTitle, text: record.text, entities: record.entities ?? [])
+                    let viewer = UINavigationController(rootViewController: detail)
+                    viewer.modalPresentationStyle = .pageSheet
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                        controller.present(viewer, animated: true)
+                    }
+                }))
+            }
+            alert.addAction(UIAlertAction(title: ayuGramFilterString("Clear archive", "Очистить архив"), style: .destructive, handler: { _ in
+                let confirmation = UIAlertController(title: ayuGramFilterString("Clear saved messages?", "Очистить архив?"), message: nil, preferredStyle: .alert)
+                confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+                confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Clear", "Очистить"), style: .destructive, handler: { _ in
+                    let _ = context.account.postbox.transaction { transaction in
+                        transaction.setNoticeEntry(key: key, value: nil)
+                    }.startStandalone()
+                }))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                    controller.present(confirmation, animated: true)
+                }
+            }))
+            alert.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .cancel))
+            if let popover = alert.popoverPresentationController {
+                popover.sourceView = controller.view
+                popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1, height: 1)
+            }
+            controller.present(alert, animated: true)
+        })
     }
     editEditedMessageLabelImpl = { [weak controller] in
         guard let controller else { return }

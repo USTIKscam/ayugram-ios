@@ -2,13 +2,44 @@ import XCTest
 @testable import AyuGramFilterModel
 
 final class AyuGramMessageFilterTests: XCTestCase {
+    func testMessageHistorySettingDefaultsOnAndCanBeDisabled() throws {
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveMessagesHistory)
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveForBots)
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveDeletedMessages)
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveFormatting)
+        XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveMessagesHistory)
+        XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveForBots)
+        XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveDeletedMessages)
+        XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveFormatting)
+        var configuration = AyuGramLocalFilterConfiguration()
+        configuration.saveMessagesHistory = false
+        configuration.saveForBots = false
+        configuration.saveDeletedMessages = false
+        configuration.saveFormatting = false
+        let data = try JSONEncoder().encode(configuration)
+        let decoded = try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: data)
+        XCTAssertFalse(decoded.saveMessagesHistory)
+        XCTAssertFalse(decoded.saveForBots)
+        XCTAssertFalse(decoded.saveDeletedMessages)
+        XCTAssertFalse(decoded.saveFormatting)
+    }
+
+    func testSponsoredMessagesAreHiddenLocallyByDefaultAndCanBeShown() throws {
+        let defaultFilter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration())
+        XCTAssertTrue(defaultFilter.shouldHideMessage(text: "Sponsored", isSponsoredMessage: true, isChatMessage: true))
+
+        let visibleFilter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(hideSponsoredMessages: false))
+        XCTAssertFalse(visibleFilter.shouldHideMessage(text: "Sponsored", isSponsoredMessage: true, isChatMessage: true))
+        XCTAssertFalse(defaultFilter.shouldHideMessage(text: "Ordinary message", isSponsoredMessage: false, isChatMessage: true))
+    }
+
     func testFilterConfigurationPersistsPerAccount() {
         let suiteName = "AyuGramFilterTests.\(UUID().uuidString)"
         let defaults = UserDefaults(suiteName: suiteName)!
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let first = AyuGramLocalFilterStore(accountPeerId: 100, defaults: defaults)
         let second = AyuGramLocalFilterStore(accountPeerId: 200, defaults: defaults)
-        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true, sendOnlinePackets: false)
+        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true, sendOnlinePackets: false, sendReadPackets: false, sendUploadProgress: false, sendOfflinePacketAfterOnline: true, markReadAfterSend: false)
         var changedAccountKey: String?
         let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: nil) { notification in
             changedAccountKey = notification.object as? String
@@ -19,6 +50,10 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertEqual(changedAccountKey, "ayugram.localFilters.100")
         XCTAssertEqual(first.load(), configuration)
         XCTAssertFalse(first.load().sendOnlinePackets)
+        XCTAssertFalse(first.load().sendReadPackets)
+        XCTAssertFalse(first.load().sendUploadProgress)
+        XCTAssertTrue(first.load().sendOfflinePacketAfterOnline)
+        XCTAssertFalse(first.load().markReadAfterSend)
         XCTAssertEqual(first.loadEditedMessageLabel(), "Modified")
         XCTAssertEqual(second.load(), AyuGramLocalFilterConfiguration())
         XCTAssertNil(second.loadEditedMessageLabel())
@@ -30,7 +65,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
     }
 
     func testClearingFiltersPreservesEditedMessageLabel() {
-        var configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true, sendOnlinePackets: false)
+        var configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true, sendOnlinePackets: false, sendReadPackets: false, sendUploadProgress: false, sendOfflinePacketAfterOnline: true, markReadAfterSend: false)
         configuration.clearMessageFilters()
         XCTAssertFalse(configuration.isEnabled)
         XCTAssertFalse(configuration.filterChatMessages)
@@ -39,6 +74,10 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertEqual(configuration.editedMessageLabel, "Modified")
         XCTAssertTrue(configuration.automaticallyScheduleMessages)
         XCTAssertFalse(configuration.sendOnlinePackets)
+        XCTAssertFalse(configuration.sendReadPackets)
+        XCTAssertFalse(configuration.sendUploadProgress)
+        XCTAssertTrue(configuration.sendOfflinePacketAfterOnline)
+        XCTAssertFalse(configuration.markReadAfterSend)
     }
 
     func testOlderSavedConfigurationsDecodeWithSchedulingDisabled() throws {
@@ -48,6 +87,29 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertEqual(configuration.patterns, ["test"])
         XCTAssertFalse(configuration.automaticallyScheduleMessages)
         XCTAssertTrue(configuration.sendOnlinePackets)
+        XCTAssertTrue(configuration.sendReadPackets)
+        XCTAssertTrue(configuration.sendUploadProgress)
+        XCTAssertFalse(configuration.sendOfflinePacketAfterOnline)
+        XCTAssertTrue(configuration.markReadAfterSend)
+    }
+
+    func testCombinedGhostModeMatchesAndroidFlags() {
+        var configuration = AyuGramLocalFilterConfiguration()
+        XCTAssertFalse(configuration.isGhostModeActive)
+        configuration.setGhostMode(true)
+        XCTAssertTrue(configuration.isGhostModeActive)
+        XCTAssertFalse(configuration.sendReadPackets)
+        XCTAssertFalse(configuration.sendOnlinePackets)
+        XCTAssertFalse(configuration.sendUploadProgress)
+        XCTAssertTrue(configuration.sendOfflinePacketAfterOnline)
+
+        configuration.sendReadPackets = true
+        XCTAssertFalse(configuration.isGhostModeActive)
+        configuration.setGhostMode(false)
+        XCTAssertTrue(configuration.sendReadPackets)
+        XCTAssertTrue(configuration.sendOnlinePackets)
+        XCTAssertTrue(configuration.sendUploadProgress)
+        XCTAssertFalse(configuration.sendOfflinePacketAfterOnline)
     }
 
     func testAutomaticSchedulingPolicyPreservesExplicitScheduleAndSkipsSecretChats() {

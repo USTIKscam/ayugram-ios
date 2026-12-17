@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import integrate_auto_scheduling, integrate_in_chat_prefetch, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -73,6 +73,149 @@ import AccountContext
 def test_in_chat_prefetch_fails_when_upstream_anchor_changes():
     with pytest.raises(SystemExit, match="prefetch options anchor"):
         integrate_in_chat_prefetch("import Foundation\nimport AccountContext\nfunc changed() {}\n")
+
+
+def test_history_filter_includes_sponsored_visibility_setting():
+    assert "shouldHideMessage(text: message.text, isSponsoredMessage: message.adAttribute != nil, isChatMessage: true)" in HISTORY_FILTER_CALL
+
+
+def test_sponsored_visibility_settings_entry_has_identity_and_equality_cases():
+    source = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert "case .hideSponsoredMessages: return 11" in source
+    assert "(.hideSponsoredMessages(a), .hideSponsoredMessages(b))" in source
+    assert "case let .hideSponsoredMessages(value):" in source
+
+
+def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():
+    source = """import Postbox
+extension ReplayContext {
+    func applyEditMessage(_ id: MessageId, _ message: StoreMessage) {
+        transaction.updateMessage(id, update: { _ in .update(message) })
+        transaction.recordMessageEdit(message)
+    }
+    func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
+        let attributed = transaction.messageIdsForGlobalIds(ids).count
+    }
+    func applyDeleteMessages(_ ids: [MessageId]) {
+        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids)
+    }
+}
+"""
+    result = integrate_message_text_history(source)
+    assert result.index("let previousMessage = transaction.getMessage(id)") < result.index("transaction.updateMessage")
+    assert "ayuGramSavePreviousMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: previousMessage)" in result
+    assert "Namespaces.Peer.SecretChat" not in result.split("private func ayuGramSavePreviousMessageText", 1)[1].split("extension ReplayContext", 1)[0]
+    assert "message.text.utf16.count <= 16384" in result
+    assert "settings?.saveForBots == false" in result
+    assert "(message.author as? TelegramUser)?.botInfo != nil" in result
+    delete_function = result.split("func applyDeleteMessages(_ ids: [MessageId]) {", 1)[1].split("\n    func ", 1)[0]
+    assert delete_function.index("ayuGramSaveDeletedMessageText(transaction: transaction") < delete_function.index("_internal_deleteMessages")
+    assert "for id in transaction.messageIdsForGlobalIds(ids)" in result
+    assert "saveDeletedMessages != false" in result
+    assert "ayugram.deletedText.v1" in result
+    assert "settings?.saveFormatting == false" in result
+    assert "prefix(256)" in result
+    assert "let entities: [MessageTextEntity]?" in result
+    deleted_helper = result.split("private func ayuGramSaveDeletedMessageText", 1)[1].split("extension ReplayContext", 1)[0]
+    assert "!message.flags.contains(.CopyProtected)" in deleted_helper
+    assert "AutoremoveTimeoutMessageAttribute" in deleted_helper
+    assert "EphemeralReplacementMessageAttribute" in deleted_helper
+    assert "records.count > 100" in deleted_helper
+    assert integrate_message_text_history(result) == result
+
+
+def test_message_history_migrates_existing_edit_hook_and_adds_deleted_guard():
+    source = """import Postbox
+private struct AyuGramMessageTextRevision: Codable { let text: String }
+private struct AyuGramMessageHistorySettings: Decodable {
+    let saveMessagesHistory: Bool?
+}
+private func ayuGramSavePreviousMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message) {
+    let configurationKey = "ayugram.localFilters.\\(accountPeerId.toInt64())"
+    if let data = UserDefaults.standard.data(forKey: configurationKey),
+       let settings = try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: data),
+       settings.saveMessagesHistory == false {
+        return
+    }
+}
+extension ReplayContext {
+    func applyEditMessage(_ id: MessageId, _ message: StoreMessage) {
+        let previousMessage = transaction.getMessage(id)
+        transaction.recordMessageEdit(message)
+        if let previousMessage, previousMessage.text != message.text {
+            ayuGramSavePreviousMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: previousMessage)
+        }
+    }
+    func applyDeleteMessagesWithGlobalIds(_ ids: [Int32]) {
+        let attributed = transaction.messageIdsForGlobalIds(ids).count
+    }
+    func applyDeleteMessages(_ ids: [MessageId]) {
+        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: ids)
+    }
+}
+"""
+    result = integrate_message_text_history(source)
+    assert "let saveForBots: Bool?" in result
+    assert "let saveDeletedMessages: Bool?" in result
+    assert "let saveFormatting: Bool?" in result
+    assert "settings?.saveForBots == false" in result
+    assert "private func ayuGramSaveDeletedMessageText" in result
+    assert integrate_message_text_history(result) == result
+
+
+def test_message_text_history_fails_closed_when_edit_anchor_changes():
+    with pytest.raises(SystemExit, match="ReplayContext edit-history"):
+        integrate_message_text_history("extension ReplayContext {}\n")
+
+
+def test_message_history_viewer_only_exposes_eligible_cloud_message_action():
+    source = "import TelegramCore\nimport TelegramPresentationData\nprivate struct MessageContextMenuData {\n}\n        if data.messageActions.options.contains(.forward) {\n"
+    result = integrate_message_history_viewer(source)
+    assert "import Postbox\n" in result
+    assert "message.id.namespace == Namespaces.Message.Cloud" in result
+    assert "message.id.peerId.namespace == Namespaces.Peer.CloudUser" in result
+    assert "$0 is EphemeralMessageAttribute" in result
+    assert "transaction.getNoticeEntry(key: key)" in result
+    assert "Message edit history" in result
+    assert "import PeerInfoScreen\n" in result
+    assert "AyuGramArchivedMessageTextController" in result
+    assert integrate_message_history_viewer(result) == result
+
+
+def test_message_history_viewer_migrates_existing_alert_to_rich_text_controller():
+    source = '''import TelegramCore
+import TelegramPresentationData
+private struct AyuGramDisplayedMessageTextRevision: Codable {
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+}
+        if data.messageActions.options.contains(.forward) {
+        }
+                                let detail = UIAlertController(title: "Saved message text", message: revision.text, preferredStyle: .alert)
+                                detail.addAction(UIAlertAction(title: "OK", style: .default))
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                    navigationController.topViewController?.present(detail, animated: true)
+                                }
+'''
+    result = integrate_message_history_viewer(source)
+    assert "let entities: [MessageTextEntity]?" in result
+    assert "AyuGramArchivedMessageTextController(title: \"Saved message text\"" in result
+    assert "present(viewer, animated: true)" in result
+    assert "UIAlertController(title: \"Saved message text\"" not in result
+
+
+def test_message_history_viewer_fails_closed_when_menu_anchor_changes():
+    with pytest.raises(SystemExit, match="message history menu insertion point"):
+        integrate_message_history_viewer("import TelegramCore\nimport TelegramPresentationData\nprivate struct MessageContextMenuData {\n}\n")
+
+
+def test_peer_info_settings_declares_direct_postbox_dependency_idempotently():
+    source = 'deps = [\n        "//submodules/SettingsUI",\n        "//submodules/TelegramCore",\n    ]\n'
+    result = integrate_peer_info_settings_dependencies(source)
+    assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in result
+    assert '"//submodules/Postbox"' in result
+    assert integrate_peer_info_settings_dependencies(result) == result
 
 
 def test_auto_scheduling_uses_native_schedule_attributes_and_is_idempotent():
@@ -192,3 +335,125 @@ final class AccountPresenceManager {
     assert "shouldBeOnline = isOnline && ayuGramShouldSendOnlineStatus" in result
     assert "currentShouldKeepOnlinePresence = value" in result
     assert integrate_online_presence(result) == result
+
+
+def test_ghost_typing_is_suppressed_per_account():
+    from tools.apply_ios_overlay import integrate_ghost_typing
+
+    source = '''import Foundation
+import Postbox
+import SwiftSignalKit
+import MtProtoKit
+
+private func requestActivity(postbox: Postbox, network: Network, accountPeerId: PeerId, peerId: PeerId, threadId: Int64?, activity: PeerInputActivity?) -> Signal<Void, NoError> {
+    return .complete()
+}
+'''
+    result = integrate_ghost_typing(source)
+    assert 'let key = "ayugram.localFilters.\\(accountPeerId.toInt64())"' in result
+    assert 'settings.sendUploadProgress ?? true' in result
+    assert 'guard ayuGramShouldSendTyping(accountPeerId: accountPeerId)' in result
+    assert integrate_ghost_typing(result) == result
+
+
+def test_read_receipt_gate_waits_for_account_setting_and_is_idempotent():
+    from tools.apply_ios_overlay import integrate_read_receipt_gate
+
+    source = "import Foundation\nimport Postbox\nimport SwiftSignalKit\n"
+    result = integrate_read_receipt_gate(source)
+    assert "func ayuGramWaitForReadReceipts(accountPeerId: PeerId)" in result
+    assert 'settings.sendReadPackets ?? true' in result
+    assert 'notification.object as? String == key' in result
+    assert integrate_read_receipt_gate(result) == result
+
+
+def test_read_state_gates_legacy_and_lean_sync_without_fake_success():
+    from tools.apply_ios_overlay import integrate_ghost_read_state
+
+    legacy = '''        if push {
+            signal = signal
+            |> then(pushPeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId, willValidate: validate))
+        }
+'''
+    guarded_legacy = integrate_ghost_read_state(legacy, core=False)
+    assert "ayuGramWaitForReadReceipts(accountPeerId: stateManager.accountPeerId)" in guarded_legacy
+    assert "return pushPeerReadState" in guarded_legacy
+    assert "fake" not in guarded_legacy.lower()
+
+    core = '''        host.readStateInFlight(token).set(signal.start(next: { [weak host] answer in
+            queue.async {
+                host?.feedReadState(.answered(token: token, answer: answer))
+            }
+        }))
+'''
+    guarded_core = integrate_ghost_read_state(core, core=True)
+    assert "if case .push = request" in guarded_core
+    assert "gatedSignal = ayuGramWaitForReadReceipts(accountPeerId: self.accountPeerId)" in guarded_core
+    assert "gatedSignal = signal" in guarded_core
+    assert integrate_ghost_read_state(guarded_legacy, core=False) == guarded_legacy
+    assert integrate_ghost_read_state(guarded_core, core=True) == guarded_core
+
+
+def test_legacy_thread_reads_wait_for_receipt_setting():
+    from tools.apply_ios_overlay import integrate_legacy_thread_read_gate
+
+    source = '''private func pushThreadRead(postbox: Postbox, network: Network, item: PendingThreadReads.Item) -> Signal<Never, NoError> {
+    return .complete()
+}
+private final class ManagedThreadReadPushesContext {
+    private struct Key: Hashable { var peerId: Int64; var threadId: Int64 }
+    private let queue: Queue
+    private let postbox: Postbox
+    private let network: Network
+    private var pushes: [Key: Push] = [:]
+    init(queue: Queue, postbox: Postbox, network: Network) {
+        self.queue = queue
+        self.postbox = postbox
+        self.network = network
+    }
+    func run() { let _ = pushThreadRead(postbox: self.postbox, network: self.network, item: item) }
+}
+func managedThreadReadPushes(postbox: Postbox, network: Network, stateManager: AccountStateManager? = nil) -> Signal<Void, NoError> {
+    let context = QueueLocalObject(queue: Queue(), generate: {
+        return ManagedThreadReadPushesContext(queue: queue, postbox: postbox, network: network)
+    })
+}
+'''
+    result = integrate_legacy_thread_read_gate(source)
+    assert "pushThreadReadEnabled" in result
+    assert "ayuGramWaitForReadReceipts(accountPeerId: accountPeerId)" in result
+    assert "accountPeerId: self.accountPeerId" in result
+    assert "stateManager?.accountPeerId" in result
+    assert integrate_legacy_thread_read_gate(result) == result
+
+
+def test_mark_read_after_send_is_success_gated_and_idempotent():
+    source = '''import Foundation
+import Postbox
+import SwiftSignalKit
+internal import TelegramApi
+import MtProtoKit
+
+    private func applySentGroupMessages(postbox: Postbox, stateManager: AccountStateManager, messages: [Message], result: Api.Updates) -> Signal<Void, NoError> {
+        return applyUpdateGroupMessages(postbox: postbox, stateManager: stateManager, messages: messages, result: result, pendingMessageEvents: { [weak self] pendingMessagesDelivered in
+            queue.async {
+                if let strongSelf = self {
+                    if let message = messages.first, let context = strongSelf.peerSummaryContexts[message.id.peerId], !pendingMessagesDelivered.isEmpty {
+                        for subscriber in context.messageDeliveredSubscribers.copyItems() {
+                            subscriber(pendingMessagesDelivered)
+                        }
+                    }
+                }
+            }
+        })
+    }
+'''
+    result = integrate_mark_read_after_send(source)
+    assert 'settings.sendReadPackets ?? true' in result
+    assert 'settings.markReadAfterSend ?? true' in result
+    assert 'ForwardSourceInfoAttribute' in result
+    assert 'Namespaces.Peer.SecretChat' not in result
+    assert 'guard namespace == Namespaces.Message.Cloud' in result
+    assert 'channels.readHistory' in result and 'messages.readHistory' in result
+    assert 'then(self.ayuGramSendReadAfterSuccessfulMessage' in result
+    assert integrate_mark_read_after_send(result) == result

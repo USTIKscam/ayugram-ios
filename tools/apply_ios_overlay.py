@@ -24,6 +24,17 @@ SCREEN_SOURCE = Path("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/S
 SCREEN_OVERLAY = OVERLAY / "Sources/AyuGramFilterSettingsController.swift"
 HISTORY_SOURCE = Path("submodules/TelegramUI/Sources/ChatHistoryEntriesForView.swift")
 PREFETCH_SOURCE = Path("submodules/TelegramUI/Sources/InChatPrefetchManager.swift")
+TYPING_SOURCE = Path("submodules/TelegramCore/Sources/State/ManagedLocalInputActivities.swift")
+READ_SYNC_SOURCE = Path("submodules/TelegramCore/Sources/State/ManagedSynchronizePeerReadStates.swift")
+LEGACY_READ_SOURCE = Path("submodules/TelegramCore/Sources/State/SynchronizePeerReadState.swift")
+CORE_READ_SOURCE = Path("submodules/TelegramCore/Sources/State/Core/SyncCoreReadStateExecutors.swift")
+PENDING_MESSAGE_SOURCE = Path("submodules/TelegramCore/Sources/State/PendingMessageManager.swift")
+MESSAGE_REPLAY_SOURCE = Path("submodules/TelegramCore/Sources/State/Sync/StateReplay+Messages.swift")
+READ_CONSUMERS = (
+    (Path("submodules/TelegramCore/Sources/State/ManagedConsumePersonalMessagesActions.swift"), "stateManager.accountPeerId"),
+    (Path("submodules/TelegramCore/Sources/State/ManagedSynchronizeConsumeMessageContentsOperations.swift"), "stateManager.accountPeerId"),
+    (Path("submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkAllChatsAsRead.swift"), "stateManager.accountPeerId"),
+)
 HISTORY_IMPORT = "import SettingsModel\n"
 HISTORY_FILTER_CALL = """        if let localMessageFilter,
            localMessageFilter.shouldHideMessage(text: message.text, isSponsoredMessage: message.adAttribute != nil, isChatMessage: true) {
@@ -268,6 +279,630 @@ def integrate_online_presence(source: str) -> str:
     return source
 
 
+def integrate_ghost_typing(source: str) -> str:
+    """Suppress outgoing typing activity when the account's AyuGram option is disabled."""
+    marker = "private struct AyuGramTypingSettings: Decodable {"
+    if marker not in source:
+        anchor = "import MtProtoKit\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find ManagedLocalInputActivities import anchor")
+        helper = '''
+private struct AyuGramTypingSettings: Decodable {
+    let sendUploadProgress: Bool?
+}
+
+private func ayuGramShouldSendTyping(accountPeerId: PeerId) -> Bool {
+    let key = "ayugram.localFilters.\\(accountPeerId.toInt64())"
+    guard let data = UserDefaults.standard.data(forKey: key),
+          let settings = try? JSONDecoder().decode(AyuGramTypingSettings.self, from: data) else {
+        return true
+    }
+    return settings.sendUploadProgress ?? true
+}
+'''
+        source = source.replace(anchor, anchor + helper, 1)
+
+    anchor = "private func requestActivity(postbox: Postbox, network: Network, accountPeerId: PeerId, peerId: PeerId, threadId: Int64?, activity: PeerInputActivity?) -> Signal<Void, NoError> {\n"
+    guard = "    guard ayuGramShouldSendTyping(accountPeerId: accountPeerId) else {\n        return .complete()\n    }\n"
+    if guard not in source:
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique requestActivity anchor")
+        source = source.replace(anchor, anchor + guard, 1)
+    return source
+
+
+def integrate_ghost_read_state(source: str, *, core: bool) -> str:
+    """Keep local read state pending while Ghost Mode suppresses server receipts."""
+    if core:
+        anchor = "        host.readStateInFlight(token).set(signal.start(next: { [weak host] answer in\n"
+        replacement = '''        let gatedSignal: Signal<SyncCoreReadStateAnswer, NoError>
+        if case .push = request {
+            gatedSignal = ayuGramWaitForReadReceipts(accountPeerId: self.accountPeerId)
+            |> mapToSignal { _ in signal }
+        } else {
+            gatedSignal = signal
+        }
+        host.readStateInFlight(token).set(gatedSignal.start(next: { [weak host] answer in
+'''
+    else:
+        anchor = "        if push {\n            signal = signal\n            |> then(pushPeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId, willValidate: validate))\n        }\n"
+        replacement = '''        if push {
+            signal = signal
+            |> then(ayuGramWaitForReadReceipts(accountPeerId: stateManager.accountPeerId)
+            |> castError(PeerReadStateValidationError.self)
+            |> mapToSignal { _ -> Signal<Never, PeerReadStateValidationError> in
+                return pushPeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId, willValidate: validate)
+            })
+        }
+'''
+    if replacement not in source:
+        if source.count(anchor) != 1:
+            raise SystemExit(f"Could not find unique {'core' if core else 'legacy'} read-state gate anchor")
+        source = source.replace(anchor, replacement, 1)
+    if core:
+        source = source.replace("host.readStateInFlight(token).set(signal.start(next: { [weak host] answer in", "host.readStateInFlight(token).set(gatedSignal.start(next: { [weak host] answer in", 1)
+    return source
+
+
+def integrate_read_receipt_gate(source: str) -> str:
+    marker = "private struct AyuGramReadReceiptSettings: Decodable {"
+    if marker in source:
+        return source
+    anchor = "import SwiftSignalKit\n"
+    if source.count(anchor) != 1:
+        raise SystemExit("Could not find read-state settings import anchor")
+    helper = '''
+private struct AyuGramReadReceiptSettings: Decodable {
+    let sendReadPackets: Bool?
+}
+
+private func ayuGramReadReceiptsEnabled(accountPeerId: PeerId) -> Bool {
+    let key = "ayugram.localFilters.\\(accountPeerId.toInt64())"
+    guard let data = UserDefaults.standard.data(forKey: key),
+          let settings = try? JSONDecoder().decode(AyuGramReadReceiptSettings.self, from: data) else {
+        return true
+    }
+    return settings.sendReadPackets ?? true
+}
+
+func ayuGramWaitForReadReceipts(accountPeerId: PeerId) -> Signal<Void, NoError> {
+    if ayuGramReadReceiptsEnabled(accountPeerId: accountPeerId) {
+        return .single(())
+    }
+    return Signal { subscriber in
+        let key = "ayugram.localFilters.\\(accountPeerId.toInt64())"
+        let completed = Atomic(value: false)
+        let observer = NotificationCenter.default.addObserver(forName: Notification.Name("AyuGramLocalFilterConfigurationDidChange"), object: nil, queue: nil) { notification in
+            guard notification.object as? String == key,
+                  ayuGramReadReceiptsEnabled(accountPeerId: accountPeerId),
+                  !completed.swap(true) else {
+                return
+            }
+            subscriber.putNext(())
+            subscriber.putCompletion()
+        }
+        if ayuGramReadReceiptsEnabled(accountPeerId: accountPeerId), !completed.swap(true) {
+            subscriber.putNext(())
+            subscriber.putCompletion()
+        }
+        return ActionDisposable {
+            NotificationCenter.default.removeObserver(observer)
+        }
+    }
+}
+'''
+    return source.replace(anchor, anchor + helper, 1)
+
+
+def integrate_read_consumer(source: str, account_expression: str, calls: tuple[str, ...]) -> str:
+    for call in calls:
+        gated = f"ayuGramWaitForReadReceipts(accountPeerId: {account_expression})\n                |> mapToSignal {{ _ in {call} }}"
+        if gated not in source:
+            count = source.count(call)
+            if count == 0:
+                continue
+            source = source.replace(call, gated)
+    return source
+
+
+def integrate_legacy_thread_read_gate(source: str) -> str:
+    original = "private func pushThreadRead(postbox: Postbox, network: Network, item: PendingThreadReads.Item) -> Signal<Never, NoError> {"
+    enabled = "private func pushThreadReadEnabled(postbox: Postbox, network: Network, item: PendingThreadReads.Item) -> Signal<Never, NoError> {"
+    if enabled not in source:
+        if source.count(original) != 1:
+            raise SystemExit("Could not find unique legacy pending-thread-read function")
+        wrapper = '''private func pushThreadRead(postbox: Postbox, network: Network, item: PendingThreadReads.Item, accountPeerId: PeerId?) -> Signal<Never, NoError> {
+    guard let accountPeerId else {
+        return pushThreadReadEnabled(postbox: postbox, network: network, item: item)
+    }
+    return ayuGramWaitForReadReceipts(accountPeerId: accountPeerId)
+    |> mapToSignal { _ in
+        return pushThreadReadEnabled(postbox: postbox, network: network, item: item)
+    }
+}
+
+'''
+        source = source.replace(original, wrapper + enabled, 1)
+    source = source.replace("pushThreadRead(postbox: self.postbox, network: self.network, item: item)", "pushThreadRead(postbox: self.postbox, network: self.network, item: item, accountPeerId: self.accountPeerId)")
+    if "private let accountPeerId: PeerId?" not in source:
+        anchor = "    private let network: Network\n    private var pushes: [Key: Push] = [:]\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find pending-thread-read account property anchor")
+        source = source.replace(anchor, "    private let network: Network\n    private let accountPeerId: PeerId?\n    private var pushes: [Key: Push] = [:]\n", 1)
+    if "init(queue: Queue, postbox: Postbox, network: Network, accountPeerId: PeerId?)" not in source:
+        source = source.replace(
+            "init(queue: Queue, postbox: Postbox, network: Network) {\n        self.queue = queue\n        self.postbox = postbox\n        self.network = network\n",
+            "init(queue: Queue, postbox: Postbox, network: Network, accountPeerId: PeerId?) {\n        self.queue = queue\n        self.postbox = postbox\n        self.network = network\n        self.accountPeerId = accountPeerId\n",
+            1,
+        )
+    source = source.replace(
+        "return ManagedThreadReadPushesContext(queue: queue, postbox: postbox, network: network)",
+        "return ManagedThreadReadPushesContext(queue: queue, postbox: postbox, network: network, accountPeerId: stateManager?.accountPeerId)",
+        1,
+    )
+    return source
+
+
+def integrate_mark_read_after_send(source: str) -> str:
+    settings_marker = "private struct AyuGramMarkReadAfterSendSettings: Decodable {"
+    if settings_marker not in source:
+        anchor = "import MtProtoKit\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find PendingMessageManager import anchor")
+        settings = '''
+private struct AyuGramMarkReadAfterSendSettings: Decodable {
+    let sendReadPackets: Bool?
+    let markReadAfterSend: Bool?
+}
+
+private func ayuGramShouldMarkReadAfterSend(accountPeerId: PeerId) -> Bool {
+    let key = "ayugram.localFilters.\\(accountPeerId.toInt64())"
+    guard let data = UserDefaults.standard.data(forKey: key),
+          let settings = try? JSONDecoder().decode(AyuGramMarkReadAfterSendSettings.self, from: data) else {
+        return false
+    }
+    return (settings.sendReadPackets ?? true) == false && (settings.markReadAfterSend ?? true)
+}
+'''
+        source = source.replace(anchor, anchor + settings, 1)
+
+    method_marker = "private func ayuGramSendReadAfterSuccessfulMessage"
+    if method_marker not in source:
+        anchor = "    private func applySentGroupMessages(postbox: Postbox, stateManager: AccountStateManager, messages: [Message], result: Api.Updates) -> Signal<Void, NoError> {\n"
+        method = '''    private func ayuGramSendReadAfterSuccessfulMessage(postbox: Postbox, stateManager: AccountStateManager, messages: [Message]) -> Signal<Void, NoError> {
+        guard ayuGramShouldMarkReadAfterSend(accountPeerId: self.accountPeerId),
+              let firstMessage = messages.first,
+              !messages.contains(where: { $0.attributes.contains(where: { $0 is ForwardSourceInfoAttribute }) }),
+              (firstMessage.id.peerId.namespace == Namespaces.Peer.CloudUser || firstMessage.id.peerId.namespace == Namespaces.Peer.CloudGroup || firstMessage.id.peerId.namespace == Namespaces.Peer.CloudChannel) else {
+            return .complete()
+        }
+        let peerId = firstMessage.id.peerId
+        return postbox.transaction { transaction -> (Api.InputPeer, Int32)? in
+            guard let peer = transaction.getPeer(peerId),
+                  let inputPeer = apiInputPeer(peer),
+                  let topIndex = transaction.getTopPeerMessageIndex(peerId: peerId, namespace: Namespaces.Message.Cloud) else {
+                return nil
+            }
+            return (inputPeer, topIndex.id.id)
+        }
+        |> mapToSignal { target -> Signal<Void, NoError> in
+            guard let (inputPeer, maxId) = target else {
+                return .complete()
+            }
+            switch inputPeer {
+            case let .inputPeerChannel(channel):
+                let inputChannel = Api.InputChannel.inputChannel(.init(channelId: channel.channelId, accessHash: channel.accessHash))
+                return self.network.request(Api.functions.channels.readHistory(channel: inputChannel, maxId: maxId))
+                |> mapToSignal { _ -> Signal<Void, NoError> in
+                    return .complete()
+                }
+                |> `catch` { _ -> Signal<Void, NoError> in
+                    return .complete()
+                }
+            default:
+                return self.network.request(Api.functions.messages.readHistory(peer: inputPeer, maxId: maxId))
+                |> map(Optional.init)
+                |> `catch` { _ -> Signal<Api.messages.AffectedMessages?, NoError> in
+                    return .single(nil)
+                }
+                |> mapToSignal { maybeResult -> Signal<Void, NoError> in
+                    if let result = maybeResult, case let .affectedMessages(data) = result {
+                        stateManager.addUpdateGroups([.updatePts(pts: data.pts, ptsCount: data.ptsCount)])
+                    }
+                    return .complete()
+                }
+            }
+        }
+    }
+
+'''
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique applySentGroupMessages anchor")
+        source = source.replace(anchor, method + anchor, 1)
+
+    if "ayuGramSendReadAfterSuccessfulMessage(postbox: postbox, stateManager: stateManager, messages: messages)" in source:
+        return source
+
+    apply_anchor = '''        return applyUpdateGroupMessages(postbox: postbox, stateManager: stateManager, messages: messages, result: result, pendingMessageEvents: { [weak self] pendingMessagesDelivered in
+            queue.async {
+                if let strongSelf = self {
+                    if let message = messages.first, let context = strongSelf.peerSummaryContexts[message.id.peerId], !pendingMessagesDelivered.isEmpty {
+                        for subscriber in context.messageDeliveredSubscribers.copyItems() {
+                            subscriber(pendingMessagesDelivered)
+                        }
+                    }
+                }
+            }
+        })
+'''
+    replacement = apply_anchor.replace("        return applyUpdateGroupMessages", "        let applied = applyUpdateGroupMessages") + '''        guard namespace == Namespaces.Message.Cloud else {
+            return applied
+        }
+        return applied
+        |> then(self.ayuGramSendReadAfterSuccessfulMessage(postbox: postbox, stateManager: stateManager, messages: messages))
+'''
+    if replacement not in source:
+        if source.count(apply_anchor) != 1:
+            raise SystemExit("Could not find unique sent-message completion block")
+        source = source.replace(apply_anchor, replacement, 1)
+    return source
+
+
+def integrate_message_text_history(source: str) -> str:
+    """Store bounded prior text revisions for ordinary, non-expiring cloud messages."""
+    declarations = '''private struct AyuGramMessageTextRevision: Codable {
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+}
+
+private struct AyuGramMessageHistorySettings: Decodable {
+    let saveMessagesHistory: Bool?
+    let saveForBots: Bool?
+    let saveDeletedMessages: Bool?
+    let saveFormatting: Bool?
+}
+
+private func ayuGramSavePreviousMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message) {
+    guard message.id.namespace == Namespaces.Message.Cloud,
+          message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel,
+          !message.flags.contains(.CopyProtected),
+          !message.text.isEmpty,
+          message.text.utf16.count <= 16384,
+          !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) else {
+        return
+    }
+
+    let configurationKey = "ayugram.localFilters.\\(accountPeerId.toInt64())"
+    let settings = UserDefaults.standard.data(forKey: configurationKey).flatMap { try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: $0) }
+    if settings?.saveMessagesHistory == false || settings?.saveForBots == false && (message.author as? TelegramUser)?.botInfo != nil {
+        return
+    }
+
+    let key = NoticeEntryKey(namespace: ValueBoxKey("ayugram.messageTextHistory.v1"), key: ValueBoxKey(message.id.description))
+    let now = Int64(Date().timeIntervalSince1970)
+    let cutoff = now - 30 * 24 * 60 * 60
+    var revisions = transaction.getNoticeEntry(key: key)?.get([AyuGramMessageTextRevision].self)?.filter { $0.savedAt >= cutoff } ?? []
+    let entities: [MessageTextEntity] = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))
+    if let latest = revisions.last,
+       latest.text == message.text,
+       (settings?.saveFormatting == false || (latest.entities ?? []) == entities) {
+        return
+    }
+    revisions.append(AyuGramMessageTextRevision(timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities))
+    if revisions.count > 20 {
+        revisions.removeFirst(revisions.count - 20)
+    }
+    transaction.setNoticeEntry(key: key, value: CodableEntry(revisions))
+}
+
+private struct AyuGramDeletedMessageTextRecord: Codable {
+    let messageId: String
+    let peerTitle: String
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+}
+
+private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message) {
+    guard message.id.namespace == Namespaces.Message.Cloud,
+          message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel,
+          !message.flags.contains(.CopyProtected),
+          !message.text.isEmpty,
+          message.text.utf16.count <= 16384,
+          !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) else {
+        return
+    }
+
+    let configurationKey = "ayugram.localFilters.\\(accountPeerId.toInt64())"
+    let settings = UserDefaults.standard.data(forKey: configurationKey).flatMap { try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: $0) }
+    guard settings?.saveDeletedMessages != false,
+          !(settings?.saveForBots == false && (message.author as? TelegramUser)?.botInfo != nil) else {
+        return
+    }
+
+    let peerTitle: String
+    if let user = message.peers[message.id.peerId] as? TelegramUser {
+        peerTitle = user.nameOrPhone
+    } else if let group = message.peers[message.id.peerId] as? TelegramGroup {
+        peerTitle = group.title
+    } else if let channel = message.peers[message.id.peerId] as? TelegramChannel {
+        peerTitle = channel.title
+    } else {
+        peerTitle = message.id.peerId.description
+    }
+    let key = NoticeEntryKey(namespace: ValueBoxKey("ayugram.deletedText.v1"), key: ValueBoxKey("records"))
+    let now = Int64(Date().timeIntervalSince1970)
+    let cutoff = now - 30 * 24 * 60 * 60
+    var records = transaction.getNoticeEntry(key: key)?.get([AyuGramDeletedMessageTextRecord].self)?.filter { $0.savedAt >= cutoff } ?? []
+    guard !records.contains(where: { $0.messageId == message.id.description }) else {
+        return
+    }
+    let entities = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))
+    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities))
+    records.sort { $0.savedAt < $1.savedAt }
+    if records.count > 100 {
+        records.removeFirst(records.count - 100)
+    }
+    transaction.setNoticeEntry(key: key, value: CodableEntry(records))
+}
+
+'''
+    anchor = "extension ReplayContext {\n"
+    if "private func ayuGramSavePreviousMessageText" not in source:
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique ReplayContext edit-history insertion point")
+        source = source.replace(anchor, declarations + anchor, 1)
+    elif "private struct AyuGramDeletedMessageTextRecord" not in source:
+        deleted_start = declarations.index("private struct AyuGramDeletedMessageTextRecord")
+        deleted_declarations = declarations[deleted_start:]
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique ReplayContext deleted-history insertion point")
+        source = source.replace(anchor, deleted_declarations + anchor, 1)
+
+    legacy_settings = '''private struct AyuGramMessageHistorySettings: Decodable {
+    let saveMessagesHistory: Bool?
+}'''
+    updated_settings = '''private struct AyuGramMessageHistorySettings: Decodable {
+    let saveMessagesHistory: Bool?
+    let saveForBots: Bool?
+    let saveDeletedMessages: Bool?
+    let saveFormatting: Bool?
+}'''
+    prior_settings = '''private struct AyuGramMessageHistorySettings: Decodable {
+    let saveMessagesHistory: Bool?
+    let saveForBots: Bool?
+    let saveDeletedMessages: Bool?
+}'''
+    if legacy_settings in source:
+        source = source.replace(legacy_settings, updated_settings, 1)
+    elif prior_settings in source:
+        source = source.replace(prior_settings, updated_settings, 1)
+    elif updated_settings not in source:
+        raise SystemExit("Could not verify message history settings decoder")
+
+    legacy_save_guard = '''    if let data = UserDefaults.standard.data(forKey: configurationKey),
+       let settings = try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: data),
+       settings.saveMessagesHistory == false {
+        return
+    }
+'''
+    updated_save_guard = '''    let settings = UserDefaults.standard.data(forKey: configurationKey).flatMap { try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: $0) }
+    if settings?.saveMessagesHistory == false || settings?.saveForBots == false && (message.author as? TelegramUser)?.botInfo != nil {
+        return
+    }
+'''
+    if legacy_save_guard in source:
+        source = source.replace(legacy_save_guard, updated_save_guard, 1)
+    elif updated_save_guard not in source:
+        raise SystemExit("Could not verify message history settings guard")
+
+    function_anchor = "    func applyEditMessage(_ id: MessageId, _ message: StoreMessage) {\n"
+    if "            ayuGramSavePreviousMessageText(transaction:" not in source:
+        if source.count(function_anchor) != 1:
+            raise SystemExit("Could not find unique applyEditMessage history call site")
+        source = source.replace(function_anchor, function_anchor + "        let previousMessage = transaction.getMessage(id)\n", 1)
+        function_start = source.find(function_anchor)
+        function_end = source.find("    func ", function_start + len(function_anchor))
+        if function_end < 0:
+            function_end = len(source)
+        function_text = source[function_start:function_end]
+        record_anchor = "        transaction.recordMessageEdit(message)\n"
+        if function_text.count(record_anchor) != 1:
+            raise SystemExit("Could not find unique applyEditMessage recent-edit record")
+        function_text = function_text.replace(record_anchor, record_anchor + "        if let previousMessage {\n            ayuGramSavePreviousMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: previousMessage)\n        }\n", 1)
+        source = source[:function_start] + function_text + source[function_end:]
+
+    legacy_edit_snapshot_call = '''        if let previousMessage, previousMessage.text != message.text {
+            ayuGramSavePreviousMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: previousMessage)
+        }
+'''
+    updated_edit_snapshot_call = '''        if let previousMessage {
+            ayuGramSavePreviousMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: previousMessage)
+        }
+'''
+    if legacy_edit_snapshot_call in source:
+        source = source.replace(legacy_edit_snapshot_call, updated_edit_snapshot_call, 1)
+    elif updated_edit_snapshot_call not in source:
+        raise SystemExit("Could not verify edit-history capture condition")
+
+    delete_anchor = "    func applyDeleteMessages(_ ids: [MessageId]) {\n"
+    if "ayuGramSaveDeletedMessageText(transaction: transaction" not in source:
+        if source.count(delete_anchor) != 1:
+            raise SystemExit("Could not find unique applyDeleteMessages history call site")
+        delete_call = '''        for id in ids {
+            if let deletedMessage = transaction.getMessage(id) {
+                ayuGramSaveDeletedMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: deletedMessage)
+            }
+        }
+'''
+        source = source.replace(delete_anchor, delete_anchor + delete_call, 1)
+
+    global_delete_anchor = "        let attributed = transaction.messageIdsForGlobalIds(ids).count\n"
+    global_delete_call = '''        for id in transaction.messageIdsForGlobalIds(ids) {
+            if let deletedMessage = transaction.getMessage(id) {
+                ayuGramSaveDeletedMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: deletedMessage)
+            }
+        }
+'''
+    if "for id in transaction.messageIdsForGlobalIds(ids)" not in source:
+        if source.count(global_delete_anchor) != 1:
+            raise SystemExit("Could not find unique global delete history call site")
+        source = source.replace(global_delete_anchor, global_delete_anchor + global_delete_call, 1)
+    return source
+
+
+def integrate_message_history_viewer(source: str) -> str:
+    """Expose stored text revisions from an ordinary cloud message context menu."""
+    if "import Postbox\n" not in source:
+        anchor = "import TelegramCore\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique Postbox import insertion point for message history viewer")
+        source = source.replace(anchor, anchor + "import Postbox\n", 1)
+    if "import PeerInfoScreen\n" not in source:
+        anchor = "import TelegramPresentationData\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique archived text viewer import point")
+        source = source.replace(anchor, anchor + "import PeerInfoScreen\n", 1)
+
+    declaration = '''private struct AyuGramDisplayedMessageTextRevision: Codable {
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+}
+
+'''
+    if "private struct AyuGramDisplayedMessageTextRevision" not in source:
+        anchor = "private struct MessageContextMenuData {\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique message context-menu data declaration")
+        source = source.replace(anchor, declaration + anchor, 1)
+    legacy_revision = '''private struct AyuGramDisplayedMessageTextRevision: Codable {
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+}'''
+    legacy_decodable_revision = '''private struct AyuGramDisplayedMessageTextRevision: Decodable {
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+}'''
+    updated_revision = '''private struct AyuGramDisplayedMessageTextRevision: Codable {
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+}'''
+    if legacy_revision in source:
+        source = source.replace(legacy_revision, updated_revision, 1)
+    elif legacy_decodable_revision in source:
+        source = source.replace(legacy_decodable_revision, updated_revision, 1)
+    elif updated_revision not in source:
+        raise SystemExit("Could not verify message history display model")
+
+    anchor = "        if data.messageActions.options.contains(.forward) {\n"
+    if "Message edit history" not in source:
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique message history menu insertion point")
+        action = '''        if message.id.namespace == Namespaces.Message.Cloud,
+           message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel,
+           !isCopyProtected,
+           message.attributes.contains(where: { $0 is EditedMessageAttribute }),
+           !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) {
+            actions.append(.action(ContextMenuActionItem(text: "Message edit history", icon: { theme in
+                return generateTintedImage(image: UIImage(bundleImageName: "Chat/Context Menu/Clock"), color: theme.actionSheet.primaryTextColor)
+            }, action: { c, _ in
+                c?.dismiss(completion: {
+                    let key = NoticeEntryKey(namespace: ValueBoxKey("ayugram.messageTextHistory.v1"), key: ValueBoxKey(message.id.description))
+                    let signal = context.account.postbox.transaction { transaction -> [AyuGramDisplayedMessageTextRevision] in
+                        let cutoff = Int64(Date().timeIntervalSince1970) - 30 * 24 * 60 * 60
+                        let revisions = (transaction.getNoticeEntry(key: key)?.get([AyuGramDisplayedMessageTextRevision].self) ?? []).filter { $0.savedAt >= cutoff }
+                        transaction.setNoticeEntry(key: key, value: CodableEntry(revisions))
+                        return revisions
+                    }
+                    |> deliverOnMainQueue
+                    let _ = signal.start(next: { revisions in
+                        guard let navigationController = controllerInteraction.navigationController(), let presenter = navigationController.topViewController else {
+                            return
+                        }
+                        guard !revisions.isEmpty else {
+                            let alert = UIAlertController(title: "Message edit history", message: "No saved text revisions are available.", preferredStyle: .alert)
+                            alert.addAction(UIAlertAction(title: "OK", style: .default))
+                            presenter.present(alert, animated: true)
+                            return
+                        }
+                        let alert = UIAlertController(title: "Message edit history", message: nil, preferredStyle: .actionSheet)
+                        for revision in revisions.reversed() {
+                            let date = Date(timeIntervalSince1970: TimeInterval(revision.savedAt))
+                            let formatter = DateFormatter()
+                            formatter.dateStyle = .medium
+                            formatter.timeStyle = .short
+                            alert.addAction(UIAlertAction(title: formatter.string(from: date), style: .default, handler: { _ in
+                                let detail = AyuGramArchivedMessageTextController(title: "Saved message text", text: revision.text, entities: revision.entities ?? [])
+                                let viewer = UINavigationController(rootViewController: detail)
+                                viewer.modalPresentationStyle = .pageSheet
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                    navigationController.topViewController?.present(viewer, animated: true)
+                                }
+                            }))
+                        }
+                        alert.addAction(UIAlertAction(title: "Cancel", style: .cancel))
+                        if let popover = alert.popoverPresentationController {
+                            popover.sourceView = presenter.view
+                            popover.sourceRect = CGRect(x: presenter.view.bounds.midX, y: presenter.view.bounds.midY, width: 1, height: 1)
+                        }
+                        presenter.present(alert, animated: true)
+                    })
+                })
+            })))
+        }
+
+'''
+        source = source.replace(anchor, action + anchor, 1)
+
+    legacy_detail = '''                                let detail = UIAlertController(title: "Saved message text", message: revision.text, preferredStyle: .alert)
+                                detail.addAction(UIAlertAction(title: "OK", style: .default))
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                    navigationController.topViewController?.present(detail, animated: true)
+                                }
+'''
+    actual_legacy_detail = '''                                let detail = UIAlertController(title: "Saved message text", message: revision.text, preferredStyle: .alert)
+                                detail.addAction(UIAlertAction(title: "OK", style: .default))
+                                navigationController.topViewController?.present(detail, animated: true)
+'''
+    updated_detail = '''                                let detail = AyuGramArchivedMessageTextController(title: "Saved message text", text: revision.text, entities: revision.entities ?? [])
+                                let viewer = UINavigationController(rootViewController: detail)
+                                viewer.modalPresentationStyle = .pageSheet
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                    navigationController.topViewController?.present(viewer, animated: true)
+                                }
+'''
+    if legacy_detail in source:
+        source = source.replace(legacy_detail, updated_detail, 1)
+    elif actual_legacy_detail in source:
+        source = source.replace(actual_legacy_detail, updated_detail, 1)
+    elif updated_detail not in source:
+        raise SystemExit("Could not verify rich message history viewer")
+    return source
+
+
+def integrate_peer_info_settings_dependencies(source: str) -> str:
+    """Keep direct Bazel dependencies aligned with AyuGram settings imports."""
+    dependencies = (
+        ('        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n', '        "//submodules/SettingsUI",\n'),
+        ('        "//submodules/Postbox",\n', '        "//submodules/TelegramCore",\n'),
+    )
+    for dependency, anchor in dependencies:
+        if dependency not in source:
+            if source.count(anchor) != 1:
+                raise SystemExit(f"Could not find unique PeerInfoScreen dependency anchor: {anchor.strip()}")
+            source = source.replace(anchor, dependency + anchor, 1)
+    return source
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -453,6 +1088,61 @@ def main() -> int:
     presence_manager = checkout / "submodules/TelegramCore/Sources/State/ManagedAccountPresence.swift"
     presence_text = integrate_online_presence(presence_manager.read_text(encoding="utf-8"))
     presence_manager.write_text(presence_text, encoding="utf-8", newline="\n")
+    typing_path = checkout / TYPING_SOURCE
+    typing_text = integrate_ghost_typing(typing_path.read_text(encoding="utf-8"))
+    typing_path.write_text(typing_text, encoding="utf-8", newline="\n")
+    print("Integrated account-scoped Ghost Mode typing suppression")
+    read_sync_path = checkout / READ_SYNC_SOURCE
+    read_sync_text = integrate_read_receipt_gate(read_sync_path.read_text(encoding="utf-8"))
+    read_sync_path.write_text(read_sync_text, encoding="utf-8", newline="\n")
+    legacy_read_path = checkout / LEGACY_READ_SOURCE
+    legacy_read_text = integrate_ghost_read_state(legacy_read_path.read_text(encoding="utf-8"), core=False)
+    legacy_read_path.write_text(legacy_read_text, encoding="utf-8", newline="\n")
+    core_read_path = checkout / CORE_READ_SOURCE
+    core_read_text = integrate_ghost_read_state(core_read_path.read_text(encoding="utf-8"), core=True)
+    core_read_path.write_text(core_read_text, encoding="utf-8", newline="\n")
+    pending_message_path = checkout / PENDING_MESSAGE_SOURCE
+    pending_message_text = integrate_mark_read_after_send(pending_message_path.read_text(encoding="utf-8"))
+    pending_message_path.write_text(pending_message_text, encoding="utf-8", newline="\n")
+    message_replay_path = checkout / MESSAGE_REPLAY_SOURCE
+    message_replay_text = integrate_message_text_history(message_replay_path.read_text(encoding="utf-8"))
+    message_replay_path.write_text(message_replay_text, encoding="utf-8", newline="\n")
+    context_menu_path = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift"
+    context_menu_text = integrate_message_history_viewer(context_menu_path.read_text(encoding="utf-8"))
+    context_menu_path.write_text(context_menu_text, encoding="utf-8", newline="\n")
+    print("Integrated local message text revision viewer")
+    read_calls = {
+        READ_CONSUMERS[0][0]: (
+            "network.request(Api.functions.messages.readMessageContents(id: [id.id]))",
+            "network.request(Api.functions.channels.readMessageContents(channel: inputChannel, id: [id.id]))",
+        ),
+        READ_CONSUMERS[1][0]: (
+            "network.request(Api.functions.messages.readMessageContents(id: operation.messageIds.map { $0.id }))",
+            "network.request(Api.functions.channels.readMessageContents(channel: inputChannel, id: operation.messageIds.map { $0.id }))",
+        ),
+        READ_CONSUMERS[2][0]: (
+            "network.request(Api.functions.channels.readHistory(channel: inputChannel, maxId: Int32.max - 1))",
+            "network.request(Api.functions.messages.readHistory(peer: inputPeer, maxId: Int32.max - 1))",
+        ),
+    }
+    for relative_path, account_expression in READ_CONSUMERS:
+        source_path = checkout / relative_path
+        source_text = integrate_read_consumer(source_path.read_text(encoding="utf-8"), account_expression, read_calls[relative_path])
+        source_path.write_text(source_text, encoding="utf-8", newline="\n")
+    account_view_tracker = checkout / "submodules/TelegramCore/Sources/State/AccountViewTracker.swift"
+    account_view_text = integrate_read_consumer(
+        account_view_tracker.read_text(encoding="utf-8"),
+        "account.peerId",
+        (
+            "account.network.request(Api.functions.messages.readMessageContents(id: messageIds.map { $0.id }))",
+            "account.network.request(Api.functions.channels.readMessageContents(channel: .inputChannel(.init(channelId: channelId, accessHash: accessHash)), id: messageIds.map { $0.id }))",
+        ),
+    )
+    account_view_tracker.write_text(account_view_text, encoding="utf-8", newline="\n")
+    pending_thread_reads = checkout / "submodules/TelegramCore/Sources/State/PendingThreadReads.swift"
+    pending_thread_text = integrate_legacy_thread_read_gate(pending_thread_reads.read_text(encoding="utf-8"))
+    pending_thread_reads.write_text(pending_thread_text, encoding="utf-8", newline="\n")
+    print("Integrated read-receipt hold/resume in legacy and Lean sync paths")
     account_source = checkout / "submodules/TelegramCore/Sources/Account/Account.swift"
     account_text = account_source.read_text(encoding="utf-8")
     presence_call = "AccountPresenceManager(shouldKeepOnlinePresence: self.shouldKeepOnlinePresence.get(), network: network)"
@@ -543,12 +1233,9 @@ def main() -> int:
 
     build = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/BUILD"
     build_text = build.read_text(encoding="utf-8")
-    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
-    if dependency not in build_text:
-        anchor = '        "//submodules/SettingsUI",\n'
-        if build_text.count(anchor) != 1:
-            raise SystemExit("Could not find unique PeerInfoScreen dependency insertion point")
-        build.write_text(build_text.replace(anchor, dependency + anchor, 1), encoding="utf-8", newline="\n")
+    updated_build_text = integrate_peer_info_settings_dependencies(build_text)
+    if updated_build_text != build_text:
+        build.write_text(updated_build_text, encoding="utf-8", newline="\n")
 
     print(f"Added AyuGram filter settings screen in {SCREEN_SOURCE}")
 

@@ -14,11 +14,29 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var automaticallyScheduleMessages: Bool
     /// Controls whether this account is advertised as online while the app is in the foreground.
     public var sendOnlinePackets: Bool
+    /// AyuGram's fourth Ghost Mode flag, used with the other packet flags to define the combined mode.
+    public var sendOfflinePacketAfterOnline: Bool
+    /// Once the server accepts an ordinary outgoing message, allow the matching conversation read receipt.
+    public var markReadAfterSend: Bool
+    /// Controls server read-receipt RPCs. Local read state remains enabled while receipts are paused.
+    public var sendReadPackets: Bool
+    /// Controls outgoing typing and encrypted-typing indicators.
+    public var sendUploadProgress: Bool
+    /// Hides official sponsored messages from chat history on this device only.
+    public var hideSponsoredMessages: Bool
+    /// Keeps a limited on-device text revision history for ordinary cloud messages.
+    public var saveMessagesHistory: Bool
+    /// Includes text revisions from bot conversations in the local archive.
+    public var saveForBots: Bool
+    /// Keeps a bounded local text copy when an ordinary cloud message is deleted.
+    public var saveDeletedMessages: Bool
+    /// Preserves Telegram text entities in saved local message revisions.
+    public var saveFormatting: Bool
     /// Optional per-account replacement for Telegram's localized edited-message marker.
     /// An empty or nil value keeps Telegram's built-in localized label.
     public var editedMessageLabel: String?
 
-    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true) {
+    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true, sendReadPackets: Bool = true, sendUploadProgress: Bool = true, sendOfflinePacketAfterOnline: Bool = false, markReadAfterSend: Bool = true, hideSponsoredMessages: Bool = true, saveMessagesHistory: Bool = true, saveForBots: Bool = true, saveDeletedMessages: Bool = true, saveFormatting: Bool = true) {
         self.isEnabled = isEnabled
         self.filterChatMessages = filterChatMessages
         self.caseInsensitive = caseInsensitive
@@ -26,6 +44,15 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.editedMessageLabel = editedMessageLabel
         self.automaticallyScheduleMessages = automaticallyScheduleMessages
         self.sendOnlinePackets = sendOnlinePackets
+        self.sendReadPackets = sendReadPackets
+        self.sendUploadProgress = sendUploadProgress
+        self.hideSponsoredMessages = hideSponsoredMessages
+        self.saveMessagesHistory = saveMessagesHistory
+        self.saveForBots = saveForBots
+        self.saveDeletedMessages = saveDeletedMessages
+        self.saveFormatting = saveFormatting
+        self.sendOfflinePacketAfterOnline = sendOfflinePacketAfterOnline
+        self.markReadAfterSend = markReadAfterSend
     }
 
     private enum CodingKeys: String, CodingKey {
@@ -36,6 +63,15 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         case editedMessageLabel
         case automaticallyScheduleMessages
         case sendOnlinePackets
+        case sendReadPackets
+        case sendUploadProgress
+        case sendOfflinePacketAfterOnline
+        case markReadAfterSend
+        case hideSponsoredMessages
+        case saveMessagesHistory
+        case saveForBots
+        case saveDeletedMessages
+        case saveFormatting
     }
 
     public init(from decoder: Decoder) throws {
@@ -47,6 +83,15 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.editedMessageLabel = try container.decodeIfPresent(String.self, forKey: .editedMessageLabel)
         self.automaticallyScheduleMessages = try container.decodeIfPresent(Bool.self, forKey: .automaticallyScheduleMessages) ?? false
         self.sendOnlinePackets = try container.decodeIfPresent(Bool.self, forKey: .sendOnlinePackets) ?? true
+        self.sendReadPackets = try container.decodeIfPresent(Bool.self, forKey: .sendReadPackets) ?? true
+        self.sendUploadProgress = try container.decodeIfPresent(Bool.self, forKey: .sendUploadProgress) ?? true
+        self.sendOfflinePacketAfterOnline = try container.decodeIfPresent(Bool.self, forKey: .sendOfflinePacketAfterOnline) ?? false
+        self.markReadAfterSend = try container.decodeIfPresent(Bool.self, forKey: .markReadAfterSend) ?? true
+        self.hideSponsoredMessages = try container.decodeIfPresent(Bool.self, forKey: .hideSponsoredMessages) ?? true
+        self.saveMessagesHistory = try container.decodeIfPresent(Bool.self, forKey: .saveMessagesHistory) ?? true
+        self.saveForBots = try container.decodeIfPresent(Bool.self, forKey: .saveForBots) ?? true
+        self.saveDeletedMessages = try container.decodeIfPresent(Bool.self, forKey: .saveDeletedMessages) ?? true
+        self.saveFormatting = try container.decodeIfPresent(Bool.self, forKey: .saveFormatting) ?? true
     }
 
     public func encode(to encoder: Encoder) throws {
@@ -58,6 +103,26 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         try container.encodeIfPresent(self.editedMessageLabel, forKey: .editedMessageLabel)
         try container.encode(self.automaticallyScheduleMessages, forKey: .automaticallyScheduleMessages)
         try container.encode(self.sendOnlinePackets, forKey: .sendOnlinePackets)
+        try container.encode(self.sendReadPackets, forKey: .sendReadPackets)
+        try container.encode(self.sendUploadProgress, forKey: .sendUploadProgress)
+        try container.encode(self.sendOfflinePacketAfterOnline, forKey: .sendOfflinePacketAfterOnline)
+        try container.encode(self.markReadAfterSend, forKey: .markReadAfterSend)
+        try container.encode(self.hideSponsoredMessages, forKey: .hideSponsoredMessages)
+        try container.encode(self.saveMessagesHistory, forKey: .saveMessagesHistory)
+        try container.encode(self.saveForBots, forKey: .saveForBots)
+        try container.encode(self.saveDeletedMessages, forKey: .saveDeletedMessages)
+        try container.encode(self.saveFormatting, forKey: .saveFormatting)
+    }
+
+    public var isGhostModeActive: Bool {
+        return !self.sendReadPackets && !self.sendOnlinePackets && !self.sendUploadProgress && self.sendOfflinePacketAfterOnline
+    }
+
+    public mutating func setGhostMode(_ enabled: Bool) {
+        self.sendReadPackets = !enabled
+        self.sendOnlinePackets = !enabled
+        self.sendUploadProgress = !enabled
+        self.sendOfflinePacketAfterOnline = enabled
     }
 
     /// Clears regex filtering while preserving the separately configured edited-message label.
@@ -193,8 +258,11 @@ public struct AyuGramMessageFilter {
         self.expressions = compiled
     }
 
-    /// Returns whether text should be filtered on the selected surface. Sponsored messages always remain visible.
+    /// Returns whether text or a sponsored message should be hidden on the selected surface.
     public func shouldHideMessage(text: String, isSponsoredMessage: Bool, isChatMessage: Bool = false) -> Bool {
+        if isSponsoredMessage && self.configuration.hideSponsoredMessages {
+            return true
+        }
         guard self.configuration.isEnabled,
               (!isChatMessage || self.configuration.filterChatMessages),
               !isSponsoredMessage,
