@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import set_main_app_display_name
+from tools.apply_ios_overlay import render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -35,3 +35,17 @@ plist_fragment(
 def test_fails_when_main_app_display_name_anchor_is_missing():
     with pytest.raises(SystemExit, match="Could not find TelegramInfoPlist"):
         set_main_app_display_name('plist_fragment(name = "AppNameInfoPlist")')
+
+
+def test_about_metadata_uses_pinned_revisions():
+    source = 'let ios = "AYUGRAM_TELEGRAM_SHA_PLACEHOLDER"\nlet android = "AYUGRAM_ANDROID_SHA_PLACEHOLDER"'
+    result = render_about_metadata(source, "a" * 40, "b" * 40)
+    assert 'let ios = "' + "a" * 40 + '"' in result
+    assert 'let android = "' + "b" * 40 + '"' in result
+
+
+def test_about_metadata_rejects_bad_sha_or_missing_placeholder():
+    with pytest.raises(SystemExit, match="Invalid pinned SHA"):
+        render_about_metadata('"AYUGRAM_TELEGRAM_SHA_PLACEHOLDER" "AYUGRAM_ANDROID_SHA_PLACEHOLDER"', "bad", "b" * 40)
+    with pytest.raises(SystemExit, match="exactly one About placeholder"):
+        render_about_metadata('"AYUGRAM_TELEGRAM_SHA_PLACEHOLDER"', "a" * 40, "b" * 40)

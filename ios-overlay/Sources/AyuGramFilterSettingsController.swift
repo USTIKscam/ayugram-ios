@@ -8,6 +8,9 @@ import ItemListUI
 import AccountContext
 import SettingsModel
 
+private let ayuGramTelegramSourceSHA = "AYUGRAM_TELEGRAM_SHA_PLACEHOLDER"
+private let ayuGramAndroidSourceSHA = "AYUGRAM_ANDROID_SHA_PLACEHOLDER"
+
 func ayuGramFilterString(_ english: String, _ russian: String) -> String {
     return Locale.preferredLanguages.first?.hasPrefix("ru") == true ? russian : english
 }
@@ -20,11 +23,13 @@ private final class AyuGramFilterSettingsArguments {
     let update: ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void
     let editPattern: (Int?) -> Void
     let editEditedMessageLabel: () -> Void
+    let showAbout: () -> Void
 
-    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void) {
+    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, showAbout: @escaping () -> Void) {
         self.update = update
         self.editPattern = editPattern
         self.editEditedMessageLabel = editEditedMessageLabel
+        self.showAbout = showAbout
     }
 }
 
@@ -36,6 +41,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case pattern(Int, String)
     case add
     case explanation(String)
+    case about
 
     var section: ItemListSectionId { 0 }
 
@@ -48,6 +54,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
         case .explanation: return 1001
+        case .about: return 1002
         }
     }
 
@@ -61,6 +68,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ai == bi && ap == bp
         case (.add, .add): return true
         case let (.explanation(a), .explanation(b)): return a == b
+        case (.about, .about): return true
         default: return false
         }
     }
@@ -98,6 +106,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             })
         case let .explanation(text):
             return ItemListTextItem(presentationData: presentationData, text: .plain(text), sectionId: self.section)
+        case .about:
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("About AyuGram", "О AyuGram"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+                arguments.showAbout()
+            })
         }
     }
 }
@@ -116,6 +128,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
         entries.append(.add)
     }
     entries.append(.explanation(ayuGramFilterString("Filters are stored only on this device for this account. Chat-list previews are filtered when filters are enabled. The chat switch controls messages inside open chats. Sponsored messages are always kept visible. Patterns use a safe regular-expression subset, up to 128 characters each.", "Фильтры хранятся только на этом устройстве отдельно для аккаунта. Предпросмотр последнего сообщения в списке чатов фильтруется при включённых фильтрах. Переключатель выше управляет сообщениями внутри открытых чатов. Рекламные сообщения остаются видимыми. Поддерживается безопасный набор регулярных выражений длиной до 128 символов.")))
+    entries.append(.about)
     return entries
 }
 
@@ -130,6 +143,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
 
     var editPatternImpl: ((Int?) -> Void)?
     var editEditedMessageLabelImpl: (() -> Void)?
+    var showAboutImpl: (() -> Void)?
     let arguments = AyuGramFilterSettingsArguments(update: { update in
         updateState { state in
             var state = state
@@ -141,6 +155,8 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         editPatternImpl?(index)
     }, editEditedMessageLabel: {
         editEditedMessageLabelImpl?()
+    }, showAbout: {
+        showAboutImpl?()
     })
 
     let signal = combineLatest(context.sharedContext.presentationData, statePromise.get())
@@ -151,6 +167,29 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         return (controllerState, (listState, arguments))
     }
     let controller = ItemListController(context: context, state: signal)
+    showAboutImpl = { [weak controller] in
+        guard let controller else { return }
+        let info = Bundle.main.infoDictionary ?? [:]
+        let version = info["CFBundleShortVersionString"] as? String ?? "Unknown"
+        let build = info["CFBundleVersion"] as? String ?? "Unknown"
+        let message = ayuGramFilterString(
+            "Version \(version) (\(build))\n\nTelegram-iOS source\n\(ayuGramTelegramSourceSHA)\n\nAyuGram for Android reference\n\(ayuGramAndroidSourceSHA)\n\nBased on Telegram-iOS, licensed under GPL-2.0-or-later.",
+            "Версия \(version) (\(build))\n\nИсходный код Telegram-iOS\n\(ayuGramTelegramSourceSHA)\n\nИсходный код AyuGram для Android\n\(ayuGramAndroidSourceSHA)\n\nОсновано на Telegram-iOS, лицензия GPL-2.0-or-later."
+        )
+        let alert = UIAlertController(title: "AyuGram", message: message, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Telegram source", "Исходный код Telegram"), style: .default, handler: { _ in
+            if let url = URL(string: "https://github.com/TelegramMessenger/Telegram-iOS/commit/\(ayuGramTelegramSourceSHA)") {
+                UIApplication.shared.open(url)
+            }
+        }))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("AyuGram source", "Исходный код AyuGram"), style: .default, handler: { _ in
+            if let url = URL(string: "https://github.com/AyuGram/AyuGram4A/commit/\(ayuGramAndroidSourceSHA)") {
+                UIApplication.shared.open(url)
+            }
+        }))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .cancel))
+        controller.present(alert, animated: true)
+    }
     editEditedMessageLabelImpl = { [weak controller] in
         guard let controller else { return }
         let current = stateValue.with { $0.configuration }

@@ -13,6 +13,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 EXPECTED_SHA = json.loads((ROOT / "UPSTREAM_LOCK.json").read_text(encoding="utf-8"))["ios"]["sha"]
+ANDROID_SHA = json.loads((ROOT / "UPSTREAM_LOCK.json").read_text(encoding="utf-8"))["android_reference"]["sha"]
 OVERLAY = ROOT / "ios-overlay"
 DESTINATION = Path("submodules/TelegramUI/Components/Settings/SettingsModel")
 FILES = (
@@ -53,6 +54,21 @@ def set_main_app_display_name(app_build_text: str) -> str:
         fragment = re.sub(pattern, rf'\g<1>AyuGram\g<3>', fragment, count=1)
 
     return prefix + fragment + suffix
+
+
+def render_about_metadata(source: str, ios_sha: str, android_sha: str) -> str:
+    """Embed the pinned public source revisions into the About screen."""
+    replacements = (
+        ("AYUGRAM_TELEGRAM_SHA_PLACEHOLDER", ios_sha),
+        ("AYUGRAM_ANDROID_SHA_PLACEHOLDER", android_sha),
+    )
+    for placeholder, sha in replacements:
+        if not re.fullmatch(r"[0-9a-f]{40}", sha):
+            raise SystemExit(f"Invalid pinned SHA for About screen: {sha!r}")
+        if source.count(placeholder) != 1:
+            raise SystemExit(f"Expected exactly one About placeholder: {placeholder}")
+        source = source.replace(placeholder, sha, 1)
+    return source
 
 
 def main() -> int:
@@ -266,9 +282,14 @@ def main() -> int:
         raise SystemExit(f"Missing overlay file: {SCREEN_OVERLAY}")
     screen_path = checkout / SCREEN_SOURCE
     screen_path.parent.mkdir(parents=True, exist_ok=True)
-    if screen_path.exists() and screen_path.read_bytes() != SCREEN_OVERLAY.read_bytes() and not args.force:
+    screen_text = SCREEN_OVERLAY.read_text(encoding="utf-8")
+    rendered_screen = render_about_metadata(screen_text, EXPECTED_SHA, ANDROID_SHA)
+    current_screen = screen_path.read_bytes() if screen_path.exists() else None
+    allowed_screen_versions = {SCREEN_OVERLAY.read_bytes(), rendered_screen.encode("utf-8")}
+    if current_screen is not None and current_screen not in allowed_screen_versions and not args.force:
         raise SystemExit(f"Refusing to overwrite differing source: {screen_path}")
-    shutil.copyfile(SCREEN_OVERLAY, screen_path)
+    if current_screen != rendered_screen.encode("utf-8"):
+        screen_path.write_text(rendered_screen, encoding="utf-8", newline="\n")
 
     peer_info = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift"
     peer_info_text = peer_info.read_text(encoding="utf-8")

@@ -121,3 +121,4 @@
 - 2026-12-17 10:28 MSK: Device Bazel run #7 продвинулся с ~6,665 до ~7,454 из 14,883 действий. Сборка продолжается. Артефакта пока нет, #8 ждёт очередь.
 - 2026-12-17 10:48 MSK: Device #7 всё ещё in_progress, но последний доступный Bazel log старше 30 минут на 7,454/14,883. Job runtime около 88/180 минут. Продолжить мониторинг того же run; не перезапускать при одном stale log snapshot. Артефакта нет, run #8 в очереди.
 - 2026-12-17 11:04 MSK: Повторная проверка не дала нового Bazel output: run #7 активен, logs stale ~50 минут на 7,454/14,883, runtime ~104/180 минут. Это всё ещё наблюдение активного job, не подтверждённый сбой; IPA отсутствует, #8 ждёт очередь.
+- 2026-12-17: README-A12 About metadata UI is implemented in source but unverified. It requires the next device build and on-phone display check. The active device run #7 predates this change; #8 is branding-only and queued.
