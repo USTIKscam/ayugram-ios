@@ -277,13 +277,23 @@ public struct AyuGramMessageFilter {
             return false
         }
 
-        let range = NSRange(text.startIndex..<text.endIndex, in: text)
-        return self.expressions.contains { $0.firstMatch(in: text, options: [], range: range) != nil }
+        return self.matchesPattern(text)
     }
 
     /// Matches Android's media auto-download hook, which applies configured filters even when chat rendering filters are off.
     public func shouldPreventAutomaticDownload(text: String, isSponsoredMessage: Bool) -> Bool {
-        return self.shouldHideMessage(text: text, isSponsoredMessage: isSponsoredMessage)
+        guard !isSponsoredMessage,
+              self.configuration.isEnabled,
+              !text.isEmpty,
+              text.utf16.count <= Self.maximumMessageLength else {
+            return false
+        }
+        return self.matchesPattern(text)
+    }
+
+    private func matchesPattern(_ text: String) -> Bool {
+        let range = NSRange(text.startIndex..<text.endIndex, in: text)
+        return self.expressions.contains { $0.firstMatch(in: text, options: [], range: range) != nil }
     }
 
     /// Conservative guard against common catastrophic-backtracking forms before passing a user pattern to ICU.

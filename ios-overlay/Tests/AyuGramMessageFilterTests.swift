@@ -33,6 +33,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
     func testSponsoredMessagesAreHiddenLocallyByDefaultAndCanBeShown() throws {
         let defaultFilter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration())
         XCTAssertTrue(defaultFilter.shouldHideMessage(text: "Sponsored", isSponsoredMessage: true, isChatMessage: true))
+        XCTAssertFalse(defaultFilter.shouldPreventAutomaticDownload(text: "Sponsored", isSponsoredMessage: true))
 
         let visibleFilter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(hideSponsoredMessages: false))
         XCTAssertFalse(visibleFilter.shouldHideMessage(text: "Sponsored", isSponsoredMessage: true, isChatMessage: true))
@@ -155,7 +156,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
     }
 
     func testSponsoredMessagesAlwaysRemainVisible() throws {
-        let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, patterns: [".*"]))
+        let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, patterns: [".*"], hideSponsoredMessages: false))
         XCTAssertFalse(filter.shouldHideMessage(text: "matching sponsored text", isSponsoredMessage: true))
         XCTAssertTrue(filter.shouldHideMessage(text: "matching ordinary text", isSponsoredMessage: false))
     }
