@@ -133,3 +133,4 @@
 - 2026-12-17: Run #9 продолжает активную компиляцию, `7,653 / 14,883` actions (TelegramUI Swift, WebRTC). Наблюдаются upstream warnings, фатальная ошибка в последнем фрагменте не выявлена. IPA пока не опубликована.
 - 2026-12-17: Уточнено по полному job log API: run #9 дошёл до `8,443 / 14,883`, WebRTC/OPUS. В опубликованных 13,043 строках фатальных/FAILED маркеров нет. IPA ещё не сформирована; продолжается device Bazel build.
 - 2026-12-17 10:29 UTC: Последний опубликованный run #9 log stale ~15 минут на 8,443/14,883, однако GitHub job остаётся `in_progress`; job timeout 180 минут. Сборку не отменяли. IPA нет до завершения build and package stages.
+- 2026-12-17: Swift filter model tests #12 для целевого SHA прошли успешно. Основная device сборка #9 всё ещё активна, но опубликованный log stale на 8,443/14,883 с 10:14 UTC; IPA не появилась. Требуется дождаться status/log update или configured job timeout.
