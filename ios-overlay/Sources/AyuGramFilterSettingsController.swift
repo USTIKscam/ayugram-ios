@@ -27,6 +27,7 @@ private struct AyuGramDisplayedDeletedMessage: Codable {
     let savedAt: Int64
     let text: String
     let entities: [MessageTextEntity]?
+    let reactions: [MessageReaction]?
 }
 
 public final class AyuGramArchivedMessageTextController: UIViewController {
@@ -150,6 +151,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case saveDeletedMessages(Bool)
     case deletedHistory
     case saveFormatting(Bool)
+    case saveReactions(Bool)
     case editedMessageLabel(String)
     case deletedMessageMark(String)
     case pattern(Int, String)
@@ -180,6 +182,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .saveFormatting: return 16
         case .editedMessageLabel: return 3
         case .deletedMessageMark: return 18
+        case .saveReactions: return 19
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
         case .clear: return 1001
@@ -190,7 +193,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
 
     static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
         switch (lhs, rhs) {
-        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)):
+        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)), let (.saveReactions(a), .saveReactions(b)):
             return a == b
         case let (.editedMessageLabel(a), .editedMessageLabel(b)):
             return a == b
@@ -288,6 +291,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Preserve text formatting in history", "Сохранять форматирование в истории"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.saveFormatting = value }
             })
+        case let .saveReactions(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Save deleted-message reactions", "Сохранять реакции удалённых сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.saveReactions = value }
+            })
         case let .pattern(index, pattern):
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Filter \(index + 1)", "Фильтр \(index + 1)"), label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.editPattern(index)
@@ -339,6 +346,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     entries.append(.saveDeletedMessages(configuration.saveDeletedMessages))
     entries.append(.deletedHistory)
     entries.append(.saveFormatting(configuration.saveFormatting))
+    entries.append(.saveReactions(configuration.saveReactions))
     for (index, pattern) in configuration.patterns.enumerated() {
         entries.append(.pattern(index, pattern))
     }
@@ -457,7 +465,15 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
                 let mark = stateValue.with { $0.configuration.deletedMessageMark }
                 let title = "\(mark) \(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt))))"
                 alert.addAction(UIAlertAction(title: title, style: .default, handler: { _ in
-                    let detail = AyuGramArchivedMessageTextController(title: record.peerTitle, text: record.text, entities: record.entities ?? [])
+                    let reactionText = (record.reactions ?? []).map { reaction -> String in
+                        switch reaction.value {
+                        case let .builtin(emoji): return "\(emoji) \(reaction.count)"
+                        case let .custom(fileId): return "Custom reaction \(fileId) · \(reaction.count)"
+                        case .stars: return "⭐️ \(reaction.count)"
+                        }
+                    }.joined(separator: "   ")
+                    let text = reactionText.isEmpty ? record.text : "\(record.text)\n\n\(reactionText)"
+                    let detail = AyuGramArchivedMessageTextController(title: record.peerTitle, text: text, entities: record.entities ?? [])
                     let viewer = UINavigationController(rootViewController: detail)
                     viewer.modalPresentationStyle = .pageSheet
                     DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {

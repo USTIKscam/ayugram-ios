@@ -7,23 +7,27 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveForBots)
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveDeletedMessages)
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveFormatting)
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveReactions)
         XCTAssertEqual(AyuGramLocalFilterConfiguration().deletedMessageMark, "🧹")
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveMessagesHistory)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveForBots)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveDeletedMessages)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveFormatting)
+        XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveReactions)
         XCTAssertEqual(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).deletedMessageMark, "🧹")
         var configuration = AyuGramLocalFilterConfiguration()
         configuration.saveMessagesHistory = false
         configuration.saveForBots = false
         configuration.saveDeletedMessages = false
         configuration.saveFormatting = false
+        configuration.saveReactions = false
         let data = try JSONEncoder().encode(configuration)
         let decoded = try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: data)
         XCTAssertFalse(decoded.saveMessagesHistory)
         XCTAssertFalse(decoded.saveForBots)
         XCTAssertFalse(decoded.saveDeletedMessages)
         XCTAssertFalse(decoded.saveFormatting)
+        XCTAssertFalse(decoded.saveReactions)
         var markedConfiguration = decoded
         markedConfiguration.deletedMessageMark = "🗑️"
         let markedData = try JSONEncoder().encode(markedConfiguration)

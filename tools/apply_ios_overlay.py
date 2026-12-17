@@ -666,6 +666,7 @@ private struct AyuGramMessageHistorySettings: Decodable {
     let saveForBots: Bool?
     let saveDeletedMessages: Bool?
     let saveFormatting: Bool?
+    let saveReactions: Bool?
 }
 
 private func ayuGramSavePreviousMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message) {
@@ -708,6 +709,7 @@ private struct AyuGramDeletedMessageTextRecord: Codable {
     let savedAt: Int64
     let text: String
     let entities: [MessageTextEntity]?
+    let reactions: [MessageReaction]?
 }
 
 private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message) {
@@ -745,7 +747,8 @@ private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeer
         return
     }
     let entities = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))
-    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities))
+    let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first
+    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions))
     records.sort { $0.savedAt < $1.savedAt }
     if records.count > 100 {
         records.removeFirst(records.count - 100)
@@ -769,11 +772,18 @@ private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeer
     legacy_settings = '''private struct AyuGramMessageHistorySettings: Decodable {
     let saveMessagesHistory: Bool?
 }'''
+    formatted_settings = '''private struct AyuGramMessageHistorySettings: Decodable {
+    let saveMessagesHistory: Bool?
+    let saveForBots: Bool?
+    let saveDeletedMessages: Bool?
+    let saveFormatting: Bool?
+}'''
     updated_settings = '''private struct AyuGramMessageHistorySettings: Decodable {
     let saveMessagesHistory: Bool?
     let saveForBots: Bool?
     let saveDeletedMessages: Bool?
     let saveFormatting: Bool?
+    let saveReactions: Bool?
 }'''
     prior_settings = '''private struct AyuGramMessageHistorySettings: Decodable {
     let saveMessagesHistory: Bool?
@@ -784,8 +794,52 @@ private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeer
         source = source.replace(legacy_settings, updated_settings, 1)
     elif prior_settings in source:
         source = source.replace(prior_settings, updated_settings, 1)
+    elif formatted_settings in source:
+        source = source.replace(formatted_settings, updated_settings, 1)
     elif updated_settings not in source:
         raise SystemExit("Could not verify message history settings decoder")
+
+    legacy_deleted_record = '''private struct AyuGramDeletedMessageTextRecord: Codable {
+    let messageId: String
+    let peerTitle: String
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+}'''
+    old_deleted_record = '''private struct AyuGramDeletedMessageTextRecord: Codable {
+    let messageId: String
+    let peerTitle: String
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+}'''
+    new_deleted_record = '''private struct AyuGramDeletedMessageTextRecord: Codable {
+    let messageId: String
+    let peerTitle: String
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+    let reactions: [MessageReaction]?
+}'''
+    if legacy_deleted_record in source:
+        source = source.replace(legacy_deleted_record, new_deleted_record, 1)
+    elif old_deleted_record in source:
+        source = source.replace(old_deleted_record, new_deleted_record, 1)
+    elif new_deleted_record not in source:
+        raise SystemExit("Could not migrate deleted-message record for reaction history")
+
+    legacy_deleted_append = "    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text))"
+    old_deleted_append = "    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities))"
+    new_deleted_append = "    let entities = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))\n    let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first\n    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions))"
+    updated_deleted_append = "    let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first\n" + old_deleted_append
+    if legacy_deleted_append in source:
+        source = source.replace(legacy_deleted_append, new_deleted_append, 1)
+    elif old_deleted_append in source:
+        source = source.replace(old_deleted_append, updated_deleted_append, 1)
+    elif new_deleted_append not in source and updated_deleted_append not in source:
+        raise SystemExit("Could not find deleted-message record insertion for reaction history")
 
     legacy_save_guard = '''    if let data = UserDefaults.standard.data(forKey: configurationKey),
        let settings = try? JSONDecoder().decode(AyuGramMessageHistorySettings.self, from: data),

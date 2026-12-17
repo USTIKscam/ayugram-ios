@@ -95,6 +95,16 @@ def test_deleted_message_mark_is_configurable_and_used_in_archive_rows():
     assert '"\\(mark) \\(record.peerTitle)' in source
 
 
+def test_deleted_message_reactions_setting_is_exposed_and_archive_can_render_counts():
+    model = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramMessageFilter.swift").read_text(encoding="utf-8")
+    screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert "saveReactions: Bool = true" in model
+    assert "decodeIfPresent(Bool.self, forKey: .saveReactions) ?? true" in model
+    assert "case .saveReactions: return 19" in screen
+    assert "$0.saveReactions = value" in screen
+    assert 'case let .custom(fileId): return "Custom reaction \\(fileId)' in screen
+
+
 def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():
     source = """import Postbox
 extension ReplayContext {
@@ -123,6 +133,9 @@ extension ReplayContext {
     assert "saveDeletedMessages != false" in result
     assert "ayugram.deletedText.v1" in result
     assert "settings?.saveFormatting == false" in result
+    assert "settings?.saveReactions == false ? nil" in result
+    assert "($0 as? ReactionsMessageAttribute)?.reactions" in result
+    assert "reactions: reactions" in result
     assert "prefix(256)" in result
     assert "let entities: [MessageTextEntity]?" in result
     deleted_helper = result.split("private func ayuGramSaveDeletedMessageText", 1)[1].split("extension ReplayContext", 1)[0]
@@ -167,6 +180,7 @@ extension ReplayContext {
     assert "let saveForBots: Bool?" in result
     assert "let saveDeletedMessages: Bool?" in result
     assert "let saveFormatting: Bool?" in result
+    assert "let saveReactions: Bool?" in result
     assert "settings?.saveForBots == false" in result
     assert "private func ayuGramSaveDeletedMessageText" in result
     assert integrate_message_text_history(result) == result
