@@ -7,10 +7,12 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveForBots)
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveDeletedMessages)
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveFormatting)
+        XCTAssertEqual(AyuGramLocalFilterConfiguration().deletedMessageMark, "🧹")
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveMessagesHistory)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveForBots)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveDeletedMessages)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveFormatting)
+        XCTAssertEqual(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).deletedMessageMark, "🧹")
         var configuration = AyuGramLocalFilterConfiguration()
         configuration.saveMessagesHistory = false
         configuration.saveForBots = false
@@ -22,6 +24,10 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertFalse(decoded.saveForBots)
         XCTAssertFalse(decoded.saveDeletedMessages)
         XCTAssertFalse(decoded.saveFormatting)
+        var markedConfiguration = decoded
+        markedConfiguration.deletedMessageMark = "🗑️"
+        let markedData = try JSONEncoder().encode(markedConfiguration)
+        XCTAssertEqual(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: markedData).deletedMessageMark, "🗑️")
     }
 
     func testSponsoredMessagesAreHiddenLocallyByDefaultAndCanBeShown() throws {
@@ -39,7 +45,7 @@ final class AyuGramMessageFilterTests: XCTestCase {
         defer { defaults.removePersistentDomain(forName: suiteName) }
         let first = AyuGramLocalFilterStore(accountPeerId: 100, defaults: defaults)
         let second = AyuGramLocalFilterStore(accountPeerId: 200, defaults: defaults)
-        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true, sendOnlinePackets: false, sendReadPackets: false, sendUploadProgress: false, sendOfflinePacketAfterOnline: true, markReadAfterSend: false)
+        let configuration = AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, caseInsensitive: false, patterns: ["spoiler"], editedMessageLabel: "Modified", automaticallyScheduleMessages: true, sendOnlinePackets: false, sendReadPackets: false, sendUploadProgress: false, sendOfflinePacketAfterOnline: true, markReadAfterSend: false, deletedMessageMark: "🗑️")
         var changedAccountKey: String?
         let observer = NotificationCenter.default.addObserver(forName: .ayuGramLocalFilterConfigurationDidChange, object: nil, queue: nil) { notification in
             changedAccountKey = notification.object as? String

@@ -86,6 +86,15 @@ def test_sponsored_visibility_settings_entry_has_identity_and_equality_cases():
     assert "case let .hideSponsoredMessages(value):" in source
 
 
+def test_deleted_message_mark_is_configurable_and_used_in_archive_rows():
+    source = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    model = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramMessageFilter.swift").read_text(encoding="utf-8")
+    assert 'deletedMessageMark: String = "🧹"' in model
+    assert 'case .deletedMessageMark: return 18' in source
+    assert 'arguments.editDeletedMessageMark()' in source
+    assert '"\\(mark) \\(record.peerTitle)' in source
+
+
 def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():
     source = """import Postbox
 extension ReplayContext {

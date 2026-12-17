@@ -117,14 +117,16 @@ private final class AyuGramFilterSettingsArguments {
     let update: ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void
     let editPattern: (Int?) -> Void
     let editEditedMessageLabel: () -> Void
+    let editDeletedMessageMark: () -> Void
     let clearFilters: () -> Void
     let showAbout: () -> Void
     let showDeletedHistory: () -> Void
 
-    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, clearFilters: @escaping () -> Void, showAbout: @escaping () -> Void, showDeletedHistory: @escaping () -> Void) {
+    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, editDeletedMessageMark: @escaping () -> Void, clearFilters: @escaping () -> Void, showAbout: @escaping () -> Void, showDeletedHistory: @escaping () -> Void) {
         self.update = update
         self.editPattern = editPattern
         self.editEditedMessageLabel = editEditedMessageLabel
+        self.editDeletedMessageMark = editDeletedMessageMark
         self.clearFilters = clearFilters
         self.showAbout = showAbout
         self.showDeletedHistory = showDeletedHistory
@@ -149,6 +151,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case deletedHistory
     case saveFormatting(Bool)
     case editedMessageLabel(String)
+    case deletedMessageMark(String)
     case pattern(Int, String)
     case add
     case clear
@@ -176,6 +179,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .deletedHistory: return 15
         case .saveFormatting: return 16
         case .editedMessageLabel: return 3
+        case .deletedMessageMark: return 18
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
         case .clear: return 1001
@@ -189,6 +193,8 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)):
             return a == b
         case let (.editedMessageLabel(a), .editedMessageLabel(b)):
+            return a == b
+        case let (.deletedMessageMark(a), .deletedMessageMark(b)):
             return a == b
         case let (.pattern(ai, ap), .pattern(bi, bp)):
             return ai == bi && ap == bp
@@ -290,6 +296,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Edited message label", "Метка изменённого сообщения"), label: value.isEmpty ? ayuGramFilterString("Telegram default", "По умолчанию Telegram") : value, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.editEditedMessageLabel()
             })
+        case let .deletedMessageMark(value):
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Deleted message mark", "Метка удалённого сообщения"), label: value, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+                arguments.editDeletedMessageMark()
+            })
         case .add:
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Add regular expression", "Добавить регулярное выражение"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .none, action: {
                 arguments.editPattern(nil)
@@ -315,6 +325,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
         .caseInsensitive(configuration.caseInsensitive)
     ]
     entries.append(.editedMessageLabel(configuration.editedMessageLabel ?? ""))
+    entries.append(.deletedMessageMark(configuration.deletedMessageMark))
     entries.append(.automaticallyScheduleMessages(configuration.automaticallyScheduleMessages))
     entries.append(.sendOnlinePackets(configuration.sendOnlinePackets))
     entries.append(.sendReadPackets(configuration.sendReadPackets))
@@ -353,6 +364,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
 
     var editPatternImpl: ((Int?) -> Void)?
     var editEditedMessageLabelImpl: (() -> Void)?
+    var editDeletedMessageMarkImpl: (() -> Void)?
     var clearFiltersImpl: (() -> Void)?
     var showAboutImpl: (() -> Void)?
     var showDeletedHistoryImpl: (() -> Void)?
@@ -367,6 +379,8 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         editPatternImpl?(index)
     }, editEditedMessageLabel: {
         editEditedMessageLabelImpl?()
+    }, editDeletedMessageMark: {
+        editDeletedMessageMarkImpl?()
     }, clearFilters: {
         clearFiltersImpl?()
     }, showAbout: {
@@ -440,7 +454,8 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             formatter.dateStyle = .medium
             formatter.timeStyle = .short
             for record in records.sorted(by: { $0.savedAt > $1.savedAt }) {
-                let title = "\(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt))))"
+                let mark = stateValue.with { $0.configuration.deletedMessageMark }
+                let title = "\(mark) \(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt))))"
                 alert.addAction(UIAlertAction(title: title, style: .default, handler: { _ in
                     let detail = AyuGramArchivedMessageTextController(title: record.peerTitle, text: record.text, entities: record.entities ?? [])
                     let viewer = UINavigationController(rootViewController: detail)
@@ -491,6 +506,32 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             }
             var updated = stateValue.with { $0.configuration }
             updated.editedMessageLabel = text.isEmpty ? nil : text
+            _ = store.save(updated)
+            updateState { _ in AyuGramFilterSettingsState(configuration: updated) }
+        }))
+        controller.present(alert, animated: true)
+    }
+    editDeletedMessageMarkImpl = { [weak controller] in
+        guard let controller else { return }
+        let current = stateValue.with { $0.configuration }
+        let alert = UIAlertController(title: ayuGramFilterString("Deleted message mark", "Метка удалённого сообщения"), message: ayuGramFilterString("This local marker appears in the deleted-message archive. Leave empty to restore the default broom mark.", "Эта локальная метка отображается в архиве удалённых сообщений. Оставьте поле пустым, чтобы вернуть метку по умолчанию."), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.placeholder = "🧹"
+            field.text = current.deletedMessageMark
+            field.autocapitalizationType = .none
+            field.autocorrectionType = .no
+        }
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Save", "Сохранить"), style: .default, handler: { _ in
+            let text = alert.textFields?.first?.text?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            guard text.count <= 8, !text.contains("\n") else {
+                let errorAlert = UIAlertController(title: ayuGramFilterString("Mark not saved", "Метка не сохранена"), message: ayuGramFilterString("Use up to 8 characters on one line.", "Используйте не более 8 символов в одну строку."), preferredStyle: .alert)
+                errorAlert.addAction(UIAlertAction(title: "OK", style: .default))
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { controller.present(errorAlert, animated: true) }
+                return
+            }
+            var updated = stateValue.with { $0.configuration }
+            updated.deletedMessageMark = text.isEmpty ? "🧹" : text
             _ = store.save(updated)
             updateState { _ in AyuGramFilterSettingsState(configuration: updated) }
         }))
