@@ -159,3 +159,5 @@
 
 - 2026-12-17 14:59 UTC: User reports iPhone connected, but a fresh Get-PnpDevice -PresentOnly inventory shows no Apple/iPhone USB device, and Apple Mobile Device Service is absent. AltServer process is present. The previously verified AyuGram-branded IPA is at C:\Users\ASUS\Downloads\AyuGram-iOS\AyuGram-iOS-Branded.ipa, but signing/import and launch are not confirmed until USB detection works. Do not retry Apple Devices installation automatically; the previous Store command was stopped before the package registered.
 - 2026-12-17 15:06 UTC: Последний проверенный IPA собран на SHA `a956b5f` и не содержит сегодняшних изменений очистки фильтров и media-prefetch. Новый overlay пока не прошёл Bazel сборку. Пользователь сообщает, что iPhone подключён, однако Windows PnP и Apple Mobile Device Service не обнаруживают его. AltStore установка/запуск не подтверждены.
+
+- 2026-12-17 15:07 UTC: Device run #11 (`50084197231`, commit `6f70f8b`) is queued, while model tests are still running. No new IPA can be claimed until the arm64 job completes its verification and artifact upload. The current previous IPA path exists, but it does not include commit `6f70f8b`.
