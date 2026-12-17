@@ -372,6 +372,9 @@ def test_read_receipt_gate_waits_for_account_setting_and_is_idempotent():
     assert 'settings.sendReadPackets ?? true' in result
     assert 'notification.object as? String == key' in result
     assert "func ayuGramConsumeOneShotReadReceipt(accountPeerId: PeerId) -> Bool" in result
+    assert "private let ayuGramOneShotReadReceiptPermits = Atomic(value: [Int64: TimeInterval]())" in result
+    assert "updatedPermits[key] = Date().timeIntervalSince1970 + 5.0\n        return updatedPermits" in result
+    assert "consumed = expiry >= now" in result
     assert "ayuGramConsumeOneShotReadReceipt(accountPeerId: accountPeerId)" not in result.split("func ayuGramWaitForReadReceipts", 1)[1].split("func ayuGramAllowOneReadReceipt", 1)[0]
     assert integrate_read_receipt_gate(result) == result
 

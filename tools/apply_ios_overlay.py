@@ -348,7 +348,7 @@ def integrate_ghost_read_state(source: str, *, core: bool) -> str:
 
 def integrate_read_receipt_gate(source: str) -> str:
     marker = "private struct AyuGramReadReceiptSettings: Decodable {"
-    if marker in source and "private let ayuGramOneShotReadReceiptPermits = Atomic" in source:
+    if marker in source and "private let ayuGramOneShotReadReceiptPermits = Atomic" in source and "var updatedPermits = permits" in source:
         return source
     anchor = "import SwiftSignalKit\n"
     if source.count(anchor) != 1:
@@ -401,7 +401,9 @@ func ayuGramAllowOneReadReceipt(accountPeerId: PeerId) {
     }
     let key = accountPeerId.toInt64()
     let _ = ayuGramOneShotReadReceiptPermits.modify { permits in
-        permits[key] = Date().timeIntervalSince1970 + 5.0
+        var updatedPermits = permits
+        updatedPermits[key] = Date().timeIntervalSince1970 + 5.0
+        return updatedPermits
     }
     NotificationCenter.default.post(name: Notification.Name("AyuGramLocalFilterConfigurationDidChange"), object: "ayugram.localFilters.\\(key)")
 }
@@ -409,12 +411,15 @@ func ayuGramAllowOneReadReceipt(accountPeerId: PeerId) {
 func ayuGramConsumeOneShotReadReceipt(accountPeerId: PeerId) -> Bool {
     let key = accountPeerId.toInt64()
     let now = Date().timeIntervalSince1970
-    return ayuGramOneShotReadReceiptPermits.modify { permits in
-        guard let expiry = permits.removeValue(forKey: key), expiry >= now else {
-            return false
+    var consumed = false
+    let _ = ayuGramOneShotReadReceiptPermits.modify { permits in
+        var updatedPermits = permits
+        if let expiry = updatedPermits.removeValue(forKey: key) {
+            consumed = expiry >= now
         }
-        return true
+        return updatedPermits
     }
+    return consumed
 }
 '''
     if marker in source:
