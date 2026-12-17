@@ -12,6 +12,7 @@
 - 2026-12-17: Live logs показывают device около `9,136/14,883` Bazel actions, Simulator занимается `libdav1d` C compile. Обе сборки активны, статус terminal не получен, IPA отсутствует.
 - 2026-12-17: Примерно через час выполнения оба run всё ещё активны. Проверить compile результат можно только после завершения Bazel target; timeout workflow — 180 минут.
 - 2026-12-17: Device compile прошёл прежний диапазон медленного Lean stage и выполняет SyncCoreExport bindings около строки 10,908 log. Simulator и device jobs по-прежнему in_progress.
+- 2026-12-17: Обновлённая job API проверка подтверждает обе активные Bazel сборки около половины 180-minute timeout. Результатов пока нет; длительность upstream Lean/toolchain — единственный текущий технический барьер.
 
 - 2026-12-17: Исправление Swift closure проверено актуальным XCTest `49921592825` (success). Device workflow `49922074515` на SHA `cfaf0a5` сейчас выполняет pinned-source checkout; Simulator baseline `49922385768` queued. Обе app-сборки и gate ещё не завершены, IPA для новой AyuGram-сборки отсутствует.
 
