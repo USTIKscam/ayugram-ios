@@ -100,3 +100,5 @@
 - 2026-12-17: Свежие live logs подтверждают активные действия, а не только старый статус: device #6 на `3,406 / 14,883` Bazel actions (Abseil compile), simulator #12 на `2,264 / 14,793` (FlatBuffers CMake/genrule). Оба ещё далеко от завершения и не проверили AyuGram targets. Следующий device #7 всё ещё queued. IPA для текущего port и проверка на iPhone отсутствуют.
 
 - 2026-12-17: Device and simulator live logs continue advancing through upstream dependencies. Device output has reached later C/C++ toolchain targets and Swift/iOS availability warnings; simulator is compiling TelegramCore Lean files with non-fatal linter warnings. These observations do not verify project overlay compilation. IPA verification steps are still pending; device #7 remains queued.
+
+- 2026-12-17: Latest device live log reaches ~4,799 lines, compiling VP8/VP9/libvpx sources; simulator log shows ongoing Lean proof checks with lint warnings. No target overlay result yet. GitHub API continues to report #6/#12 in_progress and #7 pending. IPA output and device install test remain absent.
