@@ -15,3 +15,13 @@ No paid Apple Developer membership is assumed. The only decisive acceptance chec
 GitHub artifacts in this public repository are readable by anyone signed in with repository read access. The simulator workflow therefore no longer uploads its temporary IPA. Device artifacts are AES-256-CBC encrypted with a per-run passphrase, and that passphrase is wrapped using the workstation's RSA public key before upload. The corresponding private key is local-only. The IPA remains encrypted until the owner decrypts it on this PC and passes it to AltServer.
 
 The first simulator build was cancelled before artifact upload to avoid exposing the embedded API hash. No IPA exists yet. `DEVICE_INSTALL_UNVERIFIED` remains the applicable status until the owner installs the device build on the target iPhone. The minimum iOS version must be checked against the actual device before installation.
+
+## Расшифровка артефакта на рабочем компьютере
+
+Приватный RSA-ключ хранится вне репозитория в `%LOCALAPPDATA%\AyuGram\ipa_artifact_encryption_private.pem`; он создан для соответствующего `tools/ipa_artifact_encryption_public.pem`. После скачивания encrypted artifact и распаковки архива выполните из корня проекта:
+
+```powershell
+python tools/decrypt_ipa_artifact.py C:\path\to\artifact "$env:LOCALAPPDATA\AyuGram\ipa_artifact_encryption_private.pem" C:\path\to\Telegram.ipa
+```
+
+Скрипт сверяет SHA-256 шифротекста и восстановленной IPA и отказывается перезаписывать существующий файл. Не отправляйте приватный ключ в GitHub, чат или Actions Secrets. Run `49969935843` был запущен до восстановления ключевой пары и использует прежний открытый ключ; его возможный артефакт на этом компьютере не расшифровать. Следующий device run должен использовать обновлённый открытый ключ из main.
