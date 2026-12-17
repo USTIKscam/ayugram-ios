@@ -102,3 +102,5 @@
 - 2026-12-17: Device and simulator live logs continue advancing through upstream dependencies. Device output has reached later C/C++ toolchain targets and Swift/iOS availability warnings; simulator is compiling TelegramCore Lean files with non-fatal linter warnings. These observations do not verify project overlay compilation. IPA verification steps are still pending; device #7 remains queued.
 
 - 2026-12-17: Latest device live log reaches ~4,799 lines, compiling VP8/VP9/libvpx sources; simulator log shows ongoing Lean proof checks with lint warnings. No target overlay result yet. GitHub API continues to report #6/#12 in_progress and #7 pending. IPA output and device install test remain absent.
+
+- 2026-12-17: Live logs двигаются дальше: device #6 до ~5,597 (FFmpeg headers), simulator #12 до ~2,400 (Lean proofs). Оба продолжаются, #7 ожидает сериализованную очередь. До окончания build step IPA отсутствует, overlay build result ещё не подтверждён.
