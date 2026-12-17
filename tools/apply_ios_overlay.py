@@ -157,19 +157,42 @@ def main() -> int:
 """
         history_node_text = history_node_text.replace(anchor, setup + anchor, 1)
 
-    if "localMessageFilter |> debug_measureTimeToFirstEvent" not in history_node_text:
-        anchor = "            historyViewUpdate |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_historyViewUpdate\"),\n"
-        if history_node_text.count(anchor) != 1:
-            raise SystemExit("Could not find unique history update signal in transition")
-        history_node_text = history_node_text.replace(anchor, anchor + "            localMessageFilter |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_ayuGramFilters\"),\n", 1)
+    # Migrate checkouts produced by the earlier overlay, which appended this
+    # signal to Telegram's already-large combineLatest closure.
+    history_node_text = history_node_text.replace(
+        '            localMessageFilter |> debug_measureTimeToFirstEvent(label: "chatHistoryNode_ayuGramFilters"),\n',
+        "",
+    )
+    history_node_text = history_node_text.replace(
+        "update, localMessageFilter, chatPresentationData,",
+        "update, chatPresentationData,",
+    )
+    history_node_text = history_node_text.replace(
+        "            let ayuGramMessageFilter = localMessageFilter\n", ""
+    )
 
-    if "let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers" in history_node_text and "ayuGramMessageFilter" not in history_node_text:
-        anchor = ") |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_firstChatHistoryTransition\")).startStrict(next: { [weak self] update, chatPresentationData, selectedMessages, updatingMedia, networkType, preferredStoryHighQuality, animatedEmojiAndGiftStickers, additionalAnimatedEmojiStickers, customChannelDiscussionReadState, customThreadOutgoingReadState, availableReactions, availableMessageEffects, savedMessageTags, defaultReaction, accountPeer, accountCountry, suggestAudioTranscription, promises, topicAuthorId, translationState, maxReadStoryId, recommendedChannels, audioTranscriptionTrial, chatThemes, deviceContactsNumbers, contentSettings in\n"
-        if history_node_text.count(anchor) != 1:
-            raise SystemExit("Could not find unique transition closure parameter list")
-        replacement = anchor.replace("update, chatPresentationData", "update, localMessageFilter, chatPresentationData")
-        history_node_text = history_node_text.replace(anchor, replacement, 1)
-        history_node_text = history_node_text.replace("let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", "let ayuGramMessageFilter = localMessageFilter\n            let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", 1)
+    refresh_anchor = "        let startTime = CFAbsoluteTimeGetCurrent()\n"
+    refresh_code = """        let historyViewUpdateForLocalFilters = historyViewUpdate
+        historyViewUpdate = combineLatest(historyViewUpdateForLocalFilters, localMessageFilter)
+        |> map { update, _ in
+            return update
+        }
+
+"""
+    if "historyViewUpdateForLocalFilters" not in history_node_text:
+        if history_node_text.count(refresh_anchor) != 1:
+            raise SystemExit("Could not find unique history update refresh insertion point")
+        history_node_text = history_node_text.replace(refresh_anchor, refresh_code + refresh_anchor, 1)
+
+    filter_binding = "            let ayuGramMessageFilter = AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).loadMessageFilter()\n"
+    closure_anchor = "        ) |> debug_measureTimeToFirstEvent(label: \"chatHistoryNode_firstChatHistoryTransition\")).startStrict(next: { [weak self] update, chatPresentationData,"
+    if "let ayuGramMessageFilter = AyuGramLocalFilterStore" not in history_node_text:
+        if history_node_text.count(closure_anchor) != 1:
+            raise SystemExit("Could not find unique transition closure entry")
+        closure_body_anchor = " in\n            let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers"
+        if history_node_text.count(closure_body_anchor) != 1:
+            raise SystemExit("Could not find unique transition closure body")
+        history_node_text = history_node_text.replace(closure_body_anchor, " in\n" + filter_binding + "            let (animatedEmojiStickers, premiumGiftStickers, tonGiftStickers) = animatedEmojiAndGiftStickers", 1)
 
     if "localMessageFilter: ayuGramMessageFilter" not in history_node_text:
         anchor = "                    pinToTopStableId: pinToTopStableId\n                )\n"
