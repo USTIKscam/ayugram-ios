@@ -77,9 +77,12 @@ private final class DeviceSpecificContactImportContext {}
 '''
     result = integrate_local_premium_context(source)
     assert "AyuGramLocalFilterStore(accountPeerId: accountPeerId)" in result
+    assert "public func ayuGramLocalPremiumSignal(accountPeerId: Int64)" in result
     assert 'notification.object as? String == configurationKey' in result
     assert "(peer?.isPremium ?? false) || localPremium" in result
     assert integrate_local_premium_context(result) == result
+    internal_helper = result.replace("public func ayuGramLocalPremiumSignal(", "func ayuGramLocalPremiumSignal(", 1)
+    assert "public func ayuGramLocalPremiumSignal(" in integrate_local_premium_context(internal_helper)
 
 
 def test_local_premium_updates_chat_presentation_state_live():

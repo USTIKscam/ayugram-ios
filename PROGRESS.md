@@ -275,3 +275,5 @@
 - 2026-12-18: Повторный git ls-remote во время run #19 подтвердил отсутствие drift закреплённых исходников: Telegram-iOS master/HEAD 4334a025cfdfcbf10ed5d98d5f07914797e7c19f; AyuGram4A rewrite/HEAD 7013145676d36d82ee13c02a89f72097b7490dcd. Pinned revisions остаются актуальными.
 
 - 2026-12-18: К 11:10 UTC log API по Simulator #19 остаётся прежнего размера и последняя строка датирована 10:25:53 UTC на action Lean Proofs.World.LivenessCover (7,872/14,793). Workflow/job API всё ещё in_progress, новых compiler errors нет; upstream proof не публиковал обновлений около 40 минут.
+
+- 2026-12-18: Simulator #19 (50262670571) завершился failure на 13,836/14,793 actions: ChatEntityKeyboardInputNode не видел internal функцию ayuGramLocalPremiumSignal через границу Swift/Bazel-модуля AccountContext. Функция экспортирована как public, patcher мигрирует прежний internal helper, добавлен regression-test. Проверки: pytest 40/40, py_compile, Android audit 33/33 и git diff --check прошли. Исправление нужно проверить новым полным Simulator run.

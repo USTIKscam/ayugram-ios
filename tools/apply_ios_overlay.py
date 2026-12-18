@@ -1124,13 +1124,14 @@ def integrate_local_premium_context(source: str) -> str:
         |> deliverOnMainQueue).startStrict(next: { [weak self] isPremium, userLimits in
 '''
     if updated in source:
-        source = source.replace("private func ayuGramLocalPremiumSignal(", "func ayuGramLocalPremiumSignal(", 1)
+        source = source.replace("private func ayuGramLocalPremiumSignal(", "public func ayuGramLocalPremiumSignal(", 1)
+        source = source.replace("\nfunc ayuGramLocalPremiumSignal(", "\npublic func ayuGramLocalPremiumSignal(", 1)
         return source
     if source.count(legacy) != 1:
         raise SystemExit("Could not find unique AccountContext user-limit subscription")
     source = source.replace(legacy, updated, 1)
     helper_marker = "private final class DeviceSpecificContactImportContext {"
-    helper = '''func ayuGramLocalPremiumSignal(accountPeerId: Int64) -> Signal<Bool, NoError> {
+    helper = '''public func ayuGramLocalPremiumSignal(accountPeerId: Int64) -> Signal<Bool, NoError> {
     return Signal { subscriber in
         let store = AyuGramLocalFilterStore(accountPeerId: accountPeerId)
         let configurationKey = "ayugram.localFilters.\\(accountPeerId)"
