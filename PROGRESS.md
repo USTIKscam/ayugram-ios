@@ -256,3 +256,5 @@
 - 2026-12-18: В live UI Simulator #18 дошёл до 2,150 / 14,793 Bazel actions. Сейчас upstream строит WebRTC/SVT-AV1 genrules; visible fatal error нет. Postbox visibility исправлена, полный compile продолжается.
 
 - 2026-12-18: Live log Simulator #18 продвинулся до 2,412 / 14,793 Bazel actions. SVT-AV1/CODEC C targets завершились; продолжаются Abseil и mozjpeg third-party builds. Fatal compiler diagnostics не наблюдалось.
+
+- 2026-12-18: README-A17 source review: the iOS AyuGram About screen already includes RU/EN strings, pinned Telegram/AyuGram commit references, and a GPL-2.0-or-later notice. Ledger corrected from NOT_IMPLEMENTED to PARTIAL. Device localization, complete translations, and third-party notice review remain open. No app code changed. Simulator #18 remains in Bazel build.

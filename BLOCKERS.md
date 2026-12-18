@@ -240,3 +240,5 @@
 - 2026-12-18: Simulator #18 прогрессирует в Bazel execution 2,150/14,793. Есть ожидаемые upstream warnings о PNG/Metal/deprecated CPU select; build не завершён, verified IPA отсутствует.
 
 - 2026-12-18: Simulator #18 продолжает сборку 2,412/14,793; завершение third-party C targets началось. Swift source compilation и IPA packaging ещё впереди.
+
+- README-A17 is partial: RU/EN copy and source links exist, while device localization QA and exhaustive credits/notices are pending. Full app build and iPhone runtime remain unverified.
