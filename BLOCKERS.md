@@ -242,3 +242,4 @@
 - 2026-12-18: Simulator #18 продолжает сборку 2,412/14,793; завершение third-party C targets началось. Swift source compilation и IPA packaging ещё впереди.
 
 - README-A17 is partial: RU/EN copy and source links exist, while device localization QA and exhaustive credits/notices are pending. Full app build and iPhone runtime remain unverified.
+- Simulator #18 failed during Swift compilation after completing 11,737 of 14,793 Bazel actions. First actionable diagnostics were error-type mismatches introduced at read RPC gates. Fix committed locally; this SHA needs a new full simulator build. No simulator package or device IPA exists yet.

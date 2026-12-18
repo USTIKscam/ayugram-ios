@@ -500,12 +500,14 @@ def integrate_ttl_secret_read_gate(source: str) -> str:
 
 def integrate_read_consumer(source: str, account_expression: str, calls: tuple[str, ...]) -> str:
     for call in calls:
-        gated = f"ayuGramWaitForReadReceipts(accountPeerId: {account_expression})\n                |> mapToSignal {{ _ in {call} }}"
+        wait = f"ayuGramWaitForReadReceipts(accountPeerId: {account_expression})"
+        gated = f"{wait}\n                |> castError(MTRpcError.self)\n                |> mapToSignal {{ _ in {call} }}"
+        legacy_gated = f"{wait}\n                |> mapToSignal {{ _ in {call} }}"
         if gated not in source:
-            count = source.count(call)
-            if count == 0:
-                continue
-            source = source.replace(call, gated)
+            if legacy_gated in source:
+                source = source.replace(legacy_gated, gated, 1)
+            elif call in source:
+                source = source.replace(call, gated, 1)
     return source
 
 
@@ -597,8 +599,8 @@ private func ayuGramShouldMarkReadAfterSend(accountPeerId: PeerId) -> Bool {
             case let .inputPeerChannel(channel):
                 let inputChannel = Api.InputChannel.inputChannel(.init(channelId: channel.channelId, accessHash: channel.accessHash))
                 return self.network.request(Api.functions.channels.readHistory(channel: inputChannel, maxId: maxId))
-                |> mapToSignal { _ -> Signal<Void, NoError> in
-                    return .complete()
+                |> map { _ -> Void in
+                    return ()
                 }
                 |> `catch` { _ -> Signal<Void, NoError> in
                     return .complete()

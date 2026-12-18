@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_postbox_client_visibility, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_postbox_client_visibility, integrate_profile_presence_indicator, integrate_read_consumer, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -574,6 +574,14 @@ def test_read_receipt_gate_waits_for_account_setting_and_is_idempotent():
     assert integrate_read_receipt_gate(result) == result
 
 
+def test_read_rpc_gate_uses_rpc_error_type_and_is_idempotent():
+    call = "network.request(Api.functions.messages.readHistory(peer: peer, maxId: maxId))"
+    result = integrate_read_consumer(f"import MtProtoKit\nfunc consume() {{ {call} }}\n", "stateManager.accountPeerId", (call,))
+    assert "|> castError(MTRpcError.self)" in result
+    assert f"|> mapToSignal {{ _ in {call} }}" in result
+    assert integrate_read_consumer(result, "stateManager.accountPeerId", (call,)) == result
+
+
 def test_secret_ttl_action_offers_one_shot_read_and_is_idempotent():
     context_source = '''        if data.messageActions.options.contains(.forward) {
             actions.append(.action(item))
@@ -700,5 +708,6 @@ import MtProtoKit
     assert 'Namespaces.Peer.SecretChat' not in result
     assert 'guard namespace == Namespaces.Message.Cloud' in result
     assert 'channels.readHistory' in result and 'messages.readHistory' in result
+    assert '|> map { _ -> Void in\n                    return ()\n                }' in result
     assert 'then(self.ayuGramSendReadAfterSuccessfulMessage' in result
     assert integrate_mark_read_after_send(result) == result
