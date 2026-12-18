@@ -1536,6 +1536,93 @@ def integrate_postbox_client_visibility(build_file: str) -> str:
     return build_file.replace(anchor, anchor + entry, 1)
 
 
+def integrate_ghost_mode_chat_list_shortcut(header_source: str, screen_source: str, build_file: str) -> tuple[str, str, str]:
+    """Expose the account-local Ghost Mode toggle from the chat-list edit button context menu."""
+    import_anchor = "import AccountContext\n"
+    settings_import = "import SettingsModel\n"
+    if settings_import not in screen_source:
+        if screen_source.count(import_anchor) != 1:
+            raise SystemExit("Could not find unique ChatListV2Screen SettingsModel import point")
+        screen_source = screen_source.replace(import_anchor, import_anchor + settings_import, 1)
+
+    method_anchor = "    func openArchiveMoreMenu(sourceView: UIView, gesture: ContextGesture?) {\n"
+    method = '''    func openGhostModeQuickActionMenu(sourceView: UIView, gesture: ContextGesture?) {
+        guard case .chatList(.root) = self.location else {
+            return
+        }
+        let store = AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64())
+        let configuration = store.load()
+        guard configuration.showGhostToggleInDrawer else {
+            return
+        }
+        let presentationData = self.context.sharedContext.currentPresentationData.with { $0 }
+        let isRussian = presentationData.strings.baseLanguageCode.hasPrefix("ru")
+        let title: String
+        if configuration.isGhostModeActive {
+            title = isRussian ? "Выключить Ghost Mode" : "Turn off Ghost Mode"
+        } else {
+            title = isRussian ? "Включить Ghost Mode" : "Turn on Ghost Mode"
+        }
+        let item = ContextMenuActionItem(text: title, icon: { _ in
+            return nil
+        }, action: { [weak self] _, action in
+            action(.default)
+            guard let self else {
+                return
+            }
+            let accountStore = AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64())
+            var updated = accountStore.load()
+            updated.setGhostMode(!updated.isGhostModeActive)
+            accountStore.save(updated)
+        })
+        let contextController = makeContextController(presentationData: presentationData, source: .reference(ChatListV2HeaderContextReferenceContentSource(controller: self, sourceView: self.headerMenuSourceView(sourceView))), items: .single(ContextController.Items(content: .list([.action(item)]))), gesture: gesture)
+        self.presentInGlobalOverlay(contextController)
+    }
+
+'''
+    if "func openGhostModeQuickActionMenu(" not in screen_source:
+        if screen_source.count(method_anchor) != 1:
+            raise SystemExit("Could not find unique ChatListV2Screen archive menu insertion point")
+        screen_source = screen_source.replace(method_anchor, method + method_anchor, 1)
+    archive_comment = re.search(r'    // The archive[^\n]*\n', screen_source)
+    ghost_method_index = screen_source.find("    func openGhostModeQuickActionMenu(")
+    archive_method_index = screen_source.find(method_anchor)
+    if archive_comment and archive_comment.start() < ghost_method_index < archive_method_index:
+        comment = archive_comment.group(0)
+        screen_source = screen_source[:archive_comment.start()] + screen_source[archive_comment.end():]
+        archive_method_index = screen_source.find(method_anchor)
+        screen_source = screen_source[:archive_method_index] + comment + screen_source[archive_method_index:]
+
+    button_anchor = '''                        self.leftButton = NavigationBarComponent.Button(id: "edit",
+                            content: .text(title: presentationData.strings.Common_Edit, isBold: false),
+                            action: { [weak self] _ in
+                                self?.screen?.editPressed()
+                            }
+                        )'''
+    button_replacement = '''                        self.leftButton = NavigationBarComponent.Button(id: "edit",
+                            content: .text(title: presentationData.strings.Common_Edit, isBold: false),
+                            action: { [weak self] _ in
+                                self?.screen?.editPressed()
+                            },
+                            contextAction: { [weak self] sourceView, gesture in
+                                self?.screen?.openGhostModeQuickActionMenu(sourceView: sourceView, gesture: gesture)
+                            }
+                        )'''
+    if "openGhostModeQuickActionMenu(sourceView:" not in header_source:
+        if header_source.count(button_anchor) != 1:
+            raise SystemExit("Could not find unique root edit-button insertion point for Ghost Mode shortcut")
+        header_source = header_source.replace(button_anchor, button_replacement, 1)
+
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in build_file:
+        dependency_anchor = '        "//submodules/TelegramUIPreferences:TelegramUIPreferences",\n'
+        if build_file.count(dependency_anchor) != 1:
+            raise SystemExit("Could not find unique ChatListV2Screen SettingsModel Bazel dependency point")
+        build_file = build_file.replace(dependency_anchor, dependency_anchor + dependency, 1)
+
+    return header_source, screen_source, build_file
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -1576,6 +1663,19 @@ def main() -> int:
             raise SystemExit("Could not find PeerInfoData SettingsModel dependency insertion point")
         peer_info_build_path.write_text(peer_info_build_text.replace(dependency_anchor, dependency_anchor + settings_model_dependency, 1), encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into profile story-posting gates")
+
+    chat_list_header_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2HeaderModel.swift"
+    chat_list_screen_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift"
+    chat_list_build_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/BUILD"
+    chat_list_header_text, chat_list_screen_text, chat_list_build_text = integrate_ghost_mode_chat_list_shortcut(
+        chat_list_header_path.read_text(encoding="utf-8"),
+        chat_list_screen_path.read_text(encoding="utf-8"),
+        chat_list_build_path.read_text(encoding="utf-8"),
+    )
+    chat_list_header_path.write_text(chat_list_header_text, encoding="utf-8", newline="\n")
+    chat_list_screen_path.write_text(chat_list_screen_text, encoding="utf-8", newline="\n")
+    chat_list_build_path.write_text(chat_list_build_text, encoding="utf-8", newline="\n")
+    print("Integrated account-scoped Ghost Mode shortcut in the chat-list context menu")
 
     keyboard_path = checkout / "submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift"
     keyboard_text = integrate_local_premium_entity_keyboard(keyboard_path.read_text(encoding="utf-8"))

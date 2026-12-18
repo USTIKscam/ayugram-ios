@@ -144,6 +144,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case sendUploadProgress(Bool)
     case sendOfflinePacketAfterOnline(Bool)
     case ghostMode(Bool)
+    case showGhostToggleInDrawer(Bool)
     case markReadAfterSend(Bool)
     case hideSponsoredMessages(Bool)
     case saveMessagesHistory(Bool)
@@ -175,6 +176,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .sendUploadProgress: return 7
         case .sendOfflinePacketAfterOnline: return 8
         case .ghostMode: return 9
+        case .showGhostToggleInDrawer: return 21
         case .markReadAfterSend: return 10
         case .hideSponsoredMessages: return 11
         case .saveMessagesHistory: return 12
@@ -197,7 +199,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
 
     static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
         switch (lhs, rhs) {
-        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)), let (.saveReactions(a), .saveReactions(b)), let (.localPremium(a), .localPremium(b)):
+        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.showGhostToggleInDrawer(a), .showGhostToggleInDrawer(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)), let (.saveReactions(a), .saveReactions(b)), let (.localPremium(a), .localPremium(b)):
             return a == b
         case let (.editedMessageLabel(a), .editedMessageLabel(b)):
             return a == b
@@ -262,6 +264,10 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case let .ghostMode(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Ghost Mode", "Режим Ghost Mode"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.setGhostMode(value) }
+            })
+        case let .showGhostToggleInDrawer(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Show Ghost Mode quick action (long-press Edit)", "Быстрый Ghost Mode при удержании «Изменить»"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.showGhostToggleInDrawer = value }
             })
         case let .markReadAfterSend(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Mark conversation as read after sending", "Отмечать переписку прочитанной после отправки"), value: value, sectionId: self.section, style: .blocks, updated: { value in
@@ -350,6 +356,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     entries.append(.sendUploadProgress(configuration.sendUploadProgress))
     entries.append(.sendOfflinePacketAfterOnline(configuration.sendOfflinePacketAfterOnline))
     entries.append(.ghostMode(configuration.isGhostModeActive))
+    entries.append(.showGhostToggleInDrawer(configuration.showGhostToggleInDrawer))
     entries.append(.markReadAfterSend(configuration.markReadAfterSend))
     entries.append(.hideSponsoredMessages(configuration.hideSponsoredMessages))
     entries.append(.saveMessagesHistory(configuration.saveMessagesHistory))

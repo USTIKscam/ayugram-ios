@@ -2,6 +2,17 @@ import XCTest
 @testable import AyuGramFilterModel
 
 final class AyuGramMessageFilterTests: XCTestCase {
+    func testGhostModeQuickActionPreferenceDefaultsAndBackwardCompatibleDecoding() throws {
+        let defaults = AyuGramLocalFilterConfiguration()
+        XCTAssertTrue(defaults.showGhostToggleInDrawer)
+        let legacy = try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{\"isEnabled\":false,\"showKillButtonInDrawer\":true}".utf8))
+        XCTAssertTrue(legacy.showGhostToggleInDrawer)
+        var changed = defaults
+        changed.showGhostToggleInDrawer = false
+        let roundTrip = try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: JSONEncoder().encode(changed))
+        XCTAssertFalse(roundTrip.showGhostToggleInDrawer)
+    }
+
     func testMessageHistorySettingDefaultsOnAndCanBeDisabled() throws {
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveMessagesHistory)
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveForBots)

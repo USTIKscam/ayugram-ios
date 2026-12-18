@@ -271,6 +271,50 @@ def test_local_premium_applies_to_four_device_account_limit():
     assert integrate_local_premium_add_account_limit(result) == result
 
 
+def test_ghost_mode_quick_action_preference_is_exposed_in_ayu_settings():
+    model = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramMessageFilter.swift").read_text(encoding="utf-8")
+    settings = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert "showGhostToggleInDrawer: Bool = true" in model
+    assert '"Show Ghost Mode quick action (long-press Edit)"' in settings
+    assert '"Быстрый Ghost Mode при удержании «Изменить»"' in settings
+    assert "entries.append(.showGhostToggleInDrawer(configuration.showGhostToggleInDrawer))" in settings
+    assert "showKillButtonInDrawer" not in model
+    assert "showKillButtonInDrawer" not in settings
+
+
+def test_ghost_mode_chat_list_shortcut_is_account_scoped_and_idempotent():
+    from tools.apply_ios_overlay import integrate_ghost_mode_chat_list_shortcut
+
+    header = '''import AccountContext
+                        self.leftButton = NavigationBarComponent.Button(id: "edit",
+                            content: .text(title: presentationData.strings.Common_Edit, isBold: false),
+                            action: { [weak self] _ in
+                                self?.screen?.editPressed()
+                            }
+                        )'''
+    screen = '''import AccountContext
+    // The archive menu
+    func openArchiveMoreMenu(sourceView: UIView, gesture: ContextGesture?) {
+    }
+'''
+    build = '''        "//submodules/TelegramUIPreferences:TelegramUIPreferences",
+'''
+
+    first_header, first_screen, first_build = integrate_ghost_mode_chat_list_shortcut(header, screen, build)
+    second_header, second_screen, second_build = integrate_ghost_mode_chat_list_shortcut(first_header, first_screen, first_build)
+
+    assert first_header == second_header
+    assert first_screen == second_screen
+    assert first_build == second_build
+    assert "openGhostModeQuickActionMenu(sourceView: sourceView, gesture: gesture)" in first_header
+    assert "AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64())" in first_screen
+    assert "configuration.showGhostToggleInDrawer" in first_screen
+    assert "updated.setGhostMode(!updated.isGhostModeActive)" in first_screen
+    assert "accountStore.save(updated)" in first_screen
+    assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in first_build
+    assert first_screen.index("func openGhostModeQuickActionMenu") < first_screen.index("// The archive menu") < first_screen.index("func openArchiveMoreMenu")
+
+
 def test_postbox_allowlists_record_only_local_archive_files_and_are_idempotent():
     importer = "# header\nsubmodules/TelegramUI/Sources/AppDelegate.swift\n"
     access = "# header\nsubmodules/TelegramUI/Sources/AppDelegate.swift\n"

@@ -269,3 +269,12 @@
 - Quick Reaction setup теперь следует localPremium для доступности UI выбора. RPC-операции всё ещё ограничены серверной подпиской. Полный compile этой правки не запускался; queued Simulator baseline #20 относится к более раннему SHA.
 
 - Simulator #20 (50287525521) remains in Bazel build on earlier source SHA `46dab114`; the last live snapshot showed 2,458/14,793 actions. The build has not reached package verification. Local Premium settings changes on current working tree require their own full macOS build. No new IPA or iPhone install verification is available. Local Premium only changes interface/account-count limits and does not provide Telegram server entitlement.
+
+- Simulator #20 was terminated after remaining at 2,498/14,793 Bazel actions for roughly 24 minutes and blocked the serialized queue for latest code. Latest-source Simulator run #23 (commit 7ac9598) is queued after cancellation. Newly added Ghost drawer preferences are local-only settings controls and require compile/device validation. A native iOS app-exit action has not been implemented because Android process kill semantics do not map cleanly to iOS lifecycle.
+- Run #23 has now started on GitHub macOS but has not reached build diagnostics or package verification yet. No installable iPhone IPA is available.
+
+- Полный порт остаётся незавершённым. Simulator #23 отменён по новому порядку владельца, так как был запущен до завершения функций. GitHub подтвердил отмену, runner завершал Bazel action. Сборку не повторять до завершения функционального порта и полного QA. Никакой новый IPA не создавался.
+
+- Ghost Mode quick action только unit/integration-проверен на patcher уровне. Требуется Swift/Bazel compile после полного порта и ручная проверка long-press, account isolation и live-обновления на устройстве. Новый Simulator #23 завершён cancellation до compile validation и не создаёт IPA.
+
+- Портирование продолжается. Последний локальный feature checkpoint — Ghost Mode quick action. Его полный Swift/Bazel compile намеренно отложен до завершения оставшихся функций по уточнённому порядку. GitHub SHA 7ac9598 не содержит последних незакоммиченных изменений.

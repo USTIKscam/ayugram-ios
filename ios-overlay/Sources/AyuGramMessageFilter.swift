@@ -16,6 +16,8 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var sendOnlinePackets: Bool
     /// AyuGram's fourth Ghost Mode flag, used with the other packet flags to define the combined mode.
     public var sendOfflinePacketAfterOnline: Bool
+    /// Shows the Ghost Mode quick action in the chat-list edit button's context menu.
+    public var showGhostToggleInDrawer: Bool
     /// Once the server accepts an ordinary outgoing message, allow the matching conversation read receipt.
     public var markReadAfterSend: Bool
     /// Controls server read-receipt RPCs. Local read state remains enabled while receipts are paused.
@@ -43,7 +45,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     /// Local marker shown beside entries in the deleted-message archive.
     public var deletedMessageMark: String
 
-    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true, sendReadPackets: Bool = true, sendUploadProgress: Bool = true, sendOfflinePacketAfterOnline: Bool = false, markReadAfterSend: Bool = true, hideSponsoredMessages: Bool = true, saveMessagesHistory: Bool = true, saveForBots: Bool = true, saveDeletedMessages: Bool = true, saveFormatting: Bool = true, saveReactions: Bool = true, deletedMessageMark: String = "🧹", localPremium: Bool = false) {
+    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true, sendReadPackets: Bool = true, sendUploadProgress: Bool = true, sendOfflinePacketAfterOnline: Bool = false, showGhostToggleInDrawer: Bool = true, markReadAfterSend: Bool = true, hideSponsoredMessages: Bool = true, saveMessagesHistory: Bool = true, saveForBots: Bool = true, saveDeletedMessages: Bool = true, saveFormatting: Bool = true, saveReactions: Bool = true, deletedMessageMark: String = "🧹", localPremium: Bool = false) {
         self.isEnabled = isEnabled
         self.filterChatMessages = filterChatMessages
         self.caseInsensitive = caseInsensitive
@@ -62,6 +64,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.localPremium = localPremium
         self.deletedMessageMark = deletedMessageMark
         self.sendOfflinePacketAfterOnline = sendOfflinePacketAfterOnline
+        self.showGhostToggleInDrawer = showGhostToggleInDrawer
         self.markReadAfterSend = markReadAfterSend
     }
 
@@ -76,6 +79,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         case sendReadPackets
         case sendUploadProgress
         case sendOfflinePacketAfterOnline
+        case showGhostToggleInDrawer
         case markReadAfterSend
         case hideSponsoredMessages
         case saveMessagesHistory
@@ -99,6 +103,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.sendReadPackets = try container.decodeIfPresent(Bool.self, forKey: .sendReadPackets) ?? true
         self.sendUploadProgress = try container.decodeIfPresent(Bool.self, forKey: .sendUploadProgress) ?? true
         self.sendOfflinePacketAfterOnline = try container.decodeIfPresent(Bool.self, forKey: .sendOfflinePacketAfterOnline) ?? false
+        self.showGhostToggleInDrawer = try container.decodeIfPresent(Bool.self, forKey: .showGhostToggleInDrawer) ?? true
         self.markReadAfterSend = try container.decodeIfPresent(Bool.self, forKey: .markReadAfterSend) ?? true
         self.hideSponsoredMessages = try container.decodeIfPresent(Bool.self, forKey: .hideSponsoredMessages) ?? true
         self.saveMessagesHistory = try container.decodeIfPresent(Bool.self, forKey: .saveMessagesHistory) ?? true
@@ -122,6 +127,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         try container.encode(self.sendReadPackets, forKey: .sendReadPackets)
         try container.encode(self.sendUploadProgress, forKey: .sendUploadProgress)
         try container.encode(self.sendOfflinePacketAfterOnline, forKey: .sendOfflinePacketAfterOnline)
+        try container.encode(self.showGhostToggleInDrawer, forKey: .showGhostToggleInDrawer)
         try container.encode(self.markReadAfterSend, forKey: .markReadAfterSend)
         try container.encode(self.hideSponsoredMessages, forKey: .hideSponsoredMessages)
         try container.encode(self.saveMessagesHistory, forKey: .saveMessagesHistory)
