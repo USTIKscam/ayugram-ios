@@ -253,3 +253,5 @@
 - Simulator #19 остаётся в upstream Lean proof-check на бесплатном runner. Ошибок AyuGram Swift-кода в доступном live tail нет; удалённая сборка и package verification не завершены.
 
 - Live-log Simulator #19 не добавлял новых строк около 10 минут на upstream Lean Proofs.World.LivenessCover; runner/job остаются активными. Возможен длительный или зависший upstream action, но GitHub пока не дал terminal failure. Проверка продолжится до изменения состояния/таймаута.
+
+- Simulator #19 не завершился, но live-log stagnates на Proofs.World.LivenessCover с 10:25 UTC. Hosted job API продолжает in_progress; до настроенного 180-minute timeout остаётся около 76 минут.
