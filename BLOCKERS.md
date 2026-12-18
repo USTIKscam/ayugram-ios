@@ -443,3 +443,4 @@
 - 2026-12-19: Собственные Story viewers теперь учитывают account-local Premium в сгенерированном Swift-исходнике и покрыты source/idempotency test. Bazel compile и проверка списка зрителей/действий на iPhone не запускались.
 - 2026-12-19: Premium bio entities собственного профиля интегрированы и проходят source/idempotency tests. Swift/Bazel-компиляция и тест ссылки на устройстве ещё не выполнялись.
 - 2026-12-19: Premium-гейт forum topic emoji обновлён на реактивный локальный сигнал. Исходная интеграция, зависимости Bazel и повторный overlay проверены; полная Bazel-компиляция и тест на iPhone ещё не выполнены.
+- 2026-12-19: Поиск premium reactions теперь использует реактивный локальный Premium; integration test, Bazel dependency и повторный overlay run проверены. Swift/Bazel compile и поведение в UI на iPhone пока не подтверждены.

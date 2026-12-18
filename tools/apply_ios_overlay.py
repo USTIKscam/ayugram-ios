@@ -2410,6 +2410,41 @@ def integrate_local_premium_forum_topic_emoji(source: str) -> str:
     return source
 
 
+def integrate_local_premium_allowed_reactions_search(source: str) -> str:
+    """Use account-local Premium when searching premium reaction emoji."""
+    old = '''                                    let hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+                                    |> map { peer -> Bool in
+                                        guard case let .user(user) = peer else {
+                                            return false
+                                        }
+                                        return user.isPremium
+                                    }
+                                    |> distinctUntilChanged
+'''
+    new = '''                                    let hasPremium = combineLatest(
+                                        context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
+                                        ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+                                    )
+                                    |> map { peer, localPremium -> Bool in
+                                        guard case let .user(user) = peer else {
+                                            return localPremium
+                                        }
+                                        return user.isPremium || localPremium
+                                    }
+                                    |> distinctUntilChanged
+'''
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique allowed-reactions Premium search signal")
+        source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find allowed-reactions SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -5721,6 +5756,19 @@ def main() -> int:
             raise SystemExit("Could not find forum topic SettingsModel dependency insertion point")
         forum_topic_build.write_text(forum_topic_build_text.replace(dependency_anchor, dependency_anchor + forum_topic_dependency, 1), encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into forum topic emoji selection")
+
+    allowed_reactions_path = checkout / "submodules/TelegramUI/Components/PeerAllowedReactionsScreen/Sources/PeerAllowedReactionsScreen.swift"
+    allowed_reactions_text = integrate_local_premium_allowed_reactions_search(allowed_reactions_path.read_text(encoding="utf-8"))
+    allowed_reactions_path.write_text(allowed_reactions_text, encoding="utf-8", newline="\n")
+    allowed_reactions_build_path = checkout / "submodules/TelegramUI/Components/PeerAllowedReactionsScreen/BUILD"
+    allowed_reactions_build_text = allowed_reactions_build_path.read_text(encoding="utf-8")
+    allowed_reactions_dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if allowed_reactions_dependency not in allowed_reactions_build_text:
+        allowed_reactions_anchor = '        "//submodules/AccountContext",\n'
+        if allowed_reactions_build_text.count(allowed_reactions_anchor) != 1:
+            raise SystemExit("Could not find allowed-reactions SettingsModel dependency insertion point")
+        allowed_reactions_build_path.write_text(allowed_reactions_build_text.replace(allowed_reactions_anchor, allowed_reactions_anchor + allowed_reactions_dependency, 1), encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into allowed-reactions emoji search")
 
     profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
     profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
