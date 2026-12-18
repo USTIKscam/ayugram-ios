@@ -2326,6 +2326,17 @@ def integrate_local_premium_profile_edit_account_help(source: str) -> str:
     return source
 
 
+def integrate_local_premium_profile_snapshot(source: str) -> str:
+    """Show account-local Premium on the account's own profile badge only."""
+    old = "            isPremium: peer.isPremium,\n"
+    new = "            isPremium: peer.isPremium || (peer.id == context.account.peerId && AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium),\n"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique ProfileSnapshot premium badge mapping")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -5608,6 +5619,11 @@ def main() -> int:
         raise SystemExit(f"Refusing to overwrite differing source: {screen_path}")
     if current_screen != rendered_screen.encode("utf-8"):
         screen_path.write_text(rendered_screen, encoding="utf-8", newline="\n")
+
+    profile_snapshot = checkout / "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/ProfileSnapshotAdapter.swift"
+    profile_snapshot_text = integrate_local_premium_profile_snapshot(profile_snapshot.read_text(encoding="utf-8"))
+    profile_snapshot.write_text(profile_snapshot_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into the own-profile badge")
 
     profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
     profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
