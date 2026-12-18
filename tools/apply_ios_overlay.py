@@ -1126,7 +1126,7 @@ def integrate_local_premium_context(source: str) -> str:
     if updated in source:
         source = source.replace("private func ayuGramLocalPremiumSignal(", "public func ayuGramLocalPremiumSignal(", 1)
         source = source.replace("\nfunc ayuGramLocalPremiumSignal(", "\npublic func ayuGramLocalPremiumSignal(", 1)
-        return source
+        return integrate_local_premium_audio_trial(source)
     if source.count(legacy) != 1:
         raise SystemExit("Could not find unique AccountContext user-limit subscription")
     source = source.replace(legacy, updated, 1)
@@ -1153,7 +1153,27 @@ def integrate_local_premium_context(source: str) -> str:
         if source.count(helper_marker) != 1:
             raise SystemExit("Could not find AccountContext helper insertion point")
         source = source.replace(helper_marker, helper + helper_marker, 1)
-    return source
+    return integrate_local_premium_audio_trial(source)
+
+
+def integrate_local_premium_audio_trial(source: str) -> str:
+    """Use account-local Premium for the UI's unlimited transcription trial state."""
+    legacy = '''        self.audioTranscriptionTrialDisposable = (self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId))
+        |> mapToSignal { peer -> Signal<AudioTranscription.TrialState, NoError> in
+            let isPremium = peer?.isPremium ?? false
+'''
+    updated = '''        self.audioTranscriptionTrialDisposable = (combineLatest(
+            self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId)),
+            ayuGramLocalPremiumSignal(accountPeerId: account.peerId.toInt64())
+        )
+        |> mapToSignal { peer, localPremium -> Signal<AudioTranscription.TrialState, NoError> in
+            let isPremium = (peer?.isPremium ?? false) || localPremium
+'''
+    if updated in source:
+        return source
+    if source.count(legacy) != 1:
+        raise SystemExit("Could not find unique AccountContext transcription trial subscription")
+    return source.replace(legacy, updated, 1)
 
 
 def integrate_local_premium_chat_state(source: str) -> str:

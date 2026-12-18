@@ -261,3 +261,5 @@
 - Run #19 выявил и локально исправлен compile blocker видимости yuGramLocalPremiumSignal в ChatEntityKeyboardInputNode. Simulator baseline пока не пройден; свежий run после public API fix ожидает отправки. До успешной проверки нет актуального simulator artifact, device IPA или установленной обновлённой версии.
 
 - Simulator #20 (50287525521, SHA 46dab114f3c3686e0ad54f501d710402b6e7b905) прошёл checkout, overlay и config. Полная Bazel/Swift-компиляция ещё выполняется; следующая проверяемая точка — compile diagnostics и package verification. Доступность IPA для iPhone зависит от успешного baseline и последующей подписанной device-сборки.
+
+- Локальный Premium UI теперь включает speech-to-text trial state. Это влияет только на отображение/лимит клиента; Telegram может ограничить транскрибацию по серверной подписке. Полный Simulator compile текущего build SHA и UI-проверка ожидаются.

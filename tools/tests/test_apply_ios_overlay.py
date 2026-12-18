@@ -74,12 +74,18 @@ private final class DeviceSpecificContactImportContext {}
             }
         }
         |> deliverOnMainQueue).startStrict(next: { [weak self] isPremium, userLimits in
+        self.audioTranscriptionTrialDisposable = (self.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: account.peerId))
+        |> mapToSignal { peer -> Signal<AudioTranscription.TrialState, NoError> in
+            let isPremium = peer?.isPremium ?? false
 '''
     result = integrate_local_premium_context(source)
     assert "AyuGramLocalFilterStore(accountPeerId: accountPeerId)" in result
     assert "public func ayuGramLocalPremiumSignal(accountPeerId: Int64)" in result
     assert 'notification.object as? String == configurationKey' in result
     assert "(peer?.isPremium ?? false) || localPremium" in result
+    assert "self.audioTranscriptionTrialDisposable = (combineLatest(" in result
+    assert "ayuGramLocalPremiumSignal(accountPeerId: account.peerId.toInt64())" in result
+    assert "let isPremium = (peer?.isPremium ?? false) || localPremium" in result
     assert integrate_local_premium_context(result) == result
     internal_helper = result.replace("public func ayuGramLocalPremiumSignal(", "func ayuGramLocalPremiumSignal(", 1)
     assert "public func ayuGramLocalPremiumSignal(" in integrate_local_premium_context(internal_helper)
