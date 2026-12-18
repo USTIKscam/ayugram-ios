@@ -2375,6 +2375,41 @@ def integrate_local_premium_profile_bio_entities(source: str) -> str:
     return source
 
 
+def integrate_local_premium_forum_topic_emoji(source: str) -> str:
+    """Use a reactive account-local Premium signal for forum topic emoji selection."""
+    old = '''            self.isPremiumDisposable = (context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+            |> map { peer -> Bool in
+                guard case let .user(user) = peer else {
+                    return false
+                }
+                return user.isPremium
+            }
+            |> distinctUntilChanged).start(next: { [weak self] hasPremium in
+'''
+    new = '''            self.isPremiumDisposable = (combineLatest(
+                context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
+                ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+            )
+            |> map { peer, localPremium -> Bool in
+                guard case let .user(user) = peer else {
+                    return localPremium
+                }
+                return user.isPremium || localPremium
+            }
+            |> distinctUntilChanged).start(next: { [weak self] hasPremium in
+'''
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique forum topic emoji Premium signal")
+        source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find forum topic SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -4948,7 +4983,7 @@ def main() -> int:
     keyboard_build_path = checkout / "submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/BUILD"
     keyboard_build_text = keyboard_build_path.read_text(encoding="utf-8")
     if settings_model_dependency not in keyboard_build_text:
-        dependency_anchor = '        "//submodules/AccountContext:AccountContext",\n'
+        dependency_anchor = '        "//submodules/AccountContext",\n'
         if keyboard_build_text.count(dependency_anchor) != 1:
             raise SystemExit("Could not find ChatEntityKeyboardInputNode Bazel dependency insertion point")
         keyboard_build_path.write_text(keyboard_build_text.replace(dependency_anchor, dependency_anchor + settings_model_dependency, 1), encoding="utf-8", newline="\n")
@@ -4985,7 +5020,7 @@ def main() -> int:
     story_chat_build_text = story_chat_build_path.read_text(encoding="utf-8")
     story_chat_dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
     if story_chat_dependency not in story_chat_build_text:
-        dependency_anchor = '        "//submodules/AccountContext",\n'
+        dependency_anchor = '        "//submodules/AccountContext:AccountContext",\n'
         if story_chat_build_text.count(dependency_anchor) != 1:
             raise SystemExit("Could not find StoryContainerScreen SettingsModel dependency insertion point")
         story_chat_build_path.write_text(story_chat_build_text.replace(dependency_anchor, dependency_anchor + story_chat_dependency, 1), encoding="utf-8", newline="\n")
@@ -5673,6 +5708,19 @@ def main() -> int:
     profile_items_text = integrate_local_premium_profile_bio_entities(profile_items.read_text(encoding="utf-8"))
     profile_items.write_text(profile_items_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into own-profile bio entities")
+
+    forum_topic_path = checkout / "submodules/TelegramUI/Components/ForumCreateTopicScreen/Sources/ForumCreateTopicScreen.swift"
+    forum_topic_text = integrate_local_premium_forum_topic_emoji(forum_topic_path.read_text(encoding="utf-8"))
+    forum_topic_path.write_text(forum_topic_text, encoding="utf-8", newline="\n")
+    forum_topic_build = checkout / "submodules/TelegramUI/Components/ForumCreateTopicScreen/BUILD"
+    forum_topic_build_text = forum_topic_build.read_text(encoding="utf-8")
+    forum_topic_dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if forum_topic_dependency not in forum_topic_build_text:
+        dependency_anchor = '        "//submodules/AccountContext:AccountContext",\n'
+        if forum_topic_build_text.count(dependency_anchor) != 1:
+            raise SystemExit("Could not find forum topic SettingsModel dependency insertion point")
+        forum_topic_build.write_text(forum_topic_build_text.replace(dependency_anchor, dependency_anchor + forum_topic_dependency, 1), encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into forum topic emoji selection")
 
     profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
     profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
