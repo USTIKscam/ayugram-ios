@@ -441,3 +441,4 @@
 - 2026-12-19: Для local Premium в бейдже и rich-text заметок собственного профиля исходные тесты и overlay прошли. Swift/Bazel-компиляция и визуальная проверка на iPhone не выполнены, поэтому runtime результат не подтверждён.
 - 2026-12-19: Own-profile rich-text Premium mapping покрыт source/idempotency test и проверен в сгенерированном Swift-исходнике. Полная компиляция этого Swift-кода и визуальный тест на устройстве остаются открытыми.
 - 2026-12-19: Собственные Story viewers теперь учитывают account-local Premium в сгенерированном Swift-исходнике и покрыты source/idempotency test. Bazel compile и проверка списка зрителей/действий на iPhone не запускались.
+- 2026-12-19: Premium bio entities собственного профиля интегрированы и проходят source/idempotency tests. Swift/Bazel-компиляция и тест ссылки на устройстве ещё не выполнялись.

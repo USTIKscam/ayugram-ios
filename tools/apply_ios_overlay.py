@@ -2364,6 +2364,17 @@ def integrate_local_premium_story_viewers(source: str) -> str:
     return source
 
 
+def integrate_local_premium_profile_bio_entities(source: str) -> str:
+    """Enable Premium bio entities for the current account's own profile."""
+    old = "enabledEntities: user.isPremium ? enabledPublicBioEntities : enabledPrivateBioEntities"
+    new = "enabledEntities: (user.isPremium || (user.id == context.account.peerId && (context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium))) ? enabledPublicBioEntities : enabledPrivateBioEntities"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique profile bio Premium entity mapping")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -5657,6 +5668,11 @@ def main() -> int:
     profile_component_text = integrate_local_premium_profile_owner_text(profile_component.read_text(encoding="utf-8"))
     profile_component.write_text(profile_component_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into own-profile rich-text rendering")
+
+    profile_items = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoProfileItems.swift"
+    profile_items_text = integrate_local_premium_profile_bio_entities(profile_items.read_text(encoding="utf-8"))
+    profile_items.write_text(profile_items_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into own-profile bio entities")
 
     profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
     profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
