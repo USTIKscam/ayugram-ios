@@ -1216,6 +1216,7 @@ def test_deleted_message_archive_supports_multi_selection_and_select_all():
     assert "self.selectAllButton?.isEnabled = self.isEditing" in screen
     assert "records: records," in screen
     assert 'title: "\\(self.deletedMark) \\(record.peerTitle)"' in screen
+    assert screen.count('formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.timestamp)))') == 2
 
 
 def test_about_attribution_is_localized_for_all_android_ayu_languages():

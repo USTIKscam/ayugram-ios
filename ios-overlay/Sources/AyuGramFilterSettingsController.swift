@@ -336,7 +336,7 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        cell.textLabel?.text = "\(self.deletedMark) \(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt))))"
+        cell.textLabel?.text = "\(self.deletedMark) \(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.timestamp))))"
         cell.textLabel?.numberOfLines = 2
         cell.accessoryType = self.isEditing ? .none : .disclosureIndicator
         cell.selectionStyle = .default
@@ -430,7 +430,7 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
         let sharedText = selectedRecords.map { record -> String in
-            let timestamp = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt)))
+            let timestamp = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.timestamp)))
             return "\(self.deletedMark) \(record.peerTitle) · \(timestamp)\n\(self.recordText(record))"
         }.joined(separator: "\n\n")
         var activityItems: [Any] = [sharedText]
