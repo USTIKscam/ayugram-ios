@@ -1346,6 +1346,17 @@ def integrate_postbox_allowlists(allowed_importers: str, allowed_access: str) ->
     return add_sorted(allowed_importers, archive_paths), add_sorted(allowed_access, archive_paths)
 
 
+def integrate_postbox_client_visibility(build_file: str) -> str:
+    """Allow the AyuGram settings package to use the local Postbox archive."""
+    entry = '        "//submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen",\n'
+    if entry in build_file:
+        return build_file
+    anchor = '        "//submodules/TelegramUI/Components/MediaEditorScreen",\n'
+    if build_file.count(anchor) != 1:
+        raise SystemExit("Could not find unique Postbox clients visibility insertion point")
+    return build_file.replace(anchor, anchor + entry, 1)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -1402,6 +1413,9 @@ def main() -> int:
     )
     allowed_importers_path.write_text(allowed_importers, encoding="utf-8", newline="\n")
     allowed_access_path.write_text(allowed_access, encoding="utf-8", newline="\n")
+    postbox_build_path = checkout / "submodules/Postbox/BUILD"
+    postbox_build = integrate_postbox_client_visibility(postbox_build_path.read_text(encoding="utf-8"))
+    postbox_build_path.write_text(postbox_build, encoding="utf-8", newline="\n")
     print("Recorded explicit Postbox allowances for the local archive paths")
 
     for source, relative_destination in FILES:

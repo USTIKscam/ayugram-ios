@@ -230,3 +230,5 @@
 - 2026-12-18: Current full Simulator run #17 is in progress on the free hosted runner. It has only passed preflight and is fetching source. Compilation and latest overlay validation remain unverified. Full feature parity, a fresh device IPA, and iPhone installation/runtime checks remain incomplete.
 
 - 2026-12-18: Run #17 достиг Bazel analysis //Telegram:Telegram (7,133 targets в последнем просмотренном логе). Ошибок пока нет, build не завершён; IPA не собрана.
+
+- 2026-12-18: Simulator #17 выявил missing Bazel package visibility для Postbox из PeerInfoScreen. Узкое разрешение добавлено в generator и проверено повторным overlay + Postbox checker. Новый Simulator run нужен для проверки Bazel target analysis; IPA не собрана.

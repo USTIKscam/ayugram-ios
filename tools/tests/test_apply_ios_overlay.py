@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_postbox_client_visibility, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -180,6 +180,13 @@ def test_postbox_allowlists_record_only_local_archive_files_and_are_idempotent()
     assert access_result.count("AyuGramFilterSettingsController.swift") == 1
     assert access_result.count("ChatInterfaceStateContextMenus.swift") == 1
     assert integrate_postbox_allowlists(import_result, access_result) == (import_result, access_result)
+
+
+def test_postbox_clients_visibility_allows_peer_info_settings_and_is_idempotent():
+    build = 'package_group(\n    name = "clients",\n    packages = [\n        "//submodules/TelegramUI/Components/MediaEditorScreen",\n    ],\n)\n'
+    result = integrate_postbox_client_visibility(build)
+    assert result.count('"//submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen"') == 1
+    assert integrate_postbox_client_visibility(result) == result
 
 
 def test_in_chat_prefetch_filters_matching_messages_and_keeps_sponsored_check():
