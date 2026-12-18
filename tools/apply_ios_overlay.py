@@ -1198,6 +1198,28 @@ def integrate_local_premium_speech_to_text_settings(source: str) -> str:
     return source.replace(legacy, updated, 1)
 
 
+def integrate_local_premium_quick_reaction_settings(source: str) -> str:
+    """Use account-local Premium for quick-reaction settings UI limits."""
+    legacy_combine = '''        context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+    )
+    |> deliverOnMainQueue
+    |> map { presentationData, state, availableReactions, settings, accountPeer -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let isPremium = accountPeer?.isPremium ?? false
+'''
+    updated_combine = '''        context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
+        ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+    )
+    |> deliverOnMainQueue
+    |> map { presentationData, state, availableReactions, settings, accountPeer, localPremium -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let isPremium = (accountPeer?.isPremium ?? false) || localPremium
+'''
+    if updated_combine in source:
+        return source
+    if source.count(legacy_combine) != 1:
+        raise SystemExit("Could not find unique quick-reaction Premium settings gate")
+    return source.replace(legacy_combine, updated_combine, 1)
+
+
 def integrate_local_premium_chat_state(source: str) -> str:
     """Apply local Premium to the account-level premium state used by chat UI gates."""
     legacy = '''        self.accountPeerDisposable = (context.account.postbox.peerView(id: context.account.peerId)
@@ -1424,6 +1446,11 @@ def main() -> int:
     speech_to_text_text = integrate_local_premium_speech_to_text_settings(speech_to_text_path.read_text(encoding="utf-8"))
     speech_to_text_path.write_text(speech_to_text_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into speech-to-text settings")
+
+    quick_reaction_path = checkout / "submodules/TelegramUI/Components/Settings/QuickReactionSetupController/Sources/QuickReactionSetupController.swift"
+    quick_reaction_text = integrate_local_premium_quick_reaction_settings(quick_reaction_path.read_text(encoding="utf-8"))
+    quick_reaction_path.write_text(quick_reaction_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into quick-reaction settings")
 
     peer_info_data_path = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift"
     peer_info_data_text = integrate_local_premium_profile_story_gates(peer_info_data_path.read_text(encoding="utf-8"))

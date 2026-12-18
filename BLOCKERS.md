@@ -265,3 +265,5 @@
 - Локальный Premium UI теперь включает speech-to-text trial state. Это влияет только на отображение/лимит клиента; Telegram может ограничить транскрибацию по серверной подписке. Полный Simulator compile текущего build SHA и UI-проверка ожидаются.
 
 - Последние Premium изменения для transcription UI находятся в commit после checkout Simulator #20, поэтому текущая полная сборка их не проверяет. Нужен свежий полный Simulator compile после освобождения serialized queue; они изменяют только UI-квоту, server entitlement не меняется.
+
+- Quick Reaction setup теперь следует localPremium для доступности UI выбора. RPC-операции всё ещё ограничены серверной подпиской. Полный compile этой правки не запускался; queued Simulator baseline #20 относится к более раннему SHA.
