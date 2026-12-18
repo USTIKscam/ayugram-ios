@@ -920,6 +920,7 @@ if file.isPremiumEmoji && !self.context.isPremium {
 
 def test_local_premium_story_context_menu_stealth_hq_and_save():
     source = '''import AccountContext
+} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging {
                 guard case let .user(accountUser) = accountPeer else {
                     return
                 }
@@ -931,6 +932,7 @@ def test_local_premium_story_context_menu_stealth_hq_and_save():
     assert "let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore" in result
     assert result.count("isAccountPremium") == 9
     assert "accountUser.isPremium\n" not in result
+    assert "isPremiumRequiredForMessaging && !component.context.isPremium" in result
     assert integrate_local_premium_story_context_menu(result) == result
 
 
