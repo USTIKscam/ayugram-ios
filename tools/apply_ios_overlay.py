@@ -1299,6 +1299,53 @@ def integrate_local_premium_profile_story_gates(source: str) -> str:
     return source.replace(old, new)
 
 
+def integrate_local_premium_entity_keyboard(source: str) -> str:
+    """Apply account-local Premium to native emoji/sticker picker availability gates."""
+    old = '''            hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+            |> map { peer -> Bool in
+                guard case let .user(user) = peer else {
+                    return false
+                }
+                return user.isPremium
+            }
+            |> distinctUntilChanged
+'''
+    new = '''            hasPremium = combineLatest(
+                context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),
+                ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+            )
+            |> map { peer, localPremium -> Bool in
+                guard case let .user(user) = peer else {
+                    return localPremium
+                }
+                return user.isPremium || localPremium
+            }
+            |> distinctUntilChanged
+'''
+    if new in source:
+        return source
+    if source.count(old) != 1:
+        raise SystemExit("Could not find unique ChatEntityKeyboardInputNode Premium signal")
+    return source.replace(old, new, 1)
+
+
+def integrate_postbox_allowlists(allowed_importers: str, allowed_access: str) -> tuple[str, str]:
+    """Record the deliberate Postbox bridge needed by local message archive viewers/settings."""
+    archive_paths = (
+        "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/AyuGramFilterSettingsController.swift",
+        "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift",
+    )
+
+    def add_sorted(source: str, paths: tuple[str, ...]) -> str:
+        lines = source.splitlines()
+        comments = [line for line in lines if line.startswith("#")]
+        entries = {line for line in lines if line and not line.startswith("#")}
+        entries.update(paths)
+        return "\n".join(comments + sorted(entries)) + "\n"
+
+    return add_sorted(allowed_importers, archive_paths), add_sorted(allowed_access, archive_paths)
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--ios-dir", type=Path, required=True)
@@ -1329,6 +1376,33 @@ def main() -> int:
             raise SystemExit("Could not find PeerInfoData SettingsModel dependency insertion point")
         peer_info_build_path.write_text(peer_info_build_text.replace(dependency_anchor, dependency_anchor + settings_model_dependency, 1), encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into profile story-posting gates")
+
+    keyboard_path = checkout / "submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift"
+    keyboard_text = integrate_local_premium_entity_keyboard(keyboard_path.read_text(encoding="utf-8"))
+    if "import SettingsModel\n" not in keyboard_text:
+        import_anchor = "import AccountContext\n"
+        if keyboard_text.count(import_anchor) != 1:
+            raise SystemExit("Could not find ChatEntityKeyboardInputNode SettingsModel import point")
+        keyboard_text = keyboard_text.replace(import_anchor, import_anchor + "import SettingsModel\n", 1)
+    keyboard_path.write_text(keyboard_text, encoding="utf-8", newline="\n")
+    keyboard_build_path = checkout / "submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/BUILD"
+    keyboard_build_text = keyboard_build_path.read_text(encoding="utf-8")
+    if settings_model_dependency not in keyboard_build_text:
+        dependency_anchor = '        "//submodules/AccountContext:AccountContext",\n'
+        if keyboard_build_text.count(dependency_anchor) != 1:
+            raise SystemExit("Could not find ChatEntityKeyboardInputNode Bazel dependency insertion point")
+        keyboard_build_path.write_text(keyboard_build_text.replace(dependency_anchor, dependency_anchor + settings_model_dependency, 1), encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into emoji and sticker picker gates")
+
+    allowed_importers_path = checkout / "submodules/Postbox/AllowedImporters.txt"
+    allowed_access_path = checkout / "submodules/Postbox/AllowedPostboxAccess.txt"
+    allowed_importers, allowed_access = integrate_postbox_allowlists(
+        allowed_importers_path.read_text(encoding="utf-8"),
+        allowed_access_path.read_text(encoding="utf-8"),
+    )
+    allowed_importers_path.write_text(allowed_importers, encoding="utf-8", newline="\n")
+    allowed_access_path.write_text(allowed_access, encoding="utf-8", newline="\n")
+    print("Recorded explicit Postbox allowances for the local archive paths")
 
     for source, relative_destination in FILES:
         if not source.is_file():

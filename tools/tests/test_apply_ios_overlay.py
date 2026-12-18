@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_profile_story_gates, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_profile_presence_indicator, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -152,6 +152,34 @@ def test_local_premium_updates_profile_story_posting_gates():
     assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in result
     assert "(peer?.isPremium ?? false) || localPremium" in result
     assert integrate_local_premium_profile_story_gates(result) == result
+
+
+def test_local_premium_updates_emoji_and_sticker_picker_gate():
+    source = '''            hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+            |> map { peer -> Bool in
+                guard case let .user(user) = peer else {
+                    return false
+                }
+                return user.isPremium
+            }
+            |> distinctUntilChanged
+'''
+    result = integrate_local_premium_entity_keyboard(source)
+    assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in result
+    assert "return user.isPremium || localPremium" in result
+    assert "return localPremium" in result
+    assert integrate_local_premium_entity_keyboard(result) == result
+
+
+def test_postbox_allowlists_record_only_local_archive_files_and_are_idempotent():
+    importer = "# header\nsubmodules/TelegramUI/Sources/AppDelegate.swift\n"
+    access = "# header\nsubmodules/TelegramUI/Sources/AppDelegate.swift\n"
+    import_result, access_result = integrate_postbox_allowlists(importer, access)
+    assert import_result.count("AyuGramFilterSettingsController.swift") == 1
+    assert import_result.count("ChatInterfaceStateContextMenus.swift") == 1
+    assert access_result.count("AyuGramFilterSettingsController.swift") == 1
+    assert access_result.count("ChatInterfaceStateContextMenus.swift") == 1
+    assert integrate_postbox_allowlists(import_result, access_result) == (import_result, access_result)
 
 
 def test_in_chat_prefetch_filters_matching_messages_and_keeps_sponsored_check():

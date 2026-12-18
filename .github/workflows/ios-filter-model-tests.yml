@@ -7,6 +7,7 @@ on:
       - "tools/apply_ios_overlay.py"
       - "tools/tests/test_apply_ios_overlay.py"
       - "ios-client/submodules/TelegramUI/Components/PeerInfo/PeerInfoData/**"
+      - "ios-client/submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/**"
       - ".github/workflows/ios-filter-model-tests.yml"
   workflow_dispatch:
 
