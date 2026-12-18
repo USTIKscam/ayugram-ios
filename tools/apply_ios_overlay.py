@@ -2471,6 +2471,22 @@ def integrate_local_premium_rich_text_send_effects(source: str) -> str:
     return source
 
 
+def integrate_local_premium_account_switcher_badge(source: str) -> str:
+    """Show a Premium badge for account-local Premium in the account switcher."""
+    old = "            } else if user.isPremium {\n                iconContent = .premium(color: self.presentationData.theme.list.itemAccentColor)\n"
+    new = "            } else if user.isPremium || (user.id == self.item.account.peerId && AyuGramLocalFilterStore(accountPeerId: self.item.account.peerId.toInt64()).load().localPremium) {\n                iconContent = .premium(color: self.presentationData.theme.list.itemAccentColor)\n"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique account switcher Premium badge mapping")
+        source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find account switcher SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -5800,6 +5816,19 @@ def main() -> int:
     rich_text_attachment_text = integrate_local_premium_rich_text_send_effects(rich_text_attachment_path.read_text(encoding="utf-8"))
     rich_text_attachment_path.write_text(rich_text_attachment_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into rich-text send effects")
+
+    account_switcher_path = checkout / "submodules/TelegramUI/Components/PeerInfo/AccountPeerContextItem/Sources/AccountPeerContextItem.swift"
+    account_switcher_text = integrate_local_premium_account_switcher_badge(account_switcher_path.read_text(encoding="utf-8"))
+    account_switcher_path.write_text(account_switcher_text, encoding="utf-8", newline="\n")
+    account_switcher_build_path = checkout / "submodules/TelegramUI/Components/PeerInfo/AccountPeerContextItem/BUILD"
+    account_switcher_build_text = account_switcher_build_path.read_text(encoding="utf-8")
+    account_switcher_dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if account_switcher_dependency not in account_switcher_build_text:
+        account_switcher_anchor = '        "//submodules/AccountContext",\n'
+        if account_switcher_build_text.count(account_switcher_anchor) != 1:
+            raise SystemExit("Could not find account-switcher SettingsModel dependency insertion point")
+        account_switcher_build_path.write_text(account_switcher_build_text.replace(account_switcher_anchor, account_switcher_anchor + account_switcher_dependency, 1), encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium badge into account switcher")
 
     profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
     profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
