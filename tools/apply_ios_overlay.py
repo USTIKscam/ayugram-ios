@@ -3027,6 +3027,20 @@ def integrate_local_premium_media_editor_gates(source: str) -> str:
         else:
             raise SystemExit("Could not find unique MediaEditorScreen story caption Premium gate")
 
+    old_reaction_suggestion = "            if context.isPremium {\n"
+    new_reaction_suggestion = "            if context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium {\n"
+    if new_reaction_suggestion not in source:
+        if source.count(old_reaction_suggestion) != 1:
+            raise SystemExit("Could not find unique MediaEditorScreen reaction-limit Premium presentation")
+        source = source.replace(old_reaction_suggestion, new_reaction_suggestion, 1)
+
+    old_completion_gate = "        if !self.context.isPremium {\n            let entities = self.node.entitiesView.entities.filter { !($0 is DrawingMediaEntity) }"
+    new_completion_gate = "        if !self.context.isPremium && !AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium {\n            let entities = self.node.entitiesView.entities.filter { !($0 is DrawingMediaEntity) }"
+    if new_completion_gate not in source:
+        if source.count(old_completion_gate) != 1:
+            raise SystemExit("Could not find unique MediaEditorScreen custom reaction completion gate")
+        source = source.replace(old_completion_gate, new_completion_gate, 1)
+
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:

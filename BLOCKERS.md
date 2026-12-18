@@ -448,3 +448,4 @@
 - 2026-12-19: Account switcher отображает account-local Premium badge в соответствии с настройкой выбранного account ID. Source/idempotency test и BUILD dependency подтверждены; Swift/Bazel compile и визуальная проверка iPhone pending.
 - 2026-12-19: MediaEditorScreen Story privacy now preserves non-24h TTL for local Premium and its caption limit prompt reads local/server state. Source tests and generated Swift pass; full Bazel and device runtime validation remain pending.
 - 2026-12-19: Name-color profile preview local Premium badge интегрирован для own account с сохранением глобальной конфигурации Premium. Source tests и overlay прошли; полная Bazel-компиляция и визуальный iPhone test pending.
+- 2026-12-19: MediaEditor custom-reaction completion и Premium reaction-limit tooltip теперь учитывают account-local Premium; проверки остаются source-only до полной Bazel-сборки и iPhone interaction.

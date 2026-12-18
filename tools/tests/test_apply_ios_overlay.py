@@ -1051,6 +1051,12 @@ import AccountContext
             })
                     self.presentCaptionLimitPremiumSuggestion(isPremium: peer?.isPremium ?? false)
                         let isPremium = peer?.isPremium ?? false
+            if context.isPremium {
+                content = .info
+            }
+        if !self.context.isPremium {
+            let entities = self.node.entitiesView.entities.filter { !($0 is DrawingMediaEntity) }
+        }
 '''
     result = integrate_local_premium_media_editor_gates(source)
 
@@ -1062,6 +1068,8 @@ import AccountContext
     assert "!user.isPremium && !localPremium && privacy.timeout != 86400" in result
     assert "ayuGramLocalPremiumSignal(accountPeerId: self.context.account.peerId.toInt64())" in result
     assert "self.context.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium" in result
+    assert "if context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium" in result
+    assert "if !self.context.isPremium && !AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium" in result
     assert integrate_local_premium_media_editor_gates(result) == result
 
 
