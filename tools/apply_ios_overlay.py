@@ -2865,6 +2865,19 @@ def integrate_local_premium_old_channels_limits(source: str) -> str:
         source = source.replace(old_premium, new_premium, 1)
     return source
 
+def integrate_local_premium_story_send_as(source: str) -> str:
+    """Use effective account Premium for the Story composer send-as selector."""
+    old = "                component.context.engine.peers.liveStorySendAsAvailablePeers(peerId: peerId)\n            ).startStrict(next: { [weak self, weak view] accountPeer, peers in\n"
+    new = "                component.context.engine.peers.liveStorySendAsAvailablePeers(peerId: peerId),\n                ayuGramLocalPremiumSignal(accountPeerId: component.context.account.peerId.toInt64())\n            ).startStrict(next: { [weak self, weak view] accountPeer, peers, localPremium in\n"
+    old_premium = "                let isPremium = accountPeer.isPremium\n"
+    new_premium = "                let isPremium = accountPeer.isPremium || localPremium\n"
+    if new not in source:
+        if source.count(old) != 1 or source.count(old_premium) != 1:
+            raise SystemExit("Could not find unique Story send-as Premium integration points")
+        source = source.replace(old, new, 1)
+        source = source.replace(old_premium, new_premium, 1)
+    return source
+
 
 def integrate_local_premium_entity_keyboard(source: str) -> str:
     """Apply account-local Premium to native emoji/sticker picker availability gates."""
@@ -4739,6 +4752,10 @@ def main() -> int:
     old_channels_path = checkout / "submodules/TelegramUI/Components/PeerManagement/OldChannelsController/Sources/OldChannelsController.swift"
     old_channels_text = integrate_local_premium_old_channels_limits(old_channels_path.read_text(encoding="utf-8"))
     old_channels_path.write_text(old_channels_text, encoding="utf-8", newline="\n")
+
+    story_send_as_path = checkout / "submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerViewSendMessage.swift"
+    story_send_as_text = integrate_local_premium_story_send_as(story_send_as_path.read_text(encoding="utf-8"))
+    story_send_as_path.write_text(story_send_as_text, encoding="utf-8", newline="\n")
 
     schedule_screen_path = checkout / "submodules/TelegramUI/Components/ChatScheduleTimeController/Sources/ChatScheduleTimeScreen.swift"
     schedule_screen_text = integrate_local_premium_schedule_repeat(schedule_screen_path.read_text(encoding="utf-8"))
