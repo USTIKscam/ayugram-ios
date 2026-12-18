@@ -350,7 +350,7 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         }
         tableView.deselectRow(at: indexPath, animated: true)
         let record = self.records[indexPath.row]
-        let detail = AyuGramArchivedMessageTextController(title: record.peerTitle, text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: record.messageId))
+        let detail = AyuGramArchivedMessageTextController(title: "\(self.deletedMark) \(record.peerTitle)", text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: record.messageId))
         let sendText = UIBarButtonItem(title: ayuGramFilterString("Send text", "Отправить текст"), style: .plain, target: self, action: #selector(self.sendSelectedText(_:)))
         sendText.tag = indexPath.row
         detail.navigationItem.rightBarButtonItem = sendText
@@ -884,7 +884,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
                     peerSelection.peerSelected = { [weak peerSelection] peer, threadId in
                         guard let peerSelection else { return }
                         peerSelection.dismiss()
-                        let messages = ayuGramEnqueueArchivedMessages(records: recordsToSend, accountPeerId: context.account.peerId.toInt64(), threadId: threadId)
+                        let messages = ayuGramEnqueueArchivedMessages(records: recordsToSend.sorted(by: { $0.timestamp == $1.timestamp ? $0.messageId < $1.messageId : $0.timestamp < $1.timestamp }), accountPeerId: context.account.peerId.toInt64(), threadId: threadId)
                         guard !messages.isEmpty else { return }
                         let _ = enqueueMessages(account: context.account, peerId: peer.id, messages: messages).startStandalone()
                     }

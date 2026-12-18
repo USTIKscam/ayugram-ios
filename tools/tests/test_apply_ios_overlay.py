@@ -1211,9 +1211,11 @@ def test_deleted_message_archive_supports_multi_selection_and_select_all():
     assert "localGroupingKey: localGroupingKey" in screen
     assert "keys[min(offset / 10, keys.count - 1)]" in screen
     assert "let messages = ayuGramEnqueueArchivedMessages(records: recordsToSend" in screen
+    assert "recordsToSend.sorted(by: { $0.timestamp == $1.timestamp ? $0.messageId < $1.messageId : $0.timestamp < $1.timestamp })" in screen
     assert "guard self.isEditing else { return }" in screen
     assert "self.selectAllButton?.isEnabled = self.isEditing" in screen
     assert "records: records," in screen
+    assert 'title: "\\(self.deletedMark) \\(record.peerTitle)"' in screen
 
 
 def test_about_attribution_is_localized_for_all_android_ayu_languages():
