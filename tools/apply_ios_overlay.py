@@ -2337,6 +2337,22 @@ def integrate_local_premium_profile_snapshot(source: str) -> str:
     return source
 
 
+def integrate_local_premium_profile_owner_text(source: str) -> str:
+    """Use local Premium for the account owner's rich-text/profile-note display."""
+    old = "                    ownerIsPremium = user.isPremium\n"
+    new = "                    ownerIsPremium = user.isPremium || (user.id == component.context.account.peerId && AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium)\n"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique ProfileScreen owner Premium mapping")
+        source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find ProfileScreen SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -5624,6 +5640,11 @@ def main() -> int:
     profile_snapshot_text = integrate_local_premium_profile_snapshot(profile_snapshot.read_text(encoding="utf-8"))
     profile_snapshot.write_text(profile_snapshot_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into the own-profile badge")
+
+    profile_component = checkout / "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/ProfileScreenComponent.swift"
+    profile_component_text = integrate_local_premium_profile_owner_text(profile_component.read_text(encoding="utf-8"))
+    profile_component.write_text(profile_component_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into own-profile rich-text rendering")
 
     profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
     profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
