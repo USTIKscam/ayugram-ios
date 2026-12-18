@@ -232,3 +232,5 @@
 - 2026-12-18: Run #17 достиг Bazel analysis //Telegram:Telegram (7,133 targets в последнем просмотренном логе). Ошибок пока нет, build не завершён; IPA не собрана.
 
 - 2026-12-18: Simulator #17 выявил missing Bazel package visibility для Postbox из PeerInfoScreen. Узкое разрешение добавлено в generator и проверено повторным overlay + Postbox checker. Новый Simulator run нужен для проверки Bazel target analysis; IPA не собрана.
+
+- 2026-12-18: Свежий Simulator run #18 (50245137718) отправлен с фиксом package visibility. Пока queued; полный Bazel/Swift build, IPA и device проверка ещё не получены.

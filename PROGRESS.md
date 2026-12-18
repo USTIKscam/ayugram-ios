@@ -248,3 +248,5 @@
 - 2026-12-18: Simulator #17 завершил source fetch (3m32s), overlay, private config и simulator Make.py setup успешно. Bazel 9.2.0 запущен на target //Telegram:Telegram; job активен, видимый лог прошёл анализ 140 packages / 7,133 targets без ошибки на этом этапе. Нужен исход компиляции и package verification.
 
 - 2026-12-18: Simulator #17 завершился на Bazel analysis: PeerInfoScreen не имел visibility к //submodules/Postbox:Postbox (target dependency visibility). Добавлена отдельная idempotent правка overlay для Postbox/BUILD package_group clients, разрешающая только PeerInfoScreen; добавлен regression test. Overlay повторно применён, PostboxImportCheck.py прошёл, Python suite 39/39, Android audit 33/33. Полная Bazel-сборка для подтверждения исправления ожидается в новом run.
+
+- 2026-12-18: После исправления Postbox clients visibility через GitHub UI отправлен свежий полный Simulator run #18 50245137718 для main (dcccefb). Run поставлен в очередь на бесплатный xcode-27; нужно проверить, что Bazel analysis проходит установленную ошибку и перейти к Swift compile.
