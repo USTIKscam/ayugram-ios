@@ -254,3 +254,5 @@
 - 2026-12-18: Simulator #18 (50245137718, dcccefb) прошёл аналогичный этап, на котором #17 упал: после включения PeerInfoScreen в Postbox clients visibility ошибка отсутствует. Bazel продолжает анализ //Telegram:Telegram; достигнуто около 1,412 packages / 94,771 targets. Видимый warning только upstream CPU select() deprecation. Swift compilation пока не началась.
 
 - 2026-12-18: В live UI Simulator #18 дошёл до 2,150 / 14,793 Bazel actions. Сейчас upstream строит WebRTC/SVT-AV1 genrules; visible fatal error нет. Postbox visibility исправлена, полный compile продолжается.
+
+- 2026-12-18: Live log Simulator #18 продвинулся до 2,412 / 14,793 Bazel actions. SVT-AV1/CODEC C targets завершились; продолжаются Abseil и mozjpeg third-party builds. Fatal compiler diagnostics не наблюдалось.

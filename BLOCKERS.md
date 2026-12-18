@@ -238,3 +238,5 @@
 - 2026-12-18: Run #18 проходит прежний Postbox visibility blocker. Он ещё на Bazel analysis и не дошёл до Swift compile или IPA packaging. Дождаться terminal result.
 
 - 2026-12-18: Simulator #18 прогрессирует в Bazel execution 2,150/14,793. Есть ожидаемые upstream warnings о PNG/Metal/deprecated CPU select; build не завершён, verified IPA отсутствует.
+
+- 2026-12-18: Simulator #18 продолжает сборку 2,412/14,793; завершение third-party C targets началось. Swift source compilation и IPA packaging ещё впереди.
