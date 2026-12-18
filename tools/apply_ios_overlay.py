@@ -1176,6 +1176,28 @@ def integrate_local_premium_audio_trial(source: str) -> str:
     return source.replace(legacy, updated, 1)
 
 
+def integrate_local_premium_speech_to_text_settings(source: str) -> str:
+    """Use account-local Premium for speech-to-text settings UI limits."""
+    legacy = '''                self.premiumDisposable = (component.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId))
+                |> map { peer -> Bool in
+                    return peer?.isPremium ?? false
+                }
+'''
+    updated = '''                self.premiumDisposable = (combineLatest(
+                    component.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)),
+                    ayuGramLocalPremiumSignal(accountPeerId: component.context.account.peerId.toInt64())
+                )
+                |> map { peer, localPremium -> Bool in
+                    return (peer?.isPremium ?? false) || localPremium
+                }
+'''
+    if updated in source:
+        return source
+    if source.count(legacy) != 1:
+        raise SystemExit("Could not find unique speech-to-text Premium UI subscription")
+    return source.replace(legacy, updated, 1)
+
+
 def integrate_local_premium_chat_state(source: str) -> str:
     """Apply local Premium to the account-level premium state used by chat UI gates."""
     legacy = '''        self.accountPeerDisposable = (context.account.postbox.peerView(id: context.account.peerId)
@@ -1397,6 +1419,11 @@ def main() -> int:
     account_context = integrate_local_premium_context(account_context_path.read_text(encoding="utf-8"))
     account_context_path.write_text(account_context, encoding="utf-8", newline="\n")
     print("Integrated account-scoped local Premium interface limits")
+
+    speech_to_text_path = checkout / "submodules/TelegramUI/Components/Settings/SpeechToTextSettingsScreen/Sources/SpeechToTextSettingsScreen.swift"
+    speech_to_text_text = integrate_local_premium_speech_to_text_settings(speech_to_text_path.read_text(encoding="utf-8"))
+    speech_to_text_path.write_text(speech_to_text_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into speech-to-text settings")
 
     peer_info_data_path = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift"
     peer_info_data_text = integrate_local_premium_profile_story_gates(peer_info_data_path.read_text(encoding="utf-8"))

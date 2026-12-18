@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_postbox_client_visibility, integrate_profile_presence_indicator, integrate_read_consumer, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_local_premium_speech_to_text_settings, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_postbox_client_visibility, integrate_profile_presence_indicator, integrate_read_consumer, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -101,6 +101,19 @@ def test_local_premium_updates_chat_presentation_state_live():
     assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in result
     assert "(peerView.peers[peerView.peerId]?.isPremium ?? false) || localPremium" in result
     assert integrate_local_premium_chat_state(result) == result
+
+
+def test_local_premium_updates_speech_to_text_settings_ui():
+    source = '''                self.premiumDisposable = (component.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId))
+                |> map { peer -> Bool in
+                    return peer?.isPremium ?? false
+                }
+                |> distinctUntilChanged
+'''
+    result = integrate_local_premium_speech_to_text_settings(source)
+    assert "ayuGramLocalPremiumSignal(accountPeerId: component.context.account.peerId.toInt64())" in result
+    assert "(peer?.isPremium ?? false) || localPremium" in result
+    assert integrate_local_premium_speech_to_text_settings(result) == result
 
 
 def test_local_premium_updates_chat_reaction_and_context_menu_gates():

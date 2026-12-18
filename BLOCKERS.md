@@ -263,3 +263,5 @@
 - Simulator #20 (50287525521, SHA 46dab114f3c3686e0ad54f501d710402b6e7b905) прошёл checkout, overlay и config. Полная Bazel/Swift-компиляция ещё выполняется; следующая проверяемая точка — compile diagnostics и package verification. Доступность IPA для iPhone зависит от успешного baseline и последующей подписанной device-сборки.
 
 - Локальный Premium UI теперь включает speech-to-text trial state. Это влияет только на отображение/лимит клиента; Telegram может ограничить транскрибацию по серверной подписке. Полный Simulator compile текущего build SHA и UI-проверка ожидаются.
+
+- Последние Premium изменения для transcription UI находятся в commit после checkout Simulator #20, поэтому текущая полная сборка их не проверяет. Нужен свежий полный Simulator compile после освобождения serialized queue; они изменяют только UI-квоту, server entitlement не меняется.
