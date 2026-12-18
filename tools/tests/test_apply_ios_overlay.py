@@ -1025,9 +1025,17 @@ import AccountContext
                     self.isPremium = peer?.isPremium ?? false
                 }
             })
+            let _ = combineLatest(
+                queue: Queue.mainQueue(),
+                mediaEditorStoredState(engine: self.context.engine),
+                self.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId))
+            ).start(next: { [weak self] state, peer in
+                if let self, var privacy = state?.privacy {
                     if case let .user(user) = peer, !user.isPremium && privacy.timeout != 86400 {
                         privacy = defaultPrivacy
                     }
+                }
+            })
                     self.presentCaptionLimitPremiumSuggestion(isPremium: peer?.isPremium ?? false)
                         let isPremium = peer?.isPremium ?? false
 '''
@@ -1038,8 +1046,9 @@ import AccountContext
     assert "self.isPremium = (peer?.isPremium ?? false) || localPremium" in result
     assert "AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium" in result
     assert "let isPremium = (peer?.isPremium ?? false) || localPremium" in result
-    assert "!user.isPremium && !self.context.isPremium && privacy.timeout != 86400" in result
-    assert "isPremium: (peer?.isPremium ?? false) || self.context.isPremium" in result
+    assert "!user.isPremium && !localPremium && privacy.timeout != 86400" in result
+    assert "ayuGramLocalPremiumSignal(accountPeerId: self.context.account.peerId.toInt64())" in result
+    assert "self.context.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium" in result
     assert integrate_local_premium_media_editor_gates(result) == result
 
 

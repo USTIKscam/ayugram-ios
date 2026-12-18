@@ -2977,19 +2977,39 @@ def integrate_local_premium_media_editor_gates(source: str) -> str:
             raise SystemExit("Could not find unique MediaEditorScreen post-intro Premium check")
         source = source.replace(old_post_intro, new_post_intro, 1)
 
+    old_story_privacy_signal = '''                self.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId))
+            ).start(next: { [weak self] state, peer in
+'''
+    new_story_privacy_signal = '''                self.context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId)),
+                ayuGramLocalPremiumSignal(accountPeerId: self.context.account.peerId.toInt64())
+            ).start(next: { [weak self] state, peer, localPremium in
+'''
+    if new_story_privacy_signal not in source:
+        if source.count(old_story_privacy_signal) != 1:
+            raise SystemExit("Could not find unique MediaEditorScreen Story privacy signal")
+        source = source.replace(old_story_privacy_signal, new_story_privacy_signal, 1)
+
     old_story_timeout = "if case let .user(user) = peer, !user.isPremium && privacy.timeout != 86400 {"
-    new_story_timeout = "if case let .user(user) = peer, !user.isPremium && !self.context.isPremium && privacy.timeout != 86400 {"
+    previous_story_timeout = "if case let .user(user) = peer, !user.isPremium && !self.context.isPremium && privacy.timeout != 86400 {"
+    new_story_timeout = "if case let .user(user) = peer, !user.isPremium && !localPremium && privacy.timeout != 86400 {"
     if new_story_timeout not in source:
-        if source.count(old_story_timeout) != 1:
+        if source.count(previous_story_timeout) == 1:
+            source = source.replace(previous_story_timeout, new_story_timeout, 1)
+        elif source.count(old_story_timeout) == 1:
+            source = source.replace(old_story_timeout, new_story_timeout, 1)
+        else:
             raise SystemExit("Could not find unique MediaEditorScreen story timeout Premium gate")
-        source = source.replace(old_story_timeout, new_story_timeout, 1)
 
     old_caption_limit = "self.presentCaptionLimitPremiumSuggestion(isPremium: peer?.isPremium ?? false)"
-    new_caption_limit = "self.presentCaptionLimitPremiumSuggestion(isPremium: (peer?.isPremium ?? false) || self.context.isPremium)"
+    previous_caption_limit = "self.presentCaptionLimitPremiumSuggestion(isPremium: (peer?.isPremium ?? false) || self.context.isPremium)"
+    new_caption_limit = "self.presentCaptionLimitPremiumSuggestion(isPremium: (peer?.isPremium ?? false) || self.context.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium)"
     if new_caption_limit not in source:
-        if source.count(old_caption_limit) != 1:
+        if source.count(previous_caption_limit) == 1:
+            source = source.replace(previous_caption_limit, new_caption_limit, 1)
+        elif source.count(old_caption_limit) == 1:
+            source = source.replace(old_caption_limit, new_caption_limit, 1)
+        else:
             raise SystemExit("Could not find unique MediaEditorScreen story caption Premium gate")
-        source = source.replace(old_caption_limit, new_caption_limit, 1)
 
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
