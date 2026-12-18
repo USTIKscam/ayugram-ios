@@ -2445,6 +2445,32 @@ def integrate_local_premium_allowed_reactions_search(source: str) -> str:
     return source
 
 
+def integrate_local_premium_rich_text_send_effects(source: str) -> str:
+    """Include local Premium in the RichTextAttachment send-effects context menu."""
+    old = '''            let hasPremium = await (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+            |> map { peer -> Bool in
+                guard case let .user(user) = peer else {
+                    return false
+                }
+                return user.isPremium
+            }).get()
+'''
+    new = '''            let hasPremium = await (context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+            |> map { peer -> Bool in
+                let localPremium = AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium
+                guard case let .user(user) = peer else {
+                    return localPremium
+                }
+                return user.isPremium || localPremium
+            }).get()
+'''
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique rich-text send-effects Premium query")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -5769,6 +5795,11 @@ def main() -> int:
             raise SystemExit("Could not find allowed-reactions SettingsModel dependency insertion point")
         allowed_reactions_build_path.write_text(allowed_reactions_build_text.replace(allowed_reactions_anchor, allowed_reactions_anchor + allowed_reactions_dependency, 1), encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into allowed-reactions emoji search")
+
+    rich_text_attachment_path = checkout / "submodules/TelegramUI/Components/RichTextAttachmentScreen/Sources/RichTextAttachmentScreen.swift"
+    rich_text_attachment_text = integrate_local_premium_rich_text_send_effects(rich_text_attachment_path.read_text(encoding="utf-8"))
+    rich_text_attachment_path.write_text(rich_text_attachment_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into rich-text send effects")
 
     profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
     profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
