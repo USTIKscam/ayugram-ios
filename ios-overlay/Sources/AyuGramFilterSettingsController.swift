@@ -60,6 +60,7 @@ private struct AyuGramDisplayedDeletedMessage: Codable {
     let text: String
     let entities: [MessageTextEntity]?
     let reactions: [MessageReaction]?
+    let groupingId: Int64?
 }
 
 private func ayuGramArchivedMimeType(path: String) -> String {
@@ -80,6 +81,16 @@ private func ayuGramArchivedMimeType(path: String) -> String {
 
 private func ayuGramEnqueueArchivedMessages(records: [AyuGramDisplayedDeletedMessage], accountPeerId: Int64, threadId: Int64?) -> [EnqueueMessage] {
     var messages: [EnqueueMessage] = []
+    var groupingMediaCounts: [Int64: Int] = [:]
+    for record in records {
+        guard let groupingId = record.groupingId else { continue }
+        groupingMediaCounts[groupingId, default: 0] += ayuGramArchivedMessageAttachmentPaths(accountPeerId: accountPeerId, messageId: record.messageId).count
+    }
+    var groupingKeys: [Int64: [Int64]] = [:]
+    for (groupingId, count) in groupingMediaCounts where count > 1 {
+        groupingKeys[groupingId] = (0 ..< ((count + 9) / 10)).map { _ in Int64.random(in: Int64.min ..< Int64.max) }
+    }
+    var groupingOffsets: [Int64: Int] = [:]
     for record in records {
         let paths = ayuGramArchivedMessageAttachmentPaths(accountPeerId: accountPeerId, messageId: record.messageId)
         if paths.isEmpty {
@@ -128,6 +139,14 @@ private func ayuGramEnqueueArchivedMessages(records: [AyuGramDisplayedDeletedMes
             if attachText, let entities = record.entities, !entities.isEmpty {
                 attributes.append(TextEntitiesMessageAttribute(entities: entities))
             }
+            let localGroupingKey: Int64?
+            if let groupingId = record.groupingId, let keys = groupingKeys[groupingId], !keys.isEmpty {
+                let offset = groupingOffsets[groupingId, default: 0]
+                localGroupingKey = keys[min(offset / 10, keys.count - 1)]
+                groupingOffsets[groupingId] = offset + 1
+            } else {
+                localGroupingKey = nil
+            }
             messages.append(.message(
                 text: attachText ? record.text : "",
                 attributes: attributes,
@@ -136,7 +155,7 @@ private func ayuGramEnqueueArchivedMessages(records: [AyuGramDisplayedDeletedMes
                 threadId: threadId,
                 replyToMessageId: nil,
                 replyToStoryId: nil,
-                localGroupingKey: nil,
+                localGroupingKey: localGroupingKey,
                 correlationId: nil,
                 bubbleUpEmojiOrStickersets: []
             ))

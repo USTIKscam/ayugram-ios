@@ -1206,6 +1206,10 @@ def test_deleted_message_archive_supports_multi_selection_and_select_all():
     assert "selectedRecords.contains(where: { !$0.text.isEmpty || !ayuGramArchivedMessageAttachmentPaths" in screen
     assert "let textFitsMediaCaption = record.text.utf16.count <= 1024" in screen
     assert "if !didEnqueueMedia && !record.text.isEmpty && textFitsMediaCaption" in screen
+    assert "let groupingId: Int64?" in screen
+    assert "groupingMediaCounts[groupingId, default: 0]" in screen
+    assert "localGroupingKey: localGroupingKey" in screen
+    assert "keys[min(offset / 10, keys.count - 1)]" in screen
     assert "let messages = ayuGramEnqueueArchivedMessages(records: recordsToSend" in screen
     assert "guard self.isEditing else { return }" in screen
     assert "self.selectAllButton?.isEnabled = self.isEditing" in screen
@@ -1329,7 +1333,14 @@ extension ReplayContext {
     assert "let reactions: [MessageReaction]?" in result
     assert "settings?.saveReactions == false ? nil" in result
     assert "records.append(AyuGramDeletedMessageTextRecord" in result and "reactions: reactions" in result
+    assert "let groupingId: Int64?" in result
+    assert "groupingId: message.groupingKey" in result
     assert integrate_message_text_history(result) == result
+    previous_reaction_schema = result.replace("    let groupingId: Int64?\n", "", 1).replace(", groupingId: message.groupingKey", "", 1)
+    migrated_reaction_schema = integrate_message_text_history(previous_reaction_schema)
+    assert "let groupingId: Int64?" in migrated_reaction_schema
+    assert "groupingId: message.groupingKey" in migrated_reaction_schema
+    assert integrate_message_text_history(migrated_reaction_schema) == migrated_reaction_schema
 
 
 def test_message_text_history_fails_closed_when_edit_anchor_changes():
