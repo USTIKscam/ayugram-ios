@@ -267,3 +267,5 @@
 - Последние Premium изменения для transcription UI находятся в commit после checkout Simulator #20, поэтому текущая полная сборка их не проверяет. Нужен свежий полный Simulator compile после освобождения serialized queue; они изменяют только UI-квоту, server entitlement не меняется.
 
 - Quick Reaction setup теперь следует localPremium для доступности UI выбора. RPC-операции всё ещё ограничены серверной подпиской. Полный compile этой правки не запускался; queued Simulator baseline #20 относится к более раннему SHA.
+
+- Simulator #20 (50287525521) remains in Bazel build on earlier source SHA `46dab114`; the last live snapshot showed 2,458/14,793 actions. The build has not reached package verification. Local Premium settings changes on current working tree require their own full macOS build. No new IPA or iPhone install verification is available. Local Premium only changes interface/account-count limits and does not provide Telegram server entitlement.

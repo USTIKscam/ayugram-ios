@@ -1,6 +1,6 @@
 import pytest
 
-from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_local_premium_quick_reaction_settings, integrate_local_premium_speech_to_text_settings, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_postbox_client_visibility, integrate_profile_presence_indicator, integrate_read_consumer, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
+from tools.apply_ios_overlay import HISTORY_FILTER_CALL, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_add_account_limit, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_local_premium_quick_reaction_settings, integrate_local_premium_settings_facts, integrate_local_premium_settings_screen_component, integrate_local_premium_settings_subscription, integrate_local_premium_speech_to_text_settings, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_postbox_client_visibility, integrate_profile_presence_indicator, integrate_read_consumer, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
 
 def test_changes_the_main_app_bundle_names_and_is_idempotent():
@@ -204,6 +204,71 @@ def test_local_premium_updates_emoji_and_sticker_picker_gate():
     assert "return user.isPremium || localPremium" in result
     assert "return localPremium" in result
     assert integrate_local_premium_entity_keyboard(result) == result
+
+
+def test_local_premium_reaches_main_settings_ui_facts():
+    source = '''func settingsFacts(data: PeerInfoScreenData, context: AccountContext) -> SettingsFacts {
+    var f = SettingsFacts()
+    if case let .user(user) = data.peer {
+        f.isPremium = user.isPremium
+    }
+    var isAccountPremium = context.isPremium
+    if case let .user(user) = data.peer {
+        isAccountPremium = user.isPremium
+    }
+    f.contextIsPremium = context.isPremium
+}'''
+    result = integrate_local_premium_settings_facts(source)
+    assert "f.isPremium = user.isPremium || localPremium" in result
+    assert "var isAccountPremium = context.isPremium || localPremium" in result
+    assert "isAccountPremium = user.isPremium || localPremium" in result
+    assert "f.contextIsPremium = context.isPremium || localPremium" in result
+    assert integrate_local_premium_settings_facts(result) == result
+
+
+def test_local_premium_updates_settings_screen_rows_live():
+    component = '''    let presentationData: PresentationData
+
+    init(context: AccountContext, data: PeerInfoScreenData?, presentationData: PresentationData) {
+        self.context = context
+        self.data = data
+        self.presentationData = presentationData
+    }
+
+    static func ==(lhs: SettingsScreenComponent, rhs: SettingsScreenComponent) -> Bool {
+        return lhs.context === rhs.context && lhs.data === rhs.data && lhs.presentationData === rhs.presentationData
+    }
+
+    settingsFacts(data: data, context: component.context)
+'''
+    result = integrate_local_premium_settings_screen_component(component)
+    assert "let localPremium: Bool" in result
+    assert "lhs.localPremium == rhs.localPremium" in result
+    assert "localPremium: component.localPremium" in result
+    assert integrate_local_premium_settings_screen_component(result) == result
+
+    screen = '''        self.dataDisposable = (combineLatest(queue: .mainQueue(), data, context.sharedContext.presentationData)
+        |> deliverOnMainQueue).startStrict(next: { [weak self] data, presentationData in
+            let rows = settingsSections(settingsFacts(data: data, context: context))
+            self.updateComponent(component: AnyComponent(SettingsScreenComponent(context: context, data: data, presentationData: presentationData)), transition: transition)
+        })
+'''
+    result = integrate_local_premium_settings_subscription(screen)
+    assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in result
+    assert "data, presentationData, localPremium in" in result
+    assert "settingsFacts(data: data, context: context, localPremium: localPremium)" in result
+    assert "presentationData: presentationData, localPremium: localPremium" in result
+    assert integrate_local_premium_settings_subscription(result) == result
+
+
+def test_local_premium_applies_to_four_device_account_limit():
+    source = '''            let current = SettingsAccountKind(isPremium: accountAndPeer?.1.isPremium == true, isTest: context.account.testingEnvironment)
+            let others = accountsAndPeers.map { SettingsAccountKind(isPremium: $0.1.isPremium, isTest: $0.0.account.testingEnvironment) }'''
+    result = integrate_local_premium_add_account_limit(source)
+    assert "currentLocalPremium" in result
+    assert "account.account.peerId.toInt64()" in result
+    assert "peer.isPremium || localPremium" in result
+    assert integrate_local_premium_add_account_limit(result) == result
 
 
 def test_postbox_allowlists_record_only_local_archive_files_and_are_idempotent():

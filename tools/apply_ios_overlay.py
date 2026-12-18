@@ -1396,6 +1396,118 @@ def integrate_local_premium_entity_keyboard(source: str) -> str:
     return source.replace(old, new, 1)
 
 
+def integrate_local_premium_settings_facts(source: str) -> str:
+    """Use account-local Premium for the UI-only fields in the main Settings page."""
+    legacy = '''func settingsFacts(data: PeerInfoScreenData, context: AccountContext) -> SettingsFacts {
+    var f = SettingsFacts()
+    if case let .user(user) = data.peer {
+        f.isPremium = user.isPremium
+'''
+    updated = '''func settingsFacts(data: PeerInfoScreenData, context: AccountContext, localPremium: Bool = false) -> SettingsFacts {
+    var f = SettingsFacts()
+    if case let .user(user) = data.peer {
+        f.isPremium = user.isPremium || localPremium
+'''
+    if legacy in source:
+        source = source.replace(legacy, updated, 1)
+    elif updated not in source:
+        raise SystemExit("Could not find unique settings facts Premium entry point")
+
+    legacy_account_premium = "    var isAccountPremium = context.isPremium\n"
+    updated_account_premium = "    var isAccountPremium = context.isPremium || localPremium\n"
+    if legacy_account_premium in source:
+        source = source.replace(legacy_account_premium, updated_account_premium, 1)
+    elif updated_account_premium not in source:
+        raise SystemExit("Could not find settings news-feed Premium gate")
+    old_user_premium = "        isAccountPremium = user.isPremium\n"
+    new_user_premium = "        isAccountPremium = user.isPremium || localPremium\n"
+    if old_user_premium in source:
+        source = source.replace(old_user_premium, new_user_premium, 1)
+    elif new_user_premium not in source:
+        raise SystemExit("Could not find settings account-peer Premium override")
+
+    legacy_context_premium = "    f.contextIsPremium = context.isPremium\n"
+    updated_context_premium = "    f.contextIsPremium = context.isPremium || localPremium\n"
+    if legacy_context_premium in source:
+        source = source.replace(legacy_context_premium, updated_context_premium, 1)
+    elif updated_context_premium not in source:
+        raise SystemExit("Could not find settings payment-row Premium value")
+    return source
+
+
+def integrate_local_premium_add_account_limit(source: str) -> str:
+    """Apply local Premium to the device-only four-account limit calculation."""
+    legacy_current = "            let current = SettingsAccountKind(isPremium: accountAndPeer?.1.isPremium == true, isTest: context.account.testingEnvironment)"
+    updated_current = '''            let currentLocalPremium = AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium
+            let current = SettingsAccountKind(isPremium: accountAndPeer?.1.isPremium == true || currentLocalPremium, isTest: context.account.testingEnvironment)'''
+    if legacy_current in source:
+        source = source.replace(legacy_current, updated_current, 1)
+    elif updated_current not in source:
+        raise SystemExit("Could not find unique current-account add limit")
+    legacy_others = "            let others = accountsAndPeers.map { SettingsAccountKind(isPremium: $0.1.isPremium, isTest: $0.0.account.testingEnvironment) }"
+    updated_others = '''            let others = accountsAndPeers.map { account, peer, _ in
+                let localPremium = AyuGramLocalFilterStore(accountPeerId: account.account.peerId.toInt64()).load().localPremium
+                return SettingsAccountKind(isPremium: peer.isPremium || localPremium, isTest: account.account.testingEnvironment)
+            }'''
+    if legacy_others in source:
+        source = source.replace(legacy_others, updated_others, 1)
+    elif updated_others not in source:
+        raise SystemExit("Could not find unique other-account add limit")
+    return source
+
+
+def integrate_local_premium_settings_screen_component(source: str) -> str:
+    """Pass the account-local Premium state through the live Settings screen."""
+    legacy_init = "    let presentationData: PresentationData\n\n    init(context: AccountContext, data: PeerInfoScreenData?, presentationData: PresentationData) {\n        self.context = context\n        self.data = data\n        self.presentationData = presentationData\n    }\n"
+    updated_init = "    let presentationData: PresentationData\n    let localPremium: Bool\n\n    init(context: AccountContext, data: PeerInfoScreenData?, presentationData: PresentationData, localPremium: Bool = false) {\n        self.context = context\n        self.data = data\n        self.presentationData = presentationData\n        self.localPremium = localPremium\n    }\n"
+    if legacy_init in source:
+        source = source.replace(legacy_init, updated_init, 1)
+    elif updated_init not in source:
+        raise SystemExit("Could not find SettingsScreenComponent initializer")
+    equality = "return lhs.context === rhs.context && lhs.data === rhs.data && lhs.presentationData === rhs.presentationData"
+    local_equality = equality + " && lhs.localPremium == rhs.localPremium"
+    if local_equality not in source and equality in source:
+        source = source.replace(equality, local_equality, 1)
+    elif local_equality not in source:
+        raise SystemExit("Could not find SettingsScreenComponent equality")
+    old_facts = "settingsFacts(data: data, context: component.context)"
+    new_facts = "settingsFacts(data: data, context: component.context, localPremium: component.localPremium)"
+    if old_facts in source:
+        source = source.replace(old_facts, new_facts, 1)
+    elif new_facts not in source:
+        raise SystemExit("Could not find SettingsScreenComponent settings facts call")
+    return source
+
+
+def integrate_local_premium_settings_subscription(source: str) -> str:
+    """Refresh settings rows when the current account's local Premium flag changes."""
+    old_signal = "        self.dataDisposable = (combineLatest(queue: .mainQueue(), data, context.sharedContext.presentationData)\n"
+    new_signal = "        let localPremiumSignal = ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())\n        self.dataDisposable = (combineLatest(queue: .mainQueue(), data, context.sharedContext.presentationData, localPremiumSignal)\n"
+    if old_signal in source:
+        source = source.replace(old_signal, new_signal, 1)
+    elif new_signal not in source:
+        raise SystemExit("Could not find unique SettingsScreen data subscription")
+    old_callback = ").startStrict(next: { [weak self] data, presentationData in\n"
+    new_callback = ").startStrict(next: { [weak self] data, presentationData, localPremium in\n"
+    if old_callback in source:
+        source = source.replace(old_callback, new_callback, 1)
+    elif new_callback not in source:
+        raise SystemExit("Could not find unique SettingsScreen data callback")
+    old_facts = "settingsSections(settingsFacts(data: data, context: context))"
+    new_facts = "settingsSections(settingsFacts(data: data, context: context, localPremium: localPremium))"
+    if old_facts in source:
+        source = source.replace(old_facts, new_facts, 1)
+    elif new_facts not in source:
+        raise SystemExit("Could not find SettingsScreen settings facts calculation")
+    old_component = "SettingsScreenComponent(context: context, data: data, presentationData: presentationData)"
+    new_component = "SettingsScreenComponent(context: context, data: data, presentationData: presentationData, localPremium: localPremium)"
+    if old_component in source:
+        source = source.replace(old_component, new_component, 1)
+    elif new_component not in source:
+        raise SystemExit("Could not find SettingsScreen component creation")
+    return source
+
+
 def integrate_postbox_allowlists(allowed_importers: str, allowed_access: str) -> tuple[str, str]:
     """Record the deliberate Postbox bridge needed by local message archive viewers/settings."""
     archive_paths = (
@@ -1481,6 +1593,20 @@ def main() -> int:
             raise SystemExit("Could not find ChatEntityKeyboardInputNode Bazel dependency insertion point")
         keyboard_build_path.write_text(keyboard_build_text.replace(dependency_anchor, dependency_anchor + settings_model_dependency, 1), encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into emoji and sticker picker gates")
+
+    settings_rows_path = checkout / "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsRowViews.swift"
+    settings_rows_text = integrate_local_premium_settings_facts(settings_rows_path.read_text(encoding="utf-8"))
+    settings_rows_path.write_text(settings_rows_text, encoding="utf-8", newline="\n")
+    settings_component_path = checkout / "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsScreenComponent.swift"
+    settings_component_text = integrate_local_premium_settings_screen_component(settings_component_path.read_text(encoding="utf-8"))
+    settings_component_path.write_text(settings_component_text, encoding="utf-8", newline="\n")
+    settings_screen_path = checkout / "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsScreen.swift"
+    settings_screen_text = integrate_local_premium_settings_subscription(settings_screen_path.read_text(encoding="utf-8"))
+    settings_screen_path.write_text(settings_screen_text, encoding="utf-8", newline="\n")
+    settings_actions_path = checkout / "submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift"
+    settings_actions_text = integrate_local_premium_add_account_limit(settings_actions_path.read_text(encoding="utf-8"))
+    settings_actions_path.write_text(settings_actions_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into settings rows and account-count limits")
 
     allowed_importers_path = checkout / "submodules/Postbox/AllowedImporters.txt"
     allowed_access_path = checkout / "submodules/Postbox/AllowedPostboxAccess.txt"
