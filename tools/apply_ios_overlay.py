@@ -2487,6 +2487,22 @@ def integrate_local_premium_account_switcher_badge(source: str) -> str:
     return source
 
 
+def integrate_local_premium_name_color_profile_badge(source: str) -> str:
+    """Show a local Premium badge in the own-profile name-color preview."""
+    old = "peer.isPremium && !premiumConfiguration.isPremiumDisabled"
+    new = "(peer.isPremium || (peer.id == item.context.account.peerId && (item.context.isPremium || AyuGramLocalFilterStore(accountPeerId: item.context.account.peerId.toInt64()).load().localPremium))) && !premiumConfiguration.isPremiumDisabled"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique name-color profile preview Premium badge")
+        source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find name-color SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -5849,6 +5865,11 @@ def main() -> int:
             raise SystemExit("Could not find account-switcher SettingsModel dependency insertion point")
         account_switcher_build_path.write_text(account_switcher_build_text.replace(account_switcher_anchor, account_switcher_anchor + account_switcher_dependency, 1), encoding="utf-8", newline="\n")
     print("Integrated account-local Premium badge into account switcher")
+
+    name_color_preview_path = checkout / "submodules/TelegramUI/Components/Settings/PeerNameColorScreen/Sources/PeerNameColorProfilePreviewItem.swift"
+    name_color_preview_text = integrate_local_premium_name_color_profile_badge(name_color_preview_path.read_text(encoding="utf-8"))
+    name_color_preview_path.write_text(name_color_preview_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium badge into name-color profile preview")
 
     profile_header = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoHeaderNode.swift"
     profile_header_text = integrate_profile_presence_indicator(profile_header.read_text(encoding="utf-8"))
