@@ -3181,6 +3181,12 @@ def integrate_local_premium_story_send_as(source: str) -> str:
 
 def integrate_local_premium_entity_keyboard(source: str) -> str:
     """Apply account-local Premium to native emoji/sticker picker availability gates."""
+    old_editor_gate = "if !file.isPremiumSticker {"
+    local_editor_gate = "if !file.isPremiumSticker || hasPremium {"
+    if local_editor_gate not in source and old_editor_gate in source:
+        if source.count(old_editor_gate) != 1:
+            raise SystemExit("Could not find unique premium-sticker editor action gate")
+        source = source.replace(old_editor_gate, local_editor_gate, 1)
     custom_emoji_old = '''                    return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId)) |> map { peer -> Bool in
                         var hasPremium = false
                         if case let .user(user) = peer, user.isPremium {
