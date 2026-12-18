@@ -3430,6 +3430,28 @@ def integrate_local_premium_gift_wear_action(source: str, build: str) -> tuple[s
     return source, build
 
 
+def integrate_local_premium_owned_gift_badge(source: str, build: str) -> tuple[str, str]:
+    """Show the account's local Premium mark in the owned collectible-gift presentation."""
+    old = "if peer.id == component.context.account.peerId, peer.isPremium {"
+    new = "if peer.id == component.context.account.peerId, (peer.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium) {"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique owned gift Premium badge condition")
+        source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find GiftViewScreen SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in build:
+        anchor = '        "//submodules/AccountContext",\n'
+        if build.count(anchor) != 1:
+            raise SystemExit("Could not find GiftViewScreen SettingsModel dependency point")
+        build = build.replace(anchor, anchor + dependency, 1)
+    return source, build
+
+
 def integrate_local_premium_forward_rich_text(source: str) -> str:
     """Use account-local Premium for the rich-text hide-senders option when forwarding."""
     replacements = {
@@ -5129,6 +5151,14 @@ def main() -> int:
     )
     gift_wear_path.write_text(gift_wear_text, encoding="utf-8", newline="\n")
     gift_wear_build_path.write_text(gift_wear_build, encoding="utf-8", newline="\n")
+    owned_gift_path = checkout / "submodules/TelegramUI/Components/Gifts/GiftViewScreen/Sources/GiftViewScreen.swift"
+    owned_gift_build_path = checkout / "submodules/TelegramUI/Components/Gifts/GiftViewScreen/BUILD"
+    owned_gift_text, owned_gift_build = integrate_local_premium_owned_gift_badge(
+        owned_gift_path.read_text(encoding="utf-8"),
+        owned_gift_build_path.read_text(encoding="utf-8"),
+    )
+    owned_gift_path.write_text(owned_gift_text, encoding="utf-8", newline="\n")
+    owned_gift_build_path.write_text(owned_gift_build, encoding="utf-8", newline="\n")
     qr_studio_path = checkout / "submodules/TelegramUI/Components/QrStudioScreen/Sources/QrStudioScreen.swift"
     qr_studio_build_path = checkout / "submodules/TelegramUI/Components/QrStudioScreen/BUILD"
     qr_studio_text, qr_studio_build = integrate_local_premium_qr_studio(
