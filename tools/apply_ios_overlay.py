@@ -2752,6 +2752,12 @@ def integrate_local_premium_create_bot_gate(source: str) -> str:
         if source.count(old) != 1:
             raise SystemExit("Could not find unique CreateBotScreen Premium subscription")
         source = source.replace(old, new, 1)
+    old_error_limit = "                        let isPremium = (await component.context.engine.data.get(\n                            TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)\n                        ).get())?.isPremium ?? false\n"
+    new_error_limit = "                        let serverIsPremium = (await component.context.engine.data.get(\n                            TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)\n                        ).get())?.isPremium ?? false\n                        let isPremium = serverIsPremium || component.context.isPremium\n"
+    if new_error_limit not in source:
+        if source.count(old_error_limit) != 1:
+            raise SystemExit("Could not find unique CreateBotScreen server-limit fallback")
+        source = source.replace(old_error_limit, new_error_limit, 1)
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:

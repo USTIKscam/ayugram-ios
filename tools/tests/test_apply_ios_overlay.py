@@ -231,6 +231,10 @@ def test_local_premium_updates_speech_to_text_settings_ui():
                     return peer?.isPremium ?? false
                 }
                 |> distinctUntilChanged
+                    case .limitExceeded:
+                        let isPremium = (await component.context.engine.data.get(
+                            TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)
+                        ).get())?.isPremium ?? false
 '''
     result = integrate_local_premium_speech_to_text_settings(source)
     assert "ayuGramLocalPremiumSignal(accountPeerId: component.context.account.peerId.toInt64())" in result
@@ -879,12 +883,17 @@ import AccountContext
                     return peer?.isPremium ?? false
                 }
                 |> distinctUntilChanged
+                    case .limitExceeded:
+                        let isPremium = (await component.context.engine.data.get(
+                            TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)
+                        ).get())?.isPremium ?? false
 '''
     result = integrate_local_premium_create_bot_gate(source)
 
     assert "import SettingsModel\n" in result
     assert "ayuGramLocalPremiumSignal(accountPeerId: component.context.account.peerId.toInt64())" in result
     assert "return (peer?.isPremium ?? false) || localPremium" in result
+    assert "let isPremium = serverIsPremium || component.context.isPremium" in result
     assert integrate_local_premium_create_bot_gate(result) == result
 
 
