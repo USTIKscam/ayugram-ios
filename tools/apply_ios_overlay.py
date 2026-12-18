@@ -2353,6 +2353,17 @@ def integrate_local_premium_profile_owner_text(source: str) -> str:
     return source
 
 
+def integrate_local_premium_story_viewers(source: str) -> str:
+    """Apply account-local Premium to the current account's Story viewers UI."""
+    old = "                        hasPremium = user.isPremium\n"
+    new = "                        hasPremium = user.isPremium || (user.id == component.context.account.peerId && AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium)\n"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique Story viewer Premium mapping")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_custom_emoji_context_menu(source: str) -> str:
     """Use account-local Premium when showing premium emoji context-menu locks."""
     old = '''        return context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: accountPeerId))
@@ -4949,6 +4960,7 @@ def main() -> int:
     story_chat_content_path.write_text(story_chat_content_text, encoding="utf-8", newline="\n")
     story_context_menu_path = checkout / "submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerComponent.swift"
     story_context_menu_text = integrate_local_premium_story_context_menu(story_context_menu_path.read_text(encoding="utf-8"))
+    story_context_menu_text = integrate_local_premium_story_viewers(story_context_menu_text)
     story_context_menu_path.write_text(story_context_menu_text, encoding="utf-8", newline="\n")
     similar_channels_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageJoinedChannelBubbleContentNode/Sources/ChatMessageJoinedChannelBubbleContentNode.swift"
     similar_channels_build_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageJoinedChannelBubbleContentNode/BUILD"
