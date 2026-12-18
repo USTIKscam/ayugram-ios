@@ -244,3 +244,5 @@
 - 2026-12-18: `localPremium` теперь также подключён к общему `ChatEntityKeyboardInputNode.hasPremium`, который используется emoji/sticker picker и связанных screen gates. Patcher migration test и idempotency добавлены. Python suite — 38/38; force/normal overlay, PostboxImportCheck, Android audit 33/33 и diff checks прошли. Новое изменение ещё не компилировалось на macOS.
 
 - 2026-12-18: Simulator run #17 (50244129880, commit 9ed4e4) dispatched from current main. Free hosted xcode-27 runner passed macOS/Xcode preflight and is fetching pinned Telegram-iOS source; overlay, Postbox checker and Bazel app build have not started yet. Local checks repeated after dispatch: Python 38/38 and Android audit 33/33. git ls-remote still matches pinned Telegram-iOS 4334a025 and AyuGram4A rewrite 70131456.
+
+- 2026-12-18: Simulator #17 завершил source fetch (3m32s), overlay, private config и simulator Make.py setup успешно. Bazel 9.2.0 запущен на target //Telegram:Telegram; job активен, видимый лог прошёл анализ 140 packages / 7,133 targets без ошибки на этом этапе. Нужен исход компиляции и package verification.

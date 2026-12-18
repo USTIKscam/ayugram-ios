@@ -228,3 +228,5 @@
 - 2026-12-18: Run #16 фактически выполнил macOS/Xcode preflight и overlay, затем остановился на upstream `PostboxImportCheck` из-за отсутствовавших allowlist entries для двух файлов AyuGram message archive. Patcher теперь генерирует узкие entries; локальный upstream checker прошёл. Нужен свежий Simulator run для проверки компиляции Swift/Bazel, особенно новых `localPremium` profile и keyboard gates.
 
 - 2026-12-18: Current full Simulator run #17 is in progress on the free hosted runner. It has only passed preflight and is fetching source. Compilation and latest overlay validation remain unverified. Full feature parity, a fresh device IPA, and iPhone installation/runtime checks remain incomplete.
+
+- 2026-12-18: Run #17 достиг Bazel analysis //Telegram:Telegram (7,133 targets в последнем просмотренном логе). Ошибок пока нет, build не завершён; IPA не собрана.
