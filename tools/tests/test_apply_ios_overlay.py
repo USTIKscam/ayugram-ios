@@ -1,4 +1,72 @@
 import pytest
+from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows
+
+
+def test_saved_message_search_tags_use_account_local_premium():
+    title_panel = '''func title() {
+    if let search = chatPresentationInterfaceState.search {
+        var matches = false
+        if chatPresentationInterfaceState.chatLocation.peerId == context.account.peerId {
+            if chatPresentationInterfaceState.hasSearchTags || !chatPresentationInterfaceState.isPremium {
+                matches = true
+            }
+        }
+        if case .standard(.embedded) = chatPresentationInterfaceState.mode {
+            if !chatPresentationInterfaceState.isPremium {
+                matches = false
+            }
+        }
+    }
+}
+'''
+    search_panel = '''func update() {
+        let panelHeight: CGFloat = 40.0
+        if !params.interfaceState.isPremium { showPromo() }
+        if !params.interfaceState.isPremium { showPaywall() }
+        if !params.interfaceState.isPremium { showContextPaywall() }
+        itemView.update(isLocked: !params.interfaceState.isPremium)
+    }
+'''
+
+    title_result, search_result = integrate_local_premium_search_tags(title_panel, search_panel)
+    assert "chatPresentationInterfaceState.isPremium || context.isPremium" in title_result
+    assert "chatPresentationInterfaceState.hasSearchTags || !hasAyuGramPremium" in title_result
+    assert "if !hasAyuGramPremium" in title_result
+    assert "params.interfaceState.isPremium || self.context.isPremium" in search_result
+    assert "!params.interfaceState.isPremium" not in search_result
+    assert "isLocked: !hasAyuGramPremium" in search_result
+    assert integrate_local_premium_search_tags(title_result, search_result) == (title_result, search_result)
+
+
+def test_profile_settings_rows_use_account_local_premium_on_pinned_source_shape():
+    source = '''import AccountContext
+func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
+    var setStatusTitle = ""
+    if case let .user(peer) = data.peer, peer.isPremium {
+        setStatusTitle = "set"
+    }
+    var isAccountPremium = context.isPremium
+    if case let .user(user) = data.peer {
+        isAccountPremium = user.isPremium
+    }
+    if !isPremiumDisabled || context.isPremium {
+        showPremium()
+    }
+    if !isPremiumDisabled || context.isPremium {
+        showBusiness()
+    }
+    if data.peer?.isPremium == true && !context.account.testingEnvironment {
+        hasPremiumAccounts = true
+    }
+}
+'''
+    result = integrate_local_premium_profile_settings_rows(source)
+    assert "peer.id == context.account.peerId && (context.isPremium || localPremium)" in result
+    assert "var isAccountPremium = context.isPremium || localPremium" in result
+    assert "user.id == context.account.peerId && (context.isPremium || localPremium)" in result
+    assert result.count("if !isPremiumDisabled || context.isPremium || localPremium {") == 2
+    assert "data.peer?.id == context.account.peerId && localPremium" in result
+    assert integrate_local_premium_profile_settings_rows(result) == result
 
 from tools.apply_ios_overlay import HISTORY_FILTER_CALL, HISTORY_GROUP_TEXTS, integrate_local_premium_news_tab_signal, integrate_auto_scheduling, integrate_in_chat_prefetch, integrate_local_premium_add_account_limit, integrate_local_premium_chat_state, integrate_local_premium_chat_ui_gates, integrate_local_premium_chat_list_v2_page_data, integrate_local_premium_chat_list_v2_pin_limit, integrate_local_premium_context, integrate_local_premium_entity_keyboard, integrate_local_premium_profile_story_gates, integrate_local_premium_peer_info_limits, integrate_local_premium_create_bot_gate, integrate_local_premium_media_editor_gates, integrate_local_premium_camera_story_gate, integrate_local_premium_recommended_peers_gate, integrate_local_premium_old_channels_limits, integrate_local_premium_story_send_as, integrate_local_premium_profile_edit_account_help, integrate_local_premium_profile_snapshot, integrate_local_premium_profile_owner_text, integrate_local_premium_story_viewers, integrate_local_premium_profile_bio_entities, integrate_local_premium_forum_topic_emoji, integrate_local_premium_allowed_reactions_search, integrate_local_premium_rich_text_send_effects, integrate_local_premium_account_switcher_badge, integrate_local_premium_name_color_profile_badge, integrate_local_premium_chat_text_input_preview, integrate_local_premium_story_high_quality, integrate_local_premium_text_processing, integrate_local_premium_avatar_editor, integrate_local_premium_attachment_actions, integrate_local_premium_todo_send_gate, integrate_local_premium_rich_text_gate, integrate_local_premium_sticker_link, integrate_local_premium_profile_notes, integrate_local_premium_wallpaper_gallery, integrate_local_premium_theme_accent, integrate_local_premium_copy_protection, integrate_local_premium_chat_todo_context_menu, integrate_local_premium_profile_copy_protection, integrate_local_premium_peer_copy_protection_action, integrate_local_premium_account_name_color, integrate_local_premium_gift_wear_action, integrate_local_premium_owned_gift_badge, integrate_local_premium_forward_rich_text, integrate_local_premium_no_ads_action, integrate_local_premium_ad_close_action, integrate_local_premium_rich_text_attachment, integrate_local_premium_ads_info_remove, integrate_local_premium_message_action_limits, integrate_local_premium_profile_settings_rows, integrate_local_premium_qr_studio, integrate_local_premium_qr_emoji_tab, integrate_local_premium_story_context_menu, integrate_local_premium_similar_channels, integrate_local_premium_emoji_status_search, integrate_local_premium_emoji_suggestions, integrate_local_premium_emoji_pager, integrate_local_premium_emoji_search_source, integrate_local_premium_quick_reaction_settings, integrate_local_premium_settings_facts, integrate_local_premium_settings_screen_component, integrate_local_premium_settings_subscription, integrate_local_premium_send_effects, integrate_local_premium_speech_to_text_settings, integrate_local_premium_account_limit, integrate_local_premium_settings_account_help, integrate_logout_local_data_cleanup, integrate_sponsored_ad_visibility, integrate_mark_read_after_send, integrate_message_history_viewer, integrate_message_text_history, integrate_peer_info_settings_dependencies, integrate_postbox_allowlists, integrate_postbox_client_visibility, integrate_profile_presence_indicator, integrate_read_consumer, integrate_read_receipt_gate, integrate_ttl_context_menu_action, integrate_ttl_read_receipt_api, integrate_ttl_secret_read_gate, render_about_metadata, set_main_app_display_name
 
@@ -883,7 +951,7 @@ if (data.peer?.isPremium == true || context.isPremium) && !context.account.testi
     assert "peer.id == context.account.peerId && (context.isPremium || localPremium)" in result
     assert "user.id == context.account.peerId && (context.isPremium || localPremium)" in result
     assert result.count("!isPremiumDisabled || context.isPremium || localPremium") == 2
-    assert "data.peer?.isPremium == true || context.isPremium || localPremium" in result
+    assert "data.peer?.id == context.account.peerId && localPremium" in result
     assert integrate_local_premium_profile_settings_rows(result) == result
 
 

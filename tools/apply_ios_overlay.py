@@ -2363,7 +2363,8 @@ def integrate_local_premium_settings_account_help(source: str) -> str:
     old_current = "    if data.peer?.isPremium == true && !context.account.testingEnvironment {\n"
     new_current = "    if (data.peer?.isPremium == true || context.isPremium) && !context.account.testingEnvironment {\n"
     local_current = "    if (data.peer?.isPremium == true || context.isPremium || localPremium) && !context.account.testingEnvironment {\n"
-    if new_current not in source and local_current not in source:
+    self_local_current = "    if (data.peer?.isPremium == true || (data.peer?.id == context.account.peerId && localPremium)) && !context.account.testingEnvironment {\n"
+    if new_current not in source and local_current not in source and self_local_current not in source:
         if source.count(old_current) != 1:
             raise SystemExit("Could not find unique Settings account Premium help condition")
         source = source.replace(old_current, new_current, 1)
@@ -3908,23 +3909,42 @@ def integrate_local_premium_profile_settings_rows(source: str) -> str:
             raise SystemExit("Could not find settingsItems Premium state insertion point")
         source = source.replace(signature, signature + local_value, 1)
 
-    replacements = {
-        "if case let .user(peer) = data.peer, peer.isPremium || (peer.id == context.account.peerId && context.isPremium) {":
+    replacements = (
+        (
             "if case let .user(peer) = data.peer, peer.isPremium || (peer.id == context.account.peerId && (context.isPremium || localPremium)) {",
-        "var isAccountPremium = context.isPremium":
-            "var isAccountPremium = context.isPremium || localPremium",
-        "isAccountPremium = user.isPremium || (user.id == context.account.peerId && context.isPremium)":
+            (
+                "if case let .user(peer) = data.peer, peer.isPremium || (peer.id == context.account.peerId && context.isPremium) {",
+                "if case let .user(peer) = data.peer, peer.isPremium {",
+            ),
+            1,
+        ),
+        ("var isAccountPremium = context.isPremium || localPremium", ("var isAccountPremium = context.isPremium",), 1),
+        (
             "isAccountPremium = user.isPremium || (user.id == context.account.peerId && (context.isPremium || localPremium))",
-        "if !isPremiumDisabled || context.isPremium {":
-            "if !isPremiumDisabled || context.isPremium || localPremium {",
-        "if (data.peer?.isPremium == true || context.isPremium) && !context.account.testingEnvironment {":
-            "if (data.peer?.isPremium == true || context.isPremium || localPremium) && !context.account.testingEnvironment {",
-    }
-    for old, new in replacements.items():
+            (
+                "isAccountPremium = user.isPremium || (user.id == context.account.peerId && localPremium) || (user.id == context.account.peerId && (context.isPremium || localPremium))",
+                "isAccountPremium = user.isPremium || (user.id == context.account.peerId && localPremium)",
+                "isAccountPremium = user.isPremium || (user.id == context.account.peerId && context.isPremium)",
+                "isAccountPremium = user.isPremium",
+            ),
+            1,
+        ),
+        ("if !isPremiumDisabled || context.isPremium || localPremium {", ("if !isPremiumDisabled || context.isPremium {",), 2),
+        (
+            "if (data.peer?.isPremium == true || (data.peer?.id == context.account.peerId && localPremium)) && !context.account.testingEnvironment {",
+            (
+                "if (data.peer?.isPremium == true || context.isPremium || localPremium) && !context.account.testingEnvironment {",
+                "if (data.peer?.isPremium == true || context.isPremium) && !context.account.testingEnvironment {",
+                "if data.peer?.isPremium == true && !context.account.testingEnvironment {",
+            ),
+            1,
+        ),
+    )
+    for new, old_values, expected in replacements:
         if new not in source:
-            expected = 2 if old == "if !isPremiumDisabled || context.isPremium {" else 1
-            if source.count(old) != expected:
-                raise SystemExit(f"Could not find expected profile Settings Premium condition: {old}")
+            old = next((value for value in old_values if source.count(value) == expected), None)
+            if old is None:
+                raise SystemExit(f"Could not find expected profile Settings Premium condition, tried: {old_values}")
             source = source.replace(old, new)
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
@@ -4363,7 +4383,8 @@ def integrate_local_premium_settings_newsfeed_gate(source: str) -> str:
     old = "        isAccountPremium = user.isPremium\n"
     new = "        isAccountPremium = user.isPremium || (user.id == context.account.peerId && context.isPremium)\n"
     local_new = "        isAccountPremium = user.isPremium || (user.id == context.account.peerId && (context.isPremium || localPremium))\n"
-    if new in source or local_new in source:
+    settings_rows_new = "        isAccountPremium = user.isPremium || (user.id == context.account.peerId && localPremium)\n"
+    if new in source or local_new in source or settings_rows_new in source:
         return source
     if source.count(old) != 1:
         raise SystemExit("Could not find unique Settings News/Contacts Premium state")
@@ -5034,6 +5055,54 @@ def integrate_local_premium_folder_member_limit(source: str) -> str:
             raise SystemExit("Could not find unique ChatListV2 folder member-limit Premium check")
         source = source.replace(old_premium, new_premium, 1)
     return source
+
+def integrate_local_premium_search_tags(title_panel: str, search_panel: str) -> tuple[str, str]:
+    """Use account-local Premium for UI-only saved-message search tag affordances."""
+    title_gate = """    if let search = chatPresentationInterfaceState.search {
+        var matches = false
+"""
+    if "let hasAyuGramPremium = chatPresentationInterfaceState.isPremium || context.isPremium" not in title_panel:
+        if title_panel.count(title_gate) != 1:
+            raise SystemExit("Could not find unique chat title search Premium gate")
+        title_panel = title_panel.replace(
+            title_gate,
+            title_gate.replace(
+                "        var matches = false\n",
+                "        var matches = false\n        let hasAyuGramPremium = chatPresentationInterfaceState.isPremium || context.isPremium\n",
+            ),
+            1,
+        )
+    title_panel = title_panel.replace("chatPresentationInterfaceState.hasSearchTags || !chatPresentationInterfaceState.isPremium", "chatPresentationInterfaceState.hasSearchTags || !hasAyuGramPremium")
+    title_panel = title_panel.replace("if !chatPresentationInterfaceState.isPremium {\n                matches = false", "if !hasAyuGramPremium {\n                matches = false")
+    if "!hasAyuGramPremium" not in title_panel:
+        raise SystemExit("Chat title saved-message search Premium integration was incomplete")
+
+    search_gate = "    private func update(params: Params, transition: ContainedViewLayoutTransition) {\n        let panelHeight: CGFloat = 40.0\n"
+    if "let hasAyuGramPremium = params.interfaceState.isPremium || self.context.isPremium" not in search_panel:
+        if search_panel.count(search_gate) == 1:
+            search_panel = search_panel.replace(
+                search_gate,
+                search_gate + "        let hasAyuGramPremium = params.interfaceState.isPremium || self.context.isPremium\n",
+                1,
+            )
+        elif search_panel.count("        let panelHeight: CGFloat = 40.0\n") == 1:
+            fixture_gate = "        let panelHeight: CGFloat = 40.0\n"
+            search_panel = search_panel.replace(
+                fixture_gate,
+                fixture_gate + "        let hasAyuGramPremium = params.interfaceState.isPremium || self.context.isPremium\n",
+                1,
+            )
+        else:
+            raise SystemExit("Could not find unique search tag panel Premium gate")
+    search_panel = search_panel.replace("!params.interfaceState.isPremium", "!hasAyuGramPremium")
+    if "isLocked: !hasAyuGramPremium" not in search_panel:
+        search_panel = search_panel.replace("isLocked: !params.interfaceState.isPremium", "isLocked: !hasAyuGramPremium")
+    if search_panel.count("!params.interfaceState.isPremium"):
+        raise SystemExit("Search tag panel still contains server-only Premium gates")
+    if "!hasAyuGramPremium" not in search_panel:
+        raise SystemExit("Search tag panel Premium integration was incomplete")
+    return title_panel, search_panel
+
 
 def main() -> int:
     parser = argparse.ArgumentParser()
@@ -5866,6 +5935,16 @@ def main() -> int:
         account_text = account_text.replace(presence_call, account_call, 1)
     account_source.write_text(account_text, encoding="utf-8", newline="\n")
     print("Integrated account-local online status preference")
+
+    title_panel_path = checkout / "submodules/TelegramUI/Sources/ChatInterfaceTitlePanelNodes.swift"
+    search_tag_panel_path = checkout / "submodules/TelegramUI/Sources/ChatSearchTitleAccessoryPanelNode.swift"
+    title_panel_text, search_tag_panel_text = integrate_local_premium_search_tags(
+        title_panel_path.read_text(encoding="utf-8"),
+        search_tag_panel_path.read_text(encoding="utf-8"),
+    )
+    title_panel_path.write_text(title_panel_text, encoding="utf-8", newline="\n")
+    search_tag_panel_path.write_text(search_tag_panel_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into saved-message search tags")
 
     date_status = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/ChatMessageDateAndStatusNode.swift"
     date_status_text = date_status.read_text(encoding="utf-8")
