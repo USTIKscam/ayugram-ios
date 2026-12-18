@@ -1883,6 +1883,31 @@ def integrate_manual_message_archive_action(source: str) -> str:
         source = source.replace(anchor, anchor + settings_import, 1)
     anchor = "        if !isReplyThreadHead, (!data.messageActions.options.intersection([.deleteLocally, .deleteGlobally]).isEmpty || clearCacheAsDelete) {\n"
     if "archiveActionTitle" in source and "archiveMessageIds" in source:
+        if "saveAndDeleteActionTitle" not in source:
+            delete_anchor = "        if !isReplyThreadHead, (!data.messageActions.options.intersection([.deleteLocally, .deleteGlobally]).isEmpty || clearCacheAsDelete) {\n"
+            if source.count(delete_anchor) != 1:
+                raise SystemExit("Could not find unique delete-menu AyuGram save-and-delete insertion point")
+            save_and_delete_action = (
+                "        if AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().saveDeletedMessages,\n"
+                "           message.id.namespace == Namespaces.Message.Cloud,\n"
+                "           !isCopyProtected,\n"
+                "           !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) {\n"
+                "            let saveAndDeleteActionTitle = Locale.preferredLanguages.first?.hasPrefix(\"ru\") == true ? \"Удалить и сохранить в архиве\" : \"Delete and keep in AyuGram history\"\n"
+                "            actions.append(.action(ContextMenuActionItem(text: saveAndDeleteActionTitle, textColor: .destructive, icon: { theme in\n"
+                "                return generateTintedImage(image: UIImage(bundleImageName: \"Chat/Context Menu/Delete\"), color: theme.actionSheet.destructiveActionTextColor)\n"
+                "            }, action: { controller, f in\n"
+                "                let archiveMessageIds = (selectAll ? messages : [message]).map(\\.id)\n"
+                "                let _ = context.account.postbox.transaction { transaction in\n"
+                "                    for messageId in archiveMessageIds {\n"
+                "                        ayuGramArchiveMessageForUserAction(transaction: transaction, mediaBox: context.account.postbox.mediaBox, accountPeerId: context.account.peerId, messageId: messageId)\n"
+                "                    }\n"
+                "                }.start(next: { _ in\n"
+                "                    interfaceInteraction.deleteMessages(selectAll ? messages : [message], controller, f)\n"
+                "                })\n"
+                "            })))\n"
+                "        }\n\n"
+            )
+            source = source.replace(delete_anchor, save_and_delete_action + delete_anchor, 1)
         old_gate = "        if message.id.namespace == Namespaces.Message.Cloud,\n"
         new_gate = "        if AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().saveDeletedMessages,\n           message.id.namespace == Namespaces.Message.Cloud,\n"
         if new_gate not in source:
@@ -1920,6 +1945,30 @@ def integrate_manual_message_archive_action(source: str) -> str:
         "            })))\n"
         "        }\n\n"
     )
+    delete_anchor = "        if !isReplyThreadHead, (!data.messageActions.options.intersection([.deleteLocally, .deleteGlobally]).isEmpty || clearCacheAsDelete) {\n"
+    save_and_delete_action = (
+        "        if AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().saveDeletedMessages,\n"
+        "           message.id.namespace == Namespaces.Message.Cloud,\n"
+        "           !isCopyProtected,\n"
+        "           !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) {\n"
+        "            let saveAndDeleteActionTitle = Locale.preferredLanguages.first?.hasPrefix(\"ru\") == true ? \"Удалить и сохранить в архиве\" : \"Delete and keep in AyuGram history\"\n"
+        "            actions.append(.action(ContextMenuActionItem(text: saveAndDeleteActionTitle, textColor: .destructive, icon: { theme in\n"
+        "                return generateTintedImage(image: UIImage(bundleImageName: \"Chat/Context Menu/Delete\"), color: theme.actionSheet.destructiveActionTextColor)\n"
+        "            }, action: { controller, f in\n"
+        "                let archiveMessageIds = (selectAll ? messages : [message]).map(\\.id)\n"
+        "                let _ = context.account.postbox.transaction { transaction in\n"
+        "                    for messageId in archiveMessageIds {\n"
+        "                        ayuGramArchiveMessageForUserAction(transaction: transaction, mediaBox: context.account.postbox.mediaBox, accountPeerId: context.account.peerId, messageId: messageId)\n"
+        "                    }\n"
+        "                }.start(next: { _ in\n"
+        "                    interfaceInteraction.deleteMessages(selectAll ? messages : [message], controller, f)\n"
+        "                })\n"
+        "            })))\n"
+        "        }\n\n"
+    )
+    if source.count(delete_anchor) != 1:
+        raise SystemExit("Could not find unique delete-menu AyuGram save-and-delete insertion point")
+    action += save_and_delete_action
     return source.replace(anchor, action + anchor, 1)
 
 
