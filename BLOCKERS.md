@@ -255,3 +255,5 @@
 - Live-log Simulator #19 не добавлял новых строк около 10 минут на upstream Lean Proofs.World.LivenessCover; runner/job остаются активными. Возможен длительный или зависший upstream action, но GitHub пока не дал terminal failure. Проверка продолжится до изменения состояния/таймаута.
 
 - Simulator #19 не завершился, но live-log stagnates на Proofs.World.LivenessCover с 10:25 UTC. Hosted job API продолжает in_progress; до настроенного 180-minute timeout остаётся около 76 минут.
+
+- Upstream Lean proof action в Simulator #19 не добавлял log output около 40 минут, хотя job status остаётся in_progress. До полного job timeout около 54 минут. При timeout нужен анализ runner failure и повторный run/конфигурация.
