@@ -36,6 +36,12 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     public var saveFormatting: Bool
     /// Preserves reaction counts and selection state in the deleted-message archive.
     public var saveReactions: Bool
+    public var saveMedia: Bool
+    public var saveMediaInPrivateChats: Bool
+    public var saveMediaInPublicChannels: Bool
+    public var saveMediaInPrivateChannels: Bool
+    public var saveMediaInPublicGroups: Bool
+    public var saveMediaInPrivateGroups: Bool
     /// Enables Telegram's locally evaluated Premium interface limits for this account.
     /// Telegram may still reject server operations because this does not change subscription state.
     public var localPremium: Bool
@@ -45,7 +51,7 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
     /// Local marker shown beside entries in the deleted-message archive.
     public var deletedMessageMark: String
 
-    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true, sendReadPackets: Bool = true, sendUploadProgress: Bool = true, sendOfflinePacketAfterOnline: Bool = false, showGhostToggleInDrawer: Bool = true, markReadAfterSend: Bool = true, hideSponsoredMessages: Bool = true, saveMessagesHistory: Bool = true, saveForBots: Bool = true, saveDeletedMessages: Bool = true, saveFormatting: Bool = true, saveReactions: Bool = true, deletedMessageMark: String = "🧹", localPremium: Bool = false) {
+    public init(isEnabled: Bool = false, filterChatMessages: Bool = false, caseInsensitive: Bool = true, patterns: [String] = [], editedMessageLabel: String? = nil, automaticallyScheduleMessages: Bool = false, sendOnlinePackets: Bool = true, sendReadPackets: Bool = true, sendUploadProgress: Bool = true, sendOfflinePacketAfterOnline: Bool = false, showGhostToggleInDrawer: Bool = true, markReadAfterSend: Bool = true, hideSponsoredMessages: Bool = true, saveMessagesHistory: Bool = true, saveForBots: Bool = true, saveDeletedMessages: Bool = true, saveFormatting: Bool = true, saveReactions: Bool = true, saveMedia: Bool = true, saveMediaInPrivateChats: Bool = true, saveMediaInPublicChannels: Bool = false, saveMediaInPrivateChannels: Bool = true, saveMediaInPublicGroups: Bool = false, saveMediaInPrivateGroups: Bool = true, deletedMessageMark: String = "🧹", localPremium: Bool = false) {
         self.isEnabled = isEnabled
         self.filterChatMessages = filterChatMessages
         self.caseInsensitive = caseInsensitive
@@ -61,6 +67,12 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.saveDeletedMessages = saveDeletedMessages
         self.saveFormatting = saveFormatting
         self.saveReactions = saveReactions
+        self.saveMedia = saveMedia
+        self.saveMediaInPrivateChats = saveMediaInPrivateChats
+        self.saveMediaInPublicChannels = saveMediaInPublicChannels
+        self.saveMediaInPrivateChannels = saveMediaInPrivateChannels
+        self.saveMediaInPublicGroups = saveMediaInPublicGroups
+        self.saveMediaInPrivateGroups = saveMediaInPrivateGroups
         self.localPremium = localPremium
         self.deletedMessageMark = deletedMessageMark
         self.sendOfflinePacketAfterOnline = sendOfflinePacketAfterOnline
@@ -87,6 +99,12 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         case saveDeletedMessages
         case saveFormatting
         case saveReactions
+        case saveMedia
+        case saveMediaInPrivateChats
+        case saveMediaInPublicChannels
+        case saveMediaInPrivateChannels
+        case saveMediaInPublicGroups
+        case saveMediaInPrivateGroups
         case deletedMessageMark
         case localPremium
     }
@@ -111,6 +129,12 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         self.saveDeletedMessages = try container.decodeIfPresent(Bool.self, forKey: .saveDeletedMessages) ?? true
         self.saveFormatting = try container.decodeIfPresent(Bool.self, forKey: .saveFormatting) ?? true
         self.saveReactions = try container.decodeIfPresent(Bool.self, forKey: .saveReactions) ?? true
+        self.saveMedia = try container.decodeIfPresent(Bool.self, forKey: .saveMedia) ?? true
+        self.saveMediaInPrivateChats = try container.decodeIfPresent(Bool.self, forKey: .saveMediaInPrivateChats) ?? true
+        self.saveMediaInPublicChannels = try container.decodeIfPresent(Bool.self, forKey: .saveMediaInPublicChannels) ?? false
+        self.saveMediaInPrivateChannels = try container.decodeIfPresent(Bool.self, forKey: .saveMediaInPrivateChannels) ?? true
+        self.saveMediaInPublicGroups = try container.decodeIfPresent(Bool.self, forKey: .saveMediaInPublicGroups) ?? false
+        self.saveMediaInPrivateGroups = try container.decodeIfPresent(Bool.self, forKey: .saveMediaInPrivateGroups) ?? true
         self.deletedMessageMark = try container.decodeIfPresent(String.self, forKey: .deletedMessageMark) ?? "🧹"
         self.localPremium = try container.decodeIfPresent(Bool.self, forKey: .localPremium) ?? false
     }
@@ -135,6 +159,12 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
         try container.encode(self.saveDeletedMessages, forKey: .saveDeletedMessages)
         try container.encode(self.saveFormatting, forKey: .saveFormatting)
         try container.encode(self.saveReactions, forKey: .saveReactions)
+        try container.encode(self.saveMedia, forKey: .saveMedia)
+        try container.encode(self.saveMediaInPrivateChats, forKey: .saveMediaInPrivateChats)
+        try container.encode(self.saveMediaInPublicChannels, forKey: .saveMediaInPublicChannels)
+        try container.encode(self.saveMediaInPrivateChannels, forKey: .saveMediaInPrivateChannels)
+        try container.encode(self.saveMediaInPublicGroups, forKey: .saveMediaInPublicGroups)
+        try container.encode(self.saveMediaInPrivateGroups, forKey: .saveMediaInPrivateGroups)
         try container.encode(self.deletedMessageMark, forKey: .deletedMessageMark)
         try container.encode(self.localPremium, forKey: .localPremium)
     }
@@ -166,14 +196,14 @@ public struct AyuGramLocalFilterConfiguration: Equatable, Codable {
 /// Decides whether a normal send should enter Telegram's scheduled queue.
 /// Existing user-selected schedule times take precedence, and Secret Chats are never scheduled.
 public enum AyuGramScheduledMessagePolicy {
-    public static func effectiveScheduleTime(requestedTime: Int32?, enabled: Bool, isSecretChat: Bool, isScheduledMessagesView: Bool, now: Int32) -> Int32? {
+    public static func effectiveScheduleTime(requestedTime: Int32?, enabled: Bool, isSecretChat: Bool, isScheduledMessagesView: Bool, now: Int32, delaySeconds: Int32 = 11) -> Int32? {
         if let requestedTime {
             return requestedTime
         }
         guard enabled, !isSecretChat, !isScheduledMessagesView else {
             return nil
         }
-        return Int32(clamping: Int64(now) + 11)
+        return Int32(clamping: Int64(now) + Int64(max(11, delaySeconds)))
     }
 }
 
@@ -185,9 +215,11 @@ public struct AyuGramLocalFilterStore {
 
     private let defaults: UserDefaults
     private let key: String
+    private let accountPeerId: Int64
 
     public init(accountPeerId: Int64, defaults: UserDefaults = .standard) {
         self.defaults = defaults
+        self.accountPeerId = accountPeerId
         self.key = "ayugram.localFilters.\(accountPeerId)"
     }
 
@@ -230,6 +262,26 @@ public struct AyuGramLocalFilterStore {
         Self.messageFilterCache.removeObject(forKey: self.key as NSString)
         NotificationCenter.default.post(name: .ayuGramLocalFilterConfigurationDidChange, object: self.key)
         return true
+    }
+
+    /// Removes AyuGram-only preferences and locally archived media when this account is logged out.
+    public func clearAccountData(mediaRoot: URL? = nil, fileManager: FileManager = .default) {
+        self.defaults.removeObject(forKey: self.key)
+        let mediaPrefix = "ayugram.localMediaHistory.\(self.accountPeerId)."
+        for key in self.defaults.dictionaryRepresentation().keys where key.hasPrefix(mediaPrefix) {
+            self.defaults.removeObject(forKey: key)
+        }
+
+        let root = mediaRoot ?? fileManager.urls(for: .applicationSupportDirectory, in: .userDomainMask).first.map {
+            $0.appendingPathComponent("AyuGramMessageHistory", isDirectory: true)
+        }
+        if let root {
+            try? fileManager.removeItem(at: root.appendingPathComponent("\(self.accountPeerId)", isDirectory: true))
+        }
+
+        Self.editedMessageLabelCache.removeObject(forKey: self.key as NSString)
+        Self.messageFilterCache.removeObject(forKey: self.key as NSString)
+        NotificationCenter.default.post(name: .ayuGramLocalFilterConfigurationDidChange, object: self.key)
     }
 }
 
@@ -301,6 +353,20 @@ public struct AyuGramMessageFilter {
         }
 
         return self.matchesPattern(text)
+    }
+
+    /// Evaluates a grouped media message using the captions of every album item, matching Android's group filter behavior.
+    public func shouldHideMessage(texts: [String], isSponsoredMessage: Bool, isChatMessage: Bool = false) -> Bool {
+        guard !isSponsoredMessage,
+              self.configuration.isEnabled,
+              (!isChatMessage || self.configuration.filterChatMessages) else {
+            return isSponsoredMessage && self.configuration.hideSponsoredMessages
+        }
+        let combinedText = texts.filter { !$0.isEmpty }.joined(separator: "\n")
+        guard !combinedText.isEmpty, combinedText.utf16.count <= Self.maximumMessageLength else {
+            return false
+        }
+        return self.matchesPattern(combinedText)
     }
 
     /// Matches Android's media auto-download hook, which applies configured filters even when chat rendering filters are off.

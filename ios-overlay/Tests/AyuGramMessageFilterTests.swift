@@ -19,12 +19,21 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveDeletedMessages)
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveFormatting)
         XCTAssertTrue(AyuGramLocalFilterConfiguration().saveReactions)
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveMedia)
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveMediaInPrivateChats)
+        XCTAssertFalse(AyuGramLocalFilterConfiguration().saveMediaInPublicChannels)
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveMediaInPrivateChannels)
+        XCTAssertFalse(AyuGramLocalFilterConfiguration().saveMediaInPublicGroups)
+        XCTAssertTrue(AyuGramLocalFilterConfiguration().saveMediaInPrivateGroups)
         XCTAssertEqual(AyuGramLocalFilterConfiguration().deletedMessageMark, "🧹")
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveMessagesHistory)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveForBots)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveDeletedMessages)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveFormatting)
         XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveReactions)
+        XCTAssertTrue(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveMedia)
+        XCTAssertFalse(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveMediaInPublicChannels)
+        XCTAssertFalse(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).saveMediaInPublicGroups)
         XCTAssertEqual(try JSONDecoder().decode(AyuGramLocalFilterConfiguration.self, from: Data("{}".utf8)).deletedMessageMark, "🧹")
         var configuration = AyuGramLocalFilterConfiguration()
         configuration.saveMessagesHistory = false
@@ -159,8 +168,43 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertFalse(AyuGramLocalFilterStore(accountPeerId: 5678, defaults: defaults).load().localPremium)
     }
 
+    func testAccountCleanupRemovesOnlyThatAccountsAyuGramData() throws {
+        let suiteName = "AyuGramAccountCleanupTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let accountPeerId: Int64 = 123456
+        let otherAccountPeerId: Int64 = 654321
+        let store = AyuGramLocalFilterStore(accountPeerId: accountPeerId, defaults: defaults)
+        var configuration = store.load()
+        configuration.localPremium = true
+        XCTAssertTrue(store.save(configuration))
+        let mediaKey = "ayugram.localMediaHistory.\(accountPeerId).cloud_1"
+        let otherMediaKey = "ayugram.localMediaHistory.\(otherAccountPeerId).cloud_2"
+        defaults.set(["stale-path"], forKey: mediaKey)
+        defaults.set(["preserved-path"], forKey: otherMediaKey)
+
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("AyuGramAccountCleanupTests.\(UUID().uuidString)", isDirectory: true)
+        let accountDirectory = root.appendingPathComponent("\(accountPeerId)", isDirectory: true)
+        let mediaFile = accountDirectory.appendingPathComponent("media/archived.bin")
+        try FileManager.default.createDirectory(at: mediaFile.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try Data([1, 2, 3]).write(to: mediaFile)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        store.clearAccountData(mediaRoot: root)
+
+        XCTAssertNil(defaults.data(forKey: "ayugram.localFilters.\(accountPeerId)"))
+        XCTAssertNil(defaults.object(forKey: mediaKey))
+        XCTAssertEqual(defaults.stringArray(forKey: otherMediaKey), ["preserved-path"])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: accountDirectory.path))
+        XCTAssertFalse(store.load().localPremium)
+        XCTAssertFalse(try XCTUnwrap(store.loadMessageFilter()).shouldHideMessage(text: "x", isSponsoredMessage: false))
+    }
+
     func testAutomaticSchedulingPolicyPreservesExplicitScheduleAndSkipsSecretChats() {
         XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_011)
+        XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000, delaySeconds: 21), 1_021)
+        XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000, delaySeconds: 26), 1_026)
+        XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000, delaySeconds: 4), 1_011)
         XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: 1_500, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_500)
         XCTAssertNil(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: true, isScheduledMessagesView: false, now: 1_000))
         XCTAssertNil(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: true, now: 1_000))
@@ -193,6 +237,12 @@ final class AyuGramMessageFilterTests: XCTestCase {
         let previewsOnly = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: false, patterns: ["secret"]))
         XCTAssertTrue(previewsOnly.shouldHideMessage(text: "secret", isSponsoredMessage: false))
         XCTAssertFalse(previewsOnly.shouldHideMessage(text: "secret", isSponsoredMessage: false, isChatMessage: true))
+    }
+
+    func testGroupedMessageFilterMatchesAnyAlbumCaption() throws {
+        let filter = try AyuGramMessageFilter(configuration: AyuGramLocalFilterConfiguration(isEnabled: true, filterChatMessages: true, patterns: ["blocked"]))
+        XCTAssertTrue(filter.shouldHideMessage(texts: ["first caption", "blocked caption"], isSponsoredMessage: false, isChatMessage: true))
+        XCTAssertFalse(filter.shouldHideMessage(texts: ["first caption", "another caption"], isSponsoredMessage: false, isChatMessage: true))
     }
 
     func testSponsoredMessagesAlwaysRemainVisible() throws {

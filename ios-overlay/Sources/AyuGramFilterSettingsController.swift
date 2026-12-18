@@ -8,12 +8,44 @@ import TelegramPresentationData
 import ItemListUI
 import AccountContext
 import SettingsModel
+import PeerSelectionController
 
 private let ayuGramTelegramSourceSHA = "AYUGRAM_TELEGRAM_SHA_PLACEHOLDER"
 private let ayuGramAndroidSourceSHA = "AYUGRAM_ANDROID_SHA_PLACEHOLDER"
 
 func ayuGramFilterString(_ english: String, _ russian: String) -> String {
     return Locale.preferredLanguages.first?.hasPrefix("ru") == true ? russian : english
+}
+
+private func ayuGramLocalizedString(_ translations: [String: String]) -> String {
+    let language = Locale.preferredLanguages.first?.split(separator: "-").first.map(String.init) ?? "en"
+    return translations[language] ?? translations["en"] ?? ""
+}
+
+func ayuGramArchivedMessageAttachmentPaths(accountPeerId: Int64, messageId: String) -> [String] {
+    let key = "ayugram.localMediaHistory.\(accountPeerId).\(messageId)"
+    guard let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        return []
+    }
+    let mediaRoot = applicationSupport
+        .appendingPathComponent("AyuGramMessageHistory", isDirectory: true)
+        .appendingPathComponent(String(accountPeerId), isDirectory: true)
+        .appendingPathComponent("media", isDirectory: true)
+        .standardizedFileURL.path + "/"
+    return (UserDefaults.standard.stringArray(forKey: key) ?? []).filter { path in
+        let standardizedPath = URL(fileURLWithPath: path).standardizedFileURL.path
+        return standardizedPath.hasPrefix(mediaRoot) && FileManager.default.fileExists(atPath: standardizedPath)
+    }
+}
+
+func ayuGramClearArchivedMessageAttachments(accountPeerId: Int64) {
+    let prefix = "ayugram.localMediaHistory.\(accountPeerId)."
+    for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
+        for path in UserDefaults.standard.stringArray(forKey: key) ?? [] {
+            try? FileManager.default.removeItem(atPath: path)
+        }
+        UserDefaults.standard.removeObject(forKey: key)
+    }
 }
 
 private struct AyuGramFilterSettingsState: Equatable {
@@ -30,10 +62,104 @@ private struct AyuGramDisplayedDeletedMessage: Codable {
     let reactions: [MessageReaction]?
 }
 
+private func ayuGramArchivedMimeType(path: String) -> String {
+    switch URL(fileURLWithPath: path).pathExtension.lowercased() {
+    case "jpg", "jpeg": return "image/jpeg"
+    case "png": return "image/png"
+    case "gif": return "image/gif"
+    case "mp4": return "video/mp4"
+    case "mov": return "video/quicktime"
+    case "mp3": return "audio/mpeg"
+    case "m4a": return "audio/mp4"
+    case "ogg": return "audio/ogg"
+    case "pdf": return "application/pdf"
+    case "txt": return "text/plain"
+    default: return "application/octet-stream"
+    }
+}
+
+private func ayuGramEnqueueArchivedMessages(records: [AyuGramDisplayedDeletedMessage], accountPeerId: Int64, threadId: Int64?) -> [EnqueueMessage] {
+    var messages: [EnqueueMessage] = []
+    for record in records {
+        let paths = ayuGramArchivedMessageAttachmentPaths(accountPeerId: accountPeerId, messageId: record.messageId)
+        if paths.isEmpty {
+            guard !record.text.isEmpty else { continue }
+            var attributes: [MessageAttribute] = []
+            if let entities = record.entities, !entities.isEmpty {
+                attributes.append(TextEntitiesMessageAttribute(entities: entities))
+            }
+            messages.append(.message(text: record.text, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
+            continue
+        }
+
+        let textFitsMediaCaption = record.text.utf16.count <= 1024
+        if !record.text.isEmpty && !textFitsMediaCaption {
+            var attributes: [MessageAttribute] = []
+            if let entities = record.entities, !entities.isEmpty {
+                attributes.append(TextEntitiesMessageAttribute(entities: entities))
+            }
+            messages.append(.message(text: record.text, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
+        }
+
+        var didEnqueueMedia = false
+        var didAttachText = false
+        for path in paths {
+            guard let fileAttributes = try? FileManager.default.attributesOfItem(atPath: path),
+                  let size = (fileAttributes[.size] as? NSNumber)?.int64Value,
+                  size > 0 else {
+                continue
+            }
+            let fileId = Int64.random(in: Int64.min ... Int64.max)
+            let resource = LocalFileReferenceMediaResource(localFilePath: path, randomId: fileId)
+            let file = TelegramMediaFile(
+                fileId: EngineMedia.Id(namespace: Namespaces.Media.LocalFile, id: fileId),
+                partialReference: nil,
+                resource: resource,
+                previewRepresentations: [],
+                videoThumbnails: [],
+                immediateThumbnailData: nil,
+                mimeType: ayuGramArchivedMimeType(path: path),
+                size: size,
+                attributes: [.FileName(fileName: URL(fileURLWithPath: path).lastPathComponent)],
+                alternativeRepresentations: []
+            )
+            var attributes: [MessageAttribute] = []
+            let attachText = textFitsMediaCaption && !didAttachText
+            if attachText, let entities = record.entities, !entities.isEmpty {
+                attributes.append(TextEntitiesMessageAttribute(entities: entities))
+            }
+            messages.append(.message(
+                text: attachText ? record.text : "",
+                attributes: attributes,
+                inlineStickers: [:],
+                mediaReference: AnyMediaReference.standalone(media: file),
+                threadId: threadId,
+                replyToMessageId: nil,
+                replyToStoryId: nil,
+                localGroupingKey: nil,
+                correlationId: nil,
+                bubbleUpEmojiOrStickersets: []
+            ))
+            didEnqueueMedia = true
+            didAttachText = didAttachText || attachText
+        }
+        if !didEnqueueMedia && !record.text.isEmpty && textFitsMediaCaption {
+            var attributes: [MessageAttribute] = []
+            if let entities = record.entities, !entities.isEmpty {
+                attributes.append(TextEntitiesMessageAttribute(entities: entities))
+            }
+            messages.append(.message(text: record.text, attributes: attributes, inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
+        }
+    }
+    return messages
+}
+
 public final class AyuGramArchivedMessageTextController: UIViewController {
     private let archivedText: NSAttributedString
+    private let attachmentPaths: [String]
 
-    public init(title: String, text: String, entities: [MessageTextEntity]) {
+    public init(title: String, text: String, entities: [MessageTextEntity], attachmentPaths: [String] = []) {
+        self.attachmentPaths = attachmentPaths.filter { FileManager.default.fileExists(atPath: $0) }
         let value = NSMutableAttributedString(string: text, attributes: [
             .font: UIFont.preferredFont(forTextStyle: .body),
             .foregroundColor: UIColor.label
@@ -91,7 +217,13 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
         super.viewDidLoad()
         self.view.backgroundColor = .systemBackground
         self.navigationItem.largeTitleDisplayMode = .never
-        self.navigationItem.rightBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(self.dismissViewer))
+        let close = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(self.dismissViewer))
+        if !self.attachmentPaths.isEmpty || !self.archivedText.string.isEmpty {
+            let attachments = UIBarButtonItem(title: ayuGramFilterString("Share", "Поделиться"), style: .plain, target: self, action: #selector(self.shareArchivedMessage))
+            self.navigationItem.rightBarButtonItems = [close, attachments]
+        } else {
+            self.navigationItem.rightBarButtonItem = close
+        }
         let textView = UITextView()
         textView.translatesAutoresizingMaskIntoConstraints = false
         textView.isEditable = false
@@ -111,6 +243,198 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
 
     @objc private func dismissViewer() {
         self.dismiss(animated: true)
+    }
+
+    @objc private func shareArchivedMessage() {
+        let urls = self.attachmentPaths.map { URL(fileURLWithPath: $0) }
+        var activityItems: [Any] = []
+        if !self.archivedText.string.isEmpty {
+            activityItems.append(self.archivedText.string)
+        }
+        activityItems.append(contentsOf: urls)
+        guard !activityItems.isEmpty else { return }
+        let controller = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        if let popover = controller.popoverPresentationController {
+            popover.sourceView = self.view
+            popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
+        }
+        self.present(controller, animated: true)
+    }
+}
+
+private final class AyuGramDeletedHistoryController: UITableViewController {
+    private let records: [AyuGramDisplayedDeletedMessage]
+    private let accountPeerId: Int64
+    private let deletedMark: String
+    private let onClear: () -> Void
+    private let sendArchivedText: ([AyuGramDisplayedDeletedMessage]) -> Void
+    private var shareButton: UIBarButtonItem!
+    private var selectAllButton: UIBarButtonItem!
+
+    init(records: [AyuGramDisplayedDeletedMessage], accountPeerId: Int64, deletedMark: String, onClear: @escaping () -> Void, sendArchivedText: @escaping ([AyuGramDisplayedDeletedMessage]) -> Void) {
+        self.records = records.sorted(by: { $0.savedAt > $1.savedAt })
+        self.accountPeerId = accountPeerId
+        self.deletedMark = deletedMark
+        self.onClear = onClear
+        self.sendArchivedText = sendArchivedText
+        super.init(style: .insetGrouped)
+    }
+
+    required init?(coder: NSCoder) {
+        fatalError("init(coder:) has not been implemented")
+    }
+
+    override func viewDidLoad() {
+        super.viewDidLoad()
+        self.title = ayuGramFilterString("Saved deleted messages", "Архив удалённых сообщений")
+        self.navigationItem.prompt = ayuGramFilterString("Up to 100 messages · 30 days", "До 100 сообщений · 30 дней")
+        self.navigationItem.largeTitleDisplayMode = .never
+        self.navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(self.close))
+        self.navigationItem.rightBarButtonItem = self.editButtonItem
+        self.tableView.allowsMultipleSelectionDuringEditing = true
+        self.tableView.register(UITableViewCell.self, forCellReuseIdentifier: "AyuGramDeletedHistory")
+
+        let clearButton = UIBarButtonItem(title: ayuGramFilterString("Clear", "Очистить"), style: .plain, target: self, action: #selector(self.confirmClear))
+        self.selectAllButton = UIBarButtonItem(title: ayuGramFilterString("Select All", "Выбрать всё"), style: .plain, target: self, action: #selector(self.toggleSelectAll))
+        self.shareButton = UIBarButtonItem(title: ayuGramFilterString("Export", "Экспорт"), style: .done, target: self, action: #selector(self.shareSelected))
+        self.toolbarItems = [clearButton, UIBarButtonItem(barButtonSystemItem: .flexibleSpace, target: nil, action: nil), self.selectAllButton, self.shareButton]
+        self.navigationController?.isToolbarHidden = false
+        self.updateSelectionControls()
+    }
+
+    override func setEditing(_ editing: Bool, animated: Bool) {
+        super.setEditing(editing, animated: animated)
+        self.updateSelectionControls()
+    }
+
+    override func tableView(_ tableView: UITableView, numberOfRowsInSection section: Int) -> Int {
+        return self.records.count
+    }
+
+    override func tableView(_ tableView: UITableView, cellForRowAt indexPath: IndexPath) -> UITableViewCell {
+        let cell = tableView.dequeueReusableCell(withIdentifier: "AyuGramDeletedHistory", for: indexPath)
+        let record = self.records[indexPath.row]
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        cell.textLabel?.text = "\(self.deletedMark) \(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt))))"
+        cell.textLabel?.numberOfLines = 2
+        cell.accessoryType = self.isEditing ? .none : .disclosureIndicator
+        cell.selectionStyle = .default
+        return cell
+    }
+
+    override func tableView(_ tableView: UITableView, didSelectRowAt indexPath: IndexPath) {
+        if self.isEditing {
+            self.updateSelectionControls()
+            return
+        }
+        tableView.deselectRow(at: indexPath, animated: true)
+        let record = self.records[indexPath.row]
+        let detail = AyuGramArchivedMessageTextController(title: record.peerTitle, text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: record.messageId))
+        let sendText = UIBarButtonItem(title: ayuGramFilterString("Send text", "Отправить текст"), style: .plain, target: self, action: #selector(self.sendSelectedText(_:)))
+        sendText.tag = indexPath.row
+        detail.navigationItem.rightBarButtonItem = sendText
+        self.navigationController?.pushViewController(detail, animated: true)
+    }
+
+    override func tableView(_ tableView: UITableView, didDeselectRowAt indexPath: IndexPath) {
+        self.updateSelectionControls()
+    }
+
+    private func recordText(_ record: AyuGramDisplayedDeletedMessage) -> String {
+        let reactionText = (record.reactions ?? []).map { reaction -> String in
+            let selected = reaction.isSelected ? " ✓" : ""
+            switch reaction.value {
+            case let .builtin(emoji): return "\(emoji)\(selected) \(reaction.count)"
+            case let .custom(fileId): return "Custom reaction \(fileId)\(selected) · \(reaction.count)"
+            case .stars: return "⭐️\(selected) \(reaction.count)"
+            }
+        }.joined(separator: "   ")
+        return reactionText.isEmpty ? record.text : "\(record.text)\n\n\(reactionText)"
+    }
+
+    @objc private func sendSelectedText(_ sender: UIBarButtonItem) {
+        guard self.records.indices.contains(sender.tag) else { return }
+        self.sendArchivedText([self.records[sender.tag]])
+    }
+
+    private func updateSelectionControls() {
+        let count = self.tableView.indexPathsForSelectedRows?.count ?? 0
+        self.selectAllButton?.isEnabled = self.isEditing
+        self.shareButton?.isEnabled = self.isEditing && count > 0
+        self.selectAllButton?.title = count == self.records.count ? ayuGramFilterString("Deselect All", "Снять выбор") : ayuGramFilterString("Select All", "Выбрать всё")
+    }
+
+    @objc private func close() {
+        self.dismiss(animated: true)
+    }
+
+    @objc private func toggleSelectAll() {
+        guard self.isEditing else { return }
+        let selected = Set(self.tableView.indexPathsForSelectedRows ?? [])
+        if selected.count == self.records.count {
+            for indexPath in selected {
+                self.tableView.deselectRow(at: indexPath, animated: false)
+            }
+        } else {
+            for index in self.records.indices {
+                self.tableView.selectRow(at: IndexPath(row: index, section: 0), animated: false, scrollPosition: .none)
+            }
+        }
+        self.updateSelectionControls()
+    }
+
+    @objc private func shareSelected() {
+        guard self.isEditing else { return }
+        let selectedRows = (self.tableView.indexPathsForSelectedRows ?? []).sorted(by: { $0.row > $1.row })
+        let selectedRecords = selectedRows.map { self.records[$0.row] }.sorted(by: { $0.savedAt < $1.savedAt })
+        guard !selectedRecords.isEmpty else { return }
+        let alert = UIAlertController(title: ayuGramFilterString("Share archive", "Поделиться архивом"), message: ayuGramFilterString("Send archived text and cached files to a Telegram chat, or export them to other apps.", "Отправьте сохранённый текст и кэшированные файлы в чат Telegram или экспортируйте их в другие приложения."), preferredStyle: .actionSheet)
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Send selected messages to Telegram", "Отправить выбранное в Telegram"), style: .default, handler: { [weak self] _ in
+            guard let self else { return }
+            guard selectedRecords.contains(where: { !$0.text.isEmpty || !ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: $0.messageId).isEmpty }) else { return }
+            self.sendArchivedText(selectedRecords)
+        }))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Export text and files", "Экспортировать текст и файлы"), style: .default, handler: { [weak self] _ in
+            self?.presentShareSheet(for: selectedRecords)
+        }))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+        if let popover = alert.popoverPresentationController {
+            popover.barButtonItem = self.shareButton
+        }
+        self.present(alert, animated: true)
+    }
+
+    private func presentShareSheet(for selectedRecords: [AyuGramDisplayedDeletedMessage]) {
+        let formatter = DateFormatter()
+        formatter.dateStyle = .medium
+        formatter.timeStyle = .short
+        let sharedText = selectedRecords.map { record -> String in
+            let timestamp = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt)))
+            return "\(self.deletedMark) \(record.peerTitle) · \(timestamp)\n\(self.recordText(record))"
+        }.joined(separator: "\n\n")
+        var activityItems: [Any] = [sharedText]
+        for record in selectedRecords {
+            activityItems.append(contentsOf: ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: record.messageId).map { URL(fileURLWithPath: $0) })
+        }
+        let controller = UIActivityViewController(activityItems: activityItems, applicationActivities: nil)
+        if let popover = controller.popoverPresentationController {
+            popover.sourceView = self.view
+            popover.sourceRect = CGRect(x: self.view.bounds.midX, y: self.view.bounds.midY, width: 1, height: 1)
+        }
+        self.present(controller, animated: true)
+    }
+
+    @objc private func confirmClear() {
+        let alert = UIAlertController(title: ayuGramFilterString("Clear saved messages?", "Очистить архив?"), message: nil, preferredStyle: .alert)
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Clear", "Очистить"), style: .destructive, handler: { [weak self] _ in
+            guard let self else { return }
+            self.onClear()
+            self.dismiss(animated: true)
+        }))
+        self.present(alert, animated: true)
     }
 }
 
@@ -153,6 +477,12 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case deletedHistory
     case saveFormatting(Bool)
     case saveReactions(Bool)
+    case saveMedia(Bool)
+    case saveMediaInPrivateChats(Bool)
+    case saveMediaInPublicChannels(Bool)
+    case saveMediaInPrivateChannels(Bool)
+    case saveMediaInPublicGroups(Bool)
+    case saveMediaInPrivateGroups(Bool)
     case localPremium(Bool)
     case editedMessageLabel(String)
     case deletedMessageMark(String)
@@ -187,6 +517,12 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .editedMessageLabel: return 3
         case .deletedMessageMark: return 18
         case .saveReactions: return 19
+        case .saveMedia: return 22
+        case .saveMediaInPrivateChats: return 23
+        case .saveMediaInPublicChannels: return 24
+        case .saveMediaInPrivateChannels: return 25
+        case .saveMediaInPublicGroups: return 26
+        case .saveMediaInPrivateGroups: return 27
         case .localPremium: return 20
         case let .pattern(index, _): return 100 + index
         case .add: return 1000
@@ -199,7 +535,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
 
     static func == (lhs: AyuGramFilterSettingsEntry, rhs: AyuGramFilterSettingsEntry) -> Bool {
         switch (lhs, rhs) {
-        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.showGhostToggleInDrawer(a), .showGhostToggleInDrawer(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)), let (.saveReactions(a), .saveReactions(b)), let (.localPremium(a), .localPremium(b)):
+        case let (.enabled(a), .enabled(b)), let (.chats(a), .chats(b)), let (.caseInsensitive(a), .caseInsensitive(b)), let (.automaticallyScheduleMessages(a), .automaticallyScheduleMessages(b)), let (.sendOnlinePackets(a), .sendOnlinePackets(b)), let (.sendReadPackets(a), .sendReadPackets(b)), let (.sendUploadProgress(a), .sendUploadProgress(b)), let (.sendOfflinePacketAfterOnline(a), .sendOfflinePacketAfterOnline(b)), let (.ghostMode(a), .ghostMode(b)), let (.showGhostToggleInDrawer(a), .showGhostToggleInDrawer(b)), let (.markReadAfterSend(a), .markReadAfterSend(b)), let (.hideSponsoredMessages(a), .hideSponsoredMessages(b)), let (.saveMessagesHistory(a), .saveMessagesHistory(b)), let (.saveForBots(a), .saveForBots(b)), let (.saveDeletedMessages(a), .saveDeletedMessages(b)), let (.saveFormatting(a), .saveFormatting(b)), let (.saveReactions(a), .saveReactions(b)), let (.saveMedia(a), .saveMedia(b)), let (.saveMediaInPrivateChats(a), .saveMediaInPrivateChats(b)), let (.saveMediaInPublicChannels(a), .saveMediaInPublicChannels(b)), let (.saveMediaInPrivateChannels(a), .saveMediaInPrivateChannels(b)), let (.saveMediaInPublicGroups(a), .saveMediaInPublicGroups(b)), let (.saveMediaInPrivateGroups(a), .saveMediaInPrivateGroups(b)), let (.localPremium(a), .localPremium(b)):
             return a == b
         case let (.editedMessageLabel(a), .editedMessageLabel(b)):
             return a == b
@@ -306,6 +642,20 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Save deleted-message reactions", "Сохранять реакции удалённых сообщений"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.saveReactions = value }
             })
+        case let .saveMedia(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Save cached media in message history", "Сохранять загруженные медиафайлы в истории"), value: value, sectionId: self.section, style: .blocks, updated: { value in
+                arguments.update { $0.saveMedia = value }
+            })
+        case let .saveMediaInPrivateChats(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Media in private chats", "Медиа из личных чатов"), value: value, sectionId: self.section, style: .blocks, updated: { value in arguments.update { $0.saveMediaInPrivateChats = value } })
+        case let .saveMediaInPublicChannels(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Media in public channels", "Медиа из публичных каналов"), value: value, sectionId: self.section, style: .blocks, updated: { value in arguments.update { $0.saveMediaInPublicChannels = value } })
+        case let .saveMediaInPrivateChannels(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Media in private channels", "Медиа из приватных каналов"), value: value, sectionId: self.section, style: .blocks, updated: { value in arguments.update { $0.saveMediaInPrivateChannels = value } })
+        case let .saveMediaInPublicGroups(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Media in public groups", "Медиа из публичных групп"), value: value, sectionId: self.section, style: .blocks, updated: { value in arguments.update { $0.saveMediaInPublicGroups = value } })
+        case let .saveMediaInPrivateGroups(value):
+            return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Media in private groups", "Медиа из приватных групп"), value: value, sectionId: self.section, style: .blocks, updated: { value in arguments.update { $0.saveMediaInPrivateGroups = value } })
         case let .localPremium(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Local Premium limits", "Локальные лимиты Premium"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.localPremium = value }
@@ -365,6 +715,12 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     entries.append(.deletedHistory)
     entries.append(.saveFormatting(configuration.saveFormatting))
     entries.append(.saveReactions(configuration.saveReactions))
+    entries.append(.saveMedia(configuration.saveMedia))
+    entries.append(.saveMediaInPrivateChats(configuration.saveMediaInPrivateChats))
+    entries.append(.saveMediaInPublicChannels(configuration.saveMediaInPublicChannels))
+    entries.append(.saveMediaInPrivateChannels(configuration.saveMediaInPrivateChannels))
+    entries.append(.saveMediaInPublicGroups(configuration.saveMediaInPublicGroups))
+    entries.append(.saveMediaInPrivateGroups(configuration.saveMediaInPrivateGroups))
     entries.append(.localPremium(configuration.localPremium))
     for (index, pattern) in configuration.patterns.enumerated() {
         entries.append(.pattern(index, pattern))
@@ -442,22 +798,36 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         let info = Bundle.main.infoDictionary ?? [:]
         let version = info["CFBundleShortVersionString"] as? String ?? "Unknown"
         let build = info["CFBundleVersion"] as? String ?? "Unknown"
-        let message = ayuGramFilterString(
-            "Version \(version) (\(build))\n\nTelegram-iOS source\n\(ayuGramTelegramSourceSHA)\n\nAyuGram for Android reference\n\(ayuGramAndroidSourceSHA)\n\nBased on Telegram-iOS, licensed under GPL-2.0-or-later.",
-            "Версия \(version) (\(build))\n\nИсходный код Telegram-iOS\n\(ayuGramTelegramSourceSHA)\n\nИсходный код AyuGram для Android\n\(ayuGramAndroidSourceSHA)\n\nОсновано на Telegram-iOS, лицензия GPL-2.0-or-later."
-        )
+        let message = ayuGramLocalizedString([
+            "en": "Version \(version) (\(build))\n\nTelegram-iOS source\n\(ayuGramTelegramSourceSHA)\n\nAyuGram for Android reference\n\(ayuGramAndroidSourceSHA)\n\nCredits\nexteraGram · Telegraher · Cherrygram · Nagram · Telegram FOSS\n\nBased on Telegram-iOS, licensed under GPL-2.0-or-later.",
+            "ru": "Версия \(version) (\(build))\n\nИсходный код Telegram-iOS\n\(ayuGramTelegramSourceSHA)\n\nИсходный код AyuGram для Android\n\(ayuGramAndroidSourceSHA)\n\nАвторы и проекты\nexteraGram · Telegraher · Cherrygram · Nagram · Telegram FOSS\n\nОсновано на Telegram-iOS, лицензия GPL-2.0-or-later.",
+            "be": "Версія \(version) (\(build))\n\nЗыходны код Telegram-iOS\n\(ayuGramTelegramSourceSHA)\n\nЗыходны код AyuGram для Android\n\(ayuGramAndroidSourceSHA)\n\nАўтары і праекты\nexteraGram · Telegraher · Cherrygram · Nagram · Telegram FOSS\n\nНа аснове Telegram-iOS, ліцэнзія GPL-2.0-or-later.",
+            "es": "Versión \(version) (\(build))\n\nCódigo fuente de Telegram-iOS\n\(ayuGramTelegramSourceSHA)\n\nReferencia de AyuGram para Android\n\(ayuGramAndroidSourceSHA)\n\nCréditos\nexteraGram · Telegraher · Cherrygram · Nagram · Telegram FOSS\n\nBasado en Telegram-iOS, con licencia GPL-2.0-or-later.",
+            "pt": "Versão \(version) (\(build))\n\nCódigo-fonte do Telegram-iOS\n\(ayuGramTelegramSourceSHA)\n\nReferência do AyuGram para Android\n\(ayuGramAndroidSourceSHA)\n\nCréditos\nexteraGram · Telegraher · Cherrygram · Nagram · Telegram FOSS\n\nBaseado no Telegram-iOS, licenciado sob GPL-2.0-or-later.",
+            "uk": "Версія \(version) (\(build))\n\nВихідний код Telegram-iOS\n\(ayuGramTelegramSourceSHA)\n\nДовідковий AyuGram для Android\n\(ayuGramAndroidSourceSHA)\n\nАвтори та проєкти\nexteraGram · Telegraher · Cherrygram · Nagram · Telegram FOSS\n\nНа основі Telegram-iOS, ліцензія GPL-2.0-or-later."
+        ])
         let alert = UIAlertController(title: "AyuGram", message: message, preferredStyle: .alert)
-        alert.addAction(UIAlertAction(title: ayuGramFilterString("Telegram source", "Исходный код Telegram"), style: .default, handler: { _ in
+        alert.addAction(UIAlertAction(title: ayuGramLocalizedString(["en": "Telegram source", "ru": "Исходный код Telegram", "be": "Зыходны код Telegram", "es": "Código fuente de Telegram", "pt": "Código-fonte do Telegram", "uk": "Вихідний код Telegram"]), style: .default, handler: { _ in
             if let url = URL(string: "https://github.com/TelegramMessenger/Telegram-iOS/commit/\(ayuGramTelegramSourceSHA)") {
                 UIApplication.shared.open(url)
             }
         }))
-        alert.addAction(UIAlertAction(title: ayuGramFilterString("AyuGram source", "Исходный код AyuGram"), style: .default, handler: { _ in
+        alert.addAction(UIAlertAction(title: ayuGramLocalizedString(["en": "AyuGram source", "ru": "Исходный код AyuGram", "be": "Зыходны код AyuGram", "es": "Código fuente de AyuGram", "pt": "Código-fonte do AyuGram", "uk": "Вихідний код AyuGram"]), style: .default, handler: { _ in
             if let url = URL(string: "https://github.com/AyuGram/AyuGram4A/commit/\(ayuGramAndroidSourceSHA)") {
                 UIApplication.shared.open(url)
             }
         }))
-        alert.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .cancel))
+        alert.addAction(UIAlertAction(title: ayuGramLocalizedString(["en": "AyuGram translations", "ru": "Переводы AyuGram", "be": "Пераклады AyuGram", "es": "Traducciones de AyuGram", "pt": "Traduções do AyuGram", "uk": "Переклади AyuGram"]), style: .default, handler: { _ in
+            if let url = URL(string: "https://crowdin.com/project/ayugram") {
+                UIApplication.shared.open(url)
+            }
+        }))
+        alert.addAction(UIAlertAction(title: ayuGramLocalizedString(["en": "exteraGram translations", "ru": "Переводы exteraGram", "be": "Пераклады exteraGram", "es": "Traducciones de exteraGram", "pt": "Traduções do exteraGram", "uk": "Переклади exteraGram"]), style: .default, handler: { _ in
+            if let url = URL(string: "https://crowdin.com/project/exteralocales") {
+                UIApplication.shared.open(url)
+            }
+        }))
+        alert.addAction(UIAlertAction(title: ayuGramLocalizedString(["en": "Close", "ru": "Закрыть", "be": "Закрыць", "es": "Cerrar", "pt": "Fechar", "uk": "Закрити"]), style: .cancel))
         controller.present(alert, animated: true)
     }
     showDeletedHistoryImpl = { [weak controller] in
@@ -477,49 +847,34 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
                 controller.present(alert, animated: true)
                 return
             }
-            let alert = UIAlertController(title: ayuGramFilterString("Saved deleted messages", "Архив удалённых сообщений"), message: ayuGramFilterString("Up to 100 messages · 30 days", "До 100 сообщений · 30 дней"), preferredStyle: .actionSheet)
-            let formatter = DateFormatter()
-            formatter.dateStyle = .medium
-            formatter.timeStyle = .short
-            for record in records.sorted(by: { $0.savedAt > $1.savedAt }) {
-                let mark = stateValue.with { $0.configuration.deletedMessageMark }
-                let title = "\(mark) \(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.savedAt))))"
-                alert.addAction(UIAlertAction(title: title, style: .default, handler: { _ in
-                    let reactionText = (record.reactions ?? []).map { reaction -> String in
-                        let selected = reaction.isSelected ? " ✓" : ""
-                        switch reaction.value {
-                        case let .builtin(emoji): return "\(emoji)\(selected) \(reaction.count)"
-                        case let .custom(fileId): return "Custom reaction \(fileId)\(selected) · \(reaction.count)"
-                        case .stars: return "⭐️\(selected) \(reaction.count)"
-                        }
-                    }.joined(separator: "   ")
-                    let text = reactionText.isEmpty ? record.text : "\(record.text)\n\n\(reactionText)"
-                    let detail = AyuGramArchivedMessageTextController(title: record.peerTitle, text: text, entities: record.entities ?? [])
-                    let viewer = UINavigationController(rootViewController: detail)
-                    viewer.modalPresentationStyle = .pageSheet
-                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                        controller.present(viewer, animated: true)
-                    }
-                }))
-            }
-            alert.addAction(UIAlertAction(title: ayuGramFilterString("Clear archive", "Очистить архив"), style: .destructive, handler: { _ in
-                let confirmation = UIAlertController(title: ayuGramFilterString("Clear saved messages?", "Очистить архив?"), message: nil, preferredStyle: .alert)
-                confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
-                confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Clear", "Очистить"), style: .destructive, handler: { _ in
+            let archiveController = AyuGramDeletedHistoryController(
+                records: records,
+                accountPeerId: context.account.peerId.toInt64(),
+                deletedMark: stateValue.with { $0.configuration.deletedMessageMark },
+                onClear: {
                     let _ = context.account.postbox.transaction { transaction in
                         transaction.setNoticeEntry(key: key, value: nil)
                     }.startStandalone()
-                }))
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
-                    controller.present(confirmation, animated: true)
+                    ayuGramClearArchivedMessageAttachments(accountPeerId: context.account.peerId.toInt64())
+                },
+                sendArchivedText: { [weak controller] recordsToSend in
+                    guard let controller else { return }
+                    let recordsToSend = recordsToSend.filter { !$0.text.isEmpty || !ayuGramArchivedMessageAttachmentPaths(accountPeerId: context.account.peerId.toInt64(), messageId: $0.messageId).isEmpty }
+                    guard !recordsToSend.isEmpty else { return }
+                    let peerSelection = context.sharedContext.makePeerSelectionController(PeerSelectionControllerParams(context: context, filter: [.onlyWriteable, .excludeDisabled, .doNotSearchMessages], hasContactSelector: false, title: ayuGramFilterString("Send archived messages", "Отправить сообщения из архива"), selectForumThreads: true))
+                    peerSelection.peerSelected = { [weak peerSelection] peer, threadId in
+                        guard let peerSelection else { return }
+                        peerSelection.dismiss()
+                        let messages = ayuGramEnqueueArchivedMessages(records: recordsToSend, accountPeerId: context.account.peerId.toInt64(), threadId: threadId)
+                        guard !messages.isEmpty else { return }
+                        let _ = enqueueMessages(account: context.account, peerId: peer.id, messages: messages).startStandalone()
+                    }
+                    controller.navigationController?.pushViewController(peerSelection)
                 }
-            }))
-            alert.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .cancel))
-            if let popover = alert.popoverPresentationController {
-                popover.sourceView = controller.view
-                popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1, height: 1)
-            }
-            controller.present(alert, animated: true)
+            )
+            let viewer = UINavigationController(rootViewController: archiveController)
+            viewer.modalPresentationStyle = .pageSheet
+            controller.present(viewer, animated: true)
         })
     }
     editEditedMessageLabelImpl = { [weak controller] in

@@ -1,5 +1,23 @@
 # Текущие блокеры
 
+- 2026-12-18: Отправка выбранного архива в Telegram теперь включает доступные вложения как новые сообщения с локальными файлами, а не только Share Sheet; пути ограничены архивом аккаунта. Нет исходных message IDs, поэтому оригинальные forward metadata/reply headers и альбомы не восстанавливаются. Upload/caption behavior не подтверждены компиляцией и устройством.
+
+- 2026-12-18: В старом GitHub Actions логе на `9131ac0c…` обнаружен compile error `cannot find ayuGramLocalPremiumSignal in scope` в `ChatEntityKeyboardInputNode`. Helper перенесён в общий `AccountContext` Bazel module и dependency graph обновлён; source tests проходят. Исправление ещё не подтверждено компиляцией. Более новый опубликованный simulator run на `7ac95987…` отменён во время Bazel build, текущая workspace ревизия не запускалась на macOS.
+
+- 2026-12-18: Локальное копирование архивных вложений подключено к обработчикам edit/delete и даёт отдельную запись для media-only сообщений. Сохраняются только уже закэшированные завершённые ресурсы до 20 MiB на файл и в заданных 30-дневном/100 MiB лимитах; сетевого скачивания нет. Python проверки проходят. Swift compile, MIME/тип файлов и фактический mediaBox removal lifecycle на iPhone не проверены.
+
+- 2026-12-18: Добавлена account-local Premium поддержка для повторяющихся сообщений в ChatScheduleTimeController, включая реактивное обновление выбора периода. Исходный тест и патчер проходят. Это только UI; серверная проверка Telegram остаётся authoritative, а macOS Bazel compile и интерактивная проверка iPhone отсутствуют. Реестр Premium остаётся PARTIAL, поскольку в остальных экранах ещё есть server-only gates и требуется полный аудит.
+
+- 2026-12-18: В Ghost Mode теперь сохранена отдельная серверная операция `markDialogUnread`, когда локальный cloud read state имеет `markedUnread`; обычная история/read receipts остаются подавленными, а явно разрешённый `markReadAfterSend` проходит отдельно. Source/idempotency тесты и статический Android audit проходят. Не подтверждены компиляция Swift/Bazel, фактическое состояние диалога после этой комбинации на сервере и поведение устройства. Поэтому весь Ghost Mode пока нельзя считать проверенным.
+
+- 2026-12-18: Известные Cloud content read receipts, personal-mention actions, reaction/poll actions, live-location receipts, Mark All Chats, legacy/Core read-state и pending thread reads подавляются без отложенной отправки. `markDialogUnread` сохранён отдельной операцией для `markedUnread`; Android статический audit и 106 Python-тестов проходят. Остались аудит дополнительных updates/state-machine путей, Swift/Bazel compile и runtime/device сценарии. Локальные тесты не заменяют Swift compile.
+
+- 2026-12-18: Lean и legacy read-state pushes, включая thread queue, теперь локально settle-ятся без RPC; `.Push(_, true)` оставлен для явного dialog `markReadAfterSend`. Остались read-reaction/poll, уже существующие pending content receipts и `AccountViewTracker` content receipts, а также проверка `markDialogUnread`/unread state parity. Новые Core Swift изменения не прошли macOS/Bazel compile. Полный Ghost Mode пока не готов к baseline gate.
+
+- 2026-12-18: Cloud `readMessageContents` не ставится в очередь при Ghost Mode; Lean sync core и legacy peer read-state pushes локально settle-ятся без RPC. Сохраняется исключение `markReadAfterSend`. Остались legacy PendingThreadReads, read-reaction/poll receipts, `AccountViewTracker` content receipts и проверка `markDialogUnread`/unread state parity. Ghost Mode пока не прошёл Swift/Bazel compile или устройство.
+
+- 2026-12-18: Ghost Mode read suppression пока устроен как hold/resume: Legacy и Lean sync операции остаются pending и могут быть отправлены после включения read receipts. Android upstream подавляет read RPC и локально завершает соответствующий sync, возвращая synthetic `affectedMessages(pts: -1, pts_count: 0)`. Нельзя просто завершить ожидающий сигнал в общей gate: операции имеют разные postbox/state-machine инварианты; требуется отдельная обработка push операций, Secret Chat one-shot TTL permit и `markDialogUnread`, а также проверка `readMessageContents`/discussion paths. До такого source-level аудита matching Android drop semantics не подтверждён.
+
 - 2026-12-17: Актуальный XCTest прошёл (`49921592825`). Device run `49922074515` теперь выполняет Bazel `release_arm64` после успешных профилей/config; Simulator run `49922385768` проходит pinned checkout. Новая IPA и simulator baseline пока не подтверждены. SHA обеих upstream-веток повторно проверены `git ls-remote` и актуальны. Android feature matrix по-прежнему содержит в основном не реализованные или ограниченные по ТЗ функции.
 - 2026-12-17: Оба job сейчас реально исполняют Bazel. REST endpoint логов для текущих незавершённых jobs отвечает `BlobNotFound`, поэтому читаем статус шагов и запросим полные логи после завершения этапа/job. Это ограничение наблюдаемости, не build failure.
 - 2026-12-17: Live UI показывает прогресс обоих job: device `3,249/14,883`, Simulator `2,513/14,793`; в последнем срезе нет compiler errors, только upstream warnings. Блокер — длительная чистая Bazel-сборка. Текущих итогов и IPA ещё нет.
@@ -200,6 +218,14 @@
 - 2026-12-18: Source audit confirms native Telegram-iOS screenshot and recording reporting for visible Secret Chats, triggered after iOS capture notifications. Simulator denial was not found. Both ledger items are `IMPLEMENTED_UNVERIFIED`; physical screenshot/reporting and full Simulator build/launch remain outstanding.
 - 2026-12-18: The six pinned Android `saveMedia*` settings have no runtime consumer in AyuGram4A source. They are read/written by the preferences screen only. Telegram iOS auto-download rules control network downloading and media size, which is a different behavior. No feature port can be source-grounded until upstream semantics or an intended user-visible contract is established.
 - 2026-12-18: Android `walMode` appears broken in the pinned source: the settings screen writes `WALMode`, AyuConfig loads `walMode`, and storage applies the loaded value to SQLite journal mode. Do not copy this behavior into iOS before resolving the key mismatch and database migration impact.
+
+- 2026-12-18: Revalidation after implementing the local Archive inclusion path is green for Python integration tests (52), Android preference audit (33/33), overlay forced/normal application, and whitespace checks. iOS build/device validation is still outstanding by the port-first requirement. No public backend contract exists for AyuSync, so its client must remain disabled; the `walMode` key mismatch and SQLite migration risk also remain unresolved.
+
+- 2026-12-18: GitHub Actions history shows the latest Simulator baseline was cancelled during `Build simulator baseline` after preflight and overlay setup; no successful simulator package or build result is available. The model tests on the same revision passed. Baseline gate therefore remains open; no new run was started during this port-first stage.
+
+- 2026-12-18: Local Premium audio transcription gating is now consistent across the button-start and in-progress paths in both voice-message players. Static integration tests pass, but macOS Swift/Bazel compilation and a device transcription scenario have not been run. Other Local Premium gates, AyuSync backend, WAL setting behavior, and full localization/license review remain open.
+
+- 2026-12-18: AyuSync is an external dependency gap: the pinned README's linked backend/specification repositories are not available through GitHub (`git ls-remote` returns repository not found), and the current AyuGram FAQ states AyuSync was removed with no return planned. The old pinned Android client is auditable, but the service contract and active server are not verifiable. Do not send read-state metadata to an unknown endpoint.
 - 2026-12-18: Crashlytics opt-out mentioned by README is implemented in proprietary exteraGram Preferences, which pinned AyuGram4A says is excluded. No AyuGram-owned iOS telemetry toggle exists to port; no crash-reporting SDK was added. Monet is a theme credit rather than a distinct AyuGram setting.
 - 2026-12-18: Latest free hosted macOS model-test run 50170172536 is still queued for commit 653f900. GitHub connector cannot dispatch the manual full Simulator workflow; no complete app/Bazel compile is currently available. Recheck queue before the next code change or use dispatch if a supported route becomes available.
 - 2026-12-18: Run 50170172536 subsequently completed successfully with 17/17 SettingsModel XCTest on Xcode 27.1. It does not compile PeerInfoHeaderNode or the Telegram app. A new XCTest run is needed for the likely-offline profile rule; the full manual Simulator workflow remains undispatchable via the available GitHub connector.
@@ -278,3 +304,130 @@
 - Ghost Mode quick action только unit/integration-проверен на patcher уровне. Требуется Swift/Bazel compile после полного порта и ручная проверка long-press, account isolation и live-обновления на устройстве. Новый Simulator #23 завершён cancellation до compile validation и не создаёт IPA.
 
 - Портирование продолжается. Последний локальный feature checkpoint — Ghost Mode quick action. Его полный Swift/Bazel compile намеренно отложен до завершения оставшихся функций по уточнённому порядку. GitHub SHA 7ac9598 не содержит последних незакоммиченных изменений.
+
+- 2026-12-18: Local Premium folder-count UI добавлен и покрыт overlay-тестом, но compile/runtime не подтверждены. Лимит участников папки пока остаётся серверным, поскольку точечная интеграция не прошла fixture validation и была удалена. Продолжить только после fixture, основанного на точных строках pinned `ChatListV2ScreenFolderMenus.swift`. Baseline build отложен до завершения функций по требованию владельца, IPA нет.
+
+- 2026-12-18: `markReadAfterSend` остаётся семантически частичным. Android запускает read-history после callback даже при ошибке send RPC; iOS пока делает это только после успешной доставки cloud-сообщения, без forwards и Secret Chats. Нужен отдельный security review, чтобы не отмечать чужую беседу прочитанной после неуспешной отправки. Полный baseline compile остаётся отложен до завершения функций.
+
+- 2026-12-18: Уточнение после предыдущего этапа: folder member-count limit теперь использует account-local Premium только для интерфейса `ChatListV2ScreenFolderMenus`; ledger исправлен. Остаются compile/runtime проверки вместе с полным портом.
+
+- 2026-12-18: README-A04 («Save chats where you were banned/kicked») в pinned AyuGram4A существует только как README-утверждение. Runtime реализации и пользовательской настройки в Android исходниках не найдено. Требуется отдельный source-grounded дизайн локальной retention-политики, прежде чем создавать новое поведение.
+
+- 2026-12-18: About screen now carries the upstream README credits and Crowdin links in RU/EN. AyuGram-specific translations beyond RU/EN and a complete bundled third-party notices inventory remain outstanding.
+
+- 2026-12-18: Latest static/local checks are green (50 Python tests, Android ledger 33/33, overlay force + normal apply, both diff checks). Full Swift/Bazel compile and device behavior remain unverified and are intentionally deferred until feature port completion. No new IPA was built or installed.
+
+- 2026-12-18: README-A04 audit corrected. The earlier statement that only an Android README claim existed was incomplete because AyuGram credits a Telegraher runtime implementation. Telegraher globally suppresses membership and dialog-removal behavior. This is not equivalent to a bounded local archive and must not be copied wholesale. The membership update only removes kicked channels from chat-list inclusion and retains cached history. Manual cloud-group removal clears history, while cloud-channel removal does not. A separate account-local archive and viewer still need implementation.
+
+- 2026-12-18: Media archive source boundary clarified. Public code calls `AyuMessageUtils.mapMedia` for edit/deletion history, but its implementation resides in the excluded proprietary submodule. The previous “no runtime consumer” entry was inaccurate. Porting the helper's exact behavior is blocked by unavailable implementation details; an independent iOS policy can proceed only with explicit media scope, retention, cleanup, and protected/ephemeral safeguards.
+
+- 2026-12-18: Cached attachment archive implementation added for ordinary cloud edited/deleted messages. It intentionally copies only complete MediaBox resources already present and applies per-file/account limits, 30-day expiry, file protection, Android-compatible scope defaults, and Secret/TTL/protected-content exclusions. Remaining checks are macOS Swift/Bazel compilation, iPhone runtime/share-sheet use, and cleanup lifecycle. This is a local adaptation because Android's media-mapping helper is unavailable.
+
+- 2026-12-18: README-A04 implementation is present in `UpdatePeers.swift`: kicked/Removed cached cloud peers move into Telegram's local Archive group, while ordinary left chats stay excluded. Need macOS compilation and device confirmation that cached history displays read-only and membership, join, and send behavior remain unchanged.
+
+- 2026-12-18: markReadAfterSend теперь покрывает iOS success и matching send-error callbacks для cloud text/media/group paths. Патчер мигрирует старое имя успешного helper-а. Не проверены Swift/Bazel compile и устройство; forwarding, scheduled sends и secret chats остаются исключёнными. Полный feature port и IPA не завершены.
+
+- 2026-12-18: README-A10 local Premium теперь также управляет фильтрацией premium emoji в inline search. Это presentation-only gate; Telegram RPC может отклонить отправку без реальной подписки. Остальные непокрытые Premium presentation paths требуют аудита; full compile и устройство не проверены. Тесты патчера 55/55, Android audit 33/33, overlay force/normal и diff checks прошли.
+
+- 2026-12-18: Local Premium own-profile badge перенесён по Android runtime callsite; проверены только fixture/overlay tests. Нужна Swift/Bazel compile и проверка отображения/отключения badge на iPhone. Остальные непокрытые presentation gates сохраняются; сборка отложена до окончания port backlog.
+
+- 2026-12-18: `useScheduledMessages` приведён ближе к Android media delays. Код наложен на checkout и патчер force/normal проверен, но XCTest не запускался — Windows `swift`/`swiftc` не установлены; полного Bazel compile и iPhone runtime нет. Необходимо проверить compile и 11/21/26-second сценарии в macOS workflow после feature-port этапа.
+
+- 2026-12-18: Local Premium root header status завершён в исходниках и overlay tests; требуется Swift/Bazel сборка для проверки `NetworkStatusTitle.Status` callback и запуск на iPhone. Более широкий `localPremium` остаётся частичным, другие экраны требуют аудита.
+
+- 2026-12-18: Android local Premium emoji-status action перенесён в собственный iOS профиль и подтверждён в checkout source. Нужны Bazel compile и устройство; серверное сохранение статуса может отклонить операцию без реальной подписки. Более широкий localPremium порт остаётся частичным.
+
+- 2026-12-18: Settings News/Contacts Premium gate теперь сохраняет локальный статус для активного аккаунта. Исходник проверен напрямую, но Swift/Bazel и runtime настройки ещё не подтверждены. Остальные Premium gates и весь общий port backlog остаются открыты.
+
+- 2026-12-18: Новый gate Voice Messages privacy опирается на существующие iOS privacy model/API и UI; для подтверждения компилируемости требуется macOS/Xcode/Bazel job. Текущий локальный Windows-сеанс не имеет Swift/Xcode toolchain. Полный port и iPhone проверка не завершены.
+
+- 2026-12-18: Voice Messages editor теперь включает селекторы и exceptions для локального Premium через тот же серверный account privacy API. Требуется Xcode/Bazel сборка и серверная проверка сохранения rules на тестовом аккаунте; локально Swift/Xcode toolchain отсутствует.
+
+- 2026-12-18: Локальный Premium перенесён на app-icon picker/action по Android runtime callsite; проверены fixture и patcher, но full Bazel build и фактическое переключение иконки на iPhone не запускались.
+
+- 2026-12-18: Остаточный Premium gate создания папки из Settings search теперь учитывает локальный флаг. Нужна проверка SettingsUI Bazel compile и сценария открытия папки после достижения default limit на iPhone.
+
+- 2026-12-18: Chat translation Premium gate перенесён по Android runtime callsite; требуется SettingsUI Bazel compile и проверка включения/фактической серверной поддержки перевода всего чата с локальным флагом.
+
+- 2026-12-18: Local Premium file upload UI gates перенесены в чаты и Stories. Надо проверить Bazel compile и фактическую отправку файла в верхнем Premium диапазоне; Telegram может отказать upload/network entitlement для локального режима.
+
+- 2026-12-18: Core saved-GIF limit учитывает localPremium в исходниках. Требуются TelegramCore Bazel compile и проверка сохранения GIF за default limit при оставшемся ниже Premium limit; сервер может вернуть ограничение при синхронизации, локальный интерфейс не гарантирует серверный entitlement.
+
+- 2026-12-18: После saved-GIF изменений проверки прошли: 66/66 overlay-тестов, Android audit 33/33, Python byte-compile и `git diff --check` в корневом и iOS checkout. На этом этапе точечный аудит AyuMessagesController не выявил нового конкретного расхождения в сохранении медиа. Swift/Bazel/device validation по-прежнему требуется.
+
+- 2026-12-18: Core-лимит избранных стикеров теперь учитывает локальный Premium по Android runtime-поведению. Нужен TelegramCore Bazel compile и сценарий добавления избранного за обычный лимит до premium-limit. Серверный RPC может отдельно проверить entitlement.
+
+- 2026-12-18: Для найденного Android `AyuForwarder` реализована локальная share-sheet альтернатива из архивного viewer. Остались Android-specific reply routing, mixed forwarding batches и album grouping; никакое сообщение с Secret/TTL/copy-protected флагом в архив не попадает. Нужна проверка Swift/Bazel и на физическом iPhone, но их отложил до завершения портирования функций по запросу.
+
+- 2026-12-18: Android `DeleteKeepLocally` перенесён как отдельное действие контекстного меню «Сохранить в архив AyuGram» для одного или выбранной группы облачных сообщений. Отличие от Android сохранено в ledger: это два последовательных действия, а не checkbox в системном подтверждении удаления. Нужны компиляция и тест удаления после сохранения на iPhone.
+
+- 2026-12-18: Финальная проверка archive action прошла после миграции существующего menu block: 71/71 Python tests, audit 33/33, CSV 52 записей, py_compile и оба diff-check. Полная компиляция Swift/Bazel и runtime на iPhone по-прежнему не выполнены; Android UI semantics переданы через отдельное action, это отличие явно записано в A19.
+
+- 2026-12-18: Для regex-фильтров добавлена Android-паритетная обработка альбомов по всем подписям элементов. Локальные проверки прошли, однако новый Swift XCTest ещё не запускался из-за отсутствия локального Swift/Xcode; полный Bazel build и проверка на iPhone остаются открытыми.
+
+- 2026-12-18: V2 Stories quality-download gate теперь учитывает account-local Premium вместе с серверной подпиской. Проверено исходником checkout и тестом patcher; требуется full TelegramUI Bazel build и проверка качества предварительной загрузки на устройстве.
+
+- 2026-12-18: WAL аудит уточнён по runtime-пути. Android loader/UI используют разные preference keys (`walMode`/`WALMode`), а iOS Postbox требует WAL при открытии БД. Default `true` совпадает; безопасное переключение режима на живой зашифрованной базе требует отдельной миграционной архитектуры и остаётся неподтверждённым.
+
+- 2026-12-18: News-tab Premium signal добавлен и покрыт интеграционным/idempotency test. Проверки исходника проходят. После ошибки восстановления тестового файла добавлены 24 checkout-интеграционных проверки для premium-гейтов; общий набор снова содержит 74 проверки и проходит. Нужно дополнительно вернуть утраченную проверку migration отдельных fixture для message history/read-after-send, которые сейчас заменены текущими checkout идемпотентностными тестами. Полный Swift/Bazel compile и iPhone проверка не выполнялись.
+
+- 2026-12-18: Новые/первично загружаемые аккаунты получают account-local Premium user-limits уже в начальном снимке SharedAccountContext. Проверено исходником checkout и идемпотентностным тестом. Python suite восстановлен до 73 проходящих тестов. Требуются Swift/Bazel compile и runtime проверка переключения локальной настройки на устройстве.
+
+- 2026-12-18: Runtime доступность перевода сообщений теперь учитывает локальный Premium сигнал, согласно Android `TranslateController.isFeatureAvailable()`. UI может показать перевод, но Telegram-сервер всё ещё может требовать реальную подписку; нужен device/network verification и полный Bazel build.
+
+- Premium parity остаётся неполной: audit нашёл дополнительные iOS поверхности с прямым peer.isPremium; этот этап закрыл только incoming paid-message UI. Значение локального переключателя не выдаёт Telegram entitlement, и сервер может отклонить платную операцию. Нужен оставшийся callsite audit и full Bazel/device validation.
+
+- Ручное архивирование перед удалением теперь следует saveDeletedMessages. Остаётся отличие от Android: отдельный action вместо checkbox в подтверждении удаления; это функционально позволяет сохранить сообщение до обычного удаления, но требует проверить UX на iPhone. Компиляция и тест устройства не запускались.
+
+- AyuSync: публичный README AyuGram ссылается на AyuGram/AyuSyncBackend, однако git ls-remote получает Repository not found. Публичный AyuGram FAQ также говорит, что AyuSync удалён. Проверен Android клиентский протокол, но рабочий backend/контракт отсутствует, поэтому удалённую синхронизацию нельзя считать реализуемой или тестируемой сейчас. Не отправлять Telegram user ID, dialog IDs, read positions или bearer token на недоступный/непроверенный endpoint.
+
+- Локальный Premium включает в UI автоматическую архивацию неизвестных контактов в Telegram Privacy Settings. Это только интерфейсный gate. Фактическая запись настройки делает штатный Telegram RPC, который может требовать серверную Premium-подписку и отказать.
+
+- Archive UI теперь поддерживает множественный выбор и пакетный экспорт через share sheet. Требуется проверить UIKit-экран на macOS сборке и физическом iPhone, так как локальный Swift/Xcode toolchain отсутствует. Telegram-native forward / reply / album routing по-прежнему отдельный незакрытый parity пункт.
+
+- About attribution and its source/translation actions now cover all six Android AyuGram locales (EN/RU/BE/ES/PT/UK). Remaining AyuGram UI localization and exhaustive bundled dependency/license notices are still release gaps.
+
+- Local Premium audit extended to the send-message effects menu, which now reacts to the account-local flag as well as server entitlement. This only exposes client UI; the server remains authoritative. Other uncovered Premium UI gates and full Bazel/device validation remain open.
+
+- The in-composer emoji keyword-search gate now follows account-local Premium as well as picker availability. Full TelegramUI Bazel compilation and interactive device verification remain pending.
+
+- Emoji keyword search and custom-emoji/sticker preview gates now share the reactive account-local Premium state. Other uncovered Premium presentation surfaces may remain; full Bazel and device verification are still required.
+
+- Message history `saveForBots` parity corrected to inspect the direct dialog peer, preventing false exclusions for bot-authored group messages. Unit/source checks pass; Swift/Bazel and device verification remain pending.
+
+- Account logout now clears AyuGram's account-scoped filter settings and local media archive from all identified logout flows. Python overlay tests pass. Swift XCTest and Bazel compilation remain unavailable on this Windows host, so compiler validation of the new Foundation cleanup API and execution on a physical iPhone are still required.
+
+- Sponsored messages from TelegramUI's dynamic chat-ad stream now follow the account-local AyuGram hide-ads setting and update reactively. Remaining non-message ad placements are not covered. Swift/Bazel compile and iPhone verification are still pending.
+
+- README-A16 is partially implemented through an independent Postbox history service. The closed Android AyuMessageUtils/AyuHistoryHook source is unavailable, so its exact stored schema and media mapping cannot be matched. The iOS version intentionally uses a separate bounded account-local schema and copies only already-cached eligible media. Compile and device verification remain pending.
+
+- Local Premium presentation gates in selective privacy and installed-sticker quick reactions now merge the local flag with Telegram's server value. This exposes client UI only; Telegram still controls entitlement for paid server operations. Full screen audit, Bazel compilation, and iPhone verification remain open.
+
+- V2 chat-list folder/pin limit display now also consumes account-local Premium state. Server response remains authoritative. Remaining unreviewed Premium surfaces and full TelegramUI Bazel/device validation remain open.
+- PeerInfoData now merges account-local Premium into the active account's profile UI limits and accountIsPremium metadata. This is source-tested only; full Bazel compilation and iPhone profile verification are pending.
+- CreateBotScreen now consumes the reactive account-local Premium signal alongside Telegram Premium for presentation gating. Source/idempotency test passes; Bazel compilation and iPhone verification are pending.
+- MediaEditorScreen story Premium state and the post-intro check now also include the account-local signal. Source/idempotency test passes; full compile and device behavior are pending.
+- PeerInfoScreenSettingsActions now uses effective local/server Premium for the add-account UI cap. The integration uses the same tested patch helper; Bazel and iPhone behavior remain unverified.
+- SettingsEditPage add-account help text now uses effective Premium for the active and linked accounts. Source test passes; Bazel and iPhone behavior remain unverified.
+- ChatTextInputPanelNode premium emoji/sticker preview context menu now merges local and server Premium. Python source test passes; Bazel and iPhone behavior remain unverified.
+- StoryChatContent now merges the local Premium signal into five high-quality Stories prefetch/display gates. Python test covers each transformation; Bazel and iPhone story behavior are still unverified.
+- SelectivePrivacySettingsController read-time Premium labels now match the effective account flag. UI source test passes; Bazel/device checks and server acceptance behavior remain unknown.
+- TextProcessingScreen AI text-style and message-effect UI gates now use effective account Premium. Source tests pass; compile, device behavior, and server rejection paths are unverified.
+
+- Avatar editor: account-local Premium now exposes premium avatar backgrounds and sticker avatars in UI. Telegram upload authorization remains server-owned. Source/patcher tests pass, but Bazel compile and real avatar upload are still unverified.
+
+- Chat attachment menu local Premium gates: quick replies, todo creation/edit UI, and rich-text premium-emoji preservation now honor the local flag. Full Bazel compile and server authorization/runtime behavior remain unverified.
+
+- Local Premium parity expanded to chat todo/rich text, StickerPicker link editing, and profile-note entities. Secret Chat rich-text restrictions stay in place. Python source checks pass; full Bazel compilation, server acceptance, and iPhone interaction remain unverified.
+
+- Additional local Premium UI parity now covers wallpaper, theme accents, profile notes, todo task context actions, name colors, profile sharing/copy protection, sticker-link editing, and collectible gift wear. Server-side Premium and permission checks remain authoritative; Bazel/device validation is still required.
+
+- Local Premium source audit expanded to rich-text forwards, QR theme/emoji, Story viewer actions, AdsInfo removal, message action limits, profile Settings rows, and similar-channel expansion. Python source checks pass. Telegram can still reject Premium-gated RPCs; full Bazel and device verification remain pending.
+
+- The Secret Chat TTL quick action now scopes its one-shot read-receipt permit to the selected `MessageId` and prunes expired permits. Source integration and Python migration/idempotency tests pass. Verify the countdown and single-message receipt on a disposable Secret Chat message after Swift/Bazel compilation; that device test is still pending.
+
+- Ghost Mode now includes the Android-style “Read until” action for a selected incoming cloud message. The operation itself sends a server read-history RPC without mutating local read state, while Telegram may later reconcile local status from its updates. This behavior changes Telegram read signaling and carries the terms/API-access risk recorded in `README-A06`; compiler and disposable-account device verification remain pending.
+- 2026-12-18: Реакции в архиве удалённых сообщений сверены с Android-моделью и UI. Количество, selected-state и тип реакции сохраняются/показываются; custom emoji представлены document ID без artwork. Добавлен тест для built-in, custom и Stars. Локальные Python проверки прошли, но Swift/Bazel/iPhone-проверка всё ещё требуется.
+- 2026-12-18: CameraScreen Story recheck после Premium intro учитывает локальный account Premium через `context.isPremium`; server authorization остаётся без изменений. Source/idempotency test проходит. Требуется полная Bazel-компиляция и проверка Story upload на устройстве.
+- 2026-12-18: PeerInfoRecommendedPeersPane теперь использует server+local Premium stream для отображения рекомендованных peers. Source/idempotency тест и Python suite прошли. Bazel compile и live-device проверка остаются открытыми.
+- 2026-12-18: OldChannelsController теперь рассчитывает UI-лимит с учётом локального Premium через реактивный AccountContext signal; backend/server access не менялся. Тесты прошли. Swift/Bazel compile и поведение лимита на iPhone ещё не проверены.
