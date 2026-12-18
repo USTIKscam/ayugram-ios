@@ -936,6 +936,14 @@ def test_local_premium_story_context_menu_stealth_hq_and_save():
     assert integrate_local_premium_story_context_menu(result) == result
 
 
+def test_local_premium_bypasses_contact_restriction_composer_panel():
+    from tools.apply_ios_overlay import integrate_local_premium_contact_input_panel
+    source = "if chatPresentationInterfaceState.isPremiumRequiredForMessaging {\n"
+    result = integrate_local_premium_contact_input_panel(source)
+    assert "isPremiumRequiredForMessaging && !chatPresentationInterfaceState.isPremium" in result
+    assert integrate_local_premium_contact_input_panel(result) == result
+
+
 def test_local_premium_similar_channels_expansion():
     source = '''import AccountContext
 if !component.context.isPremium {

@@ -3979,6 +3979,17 @@ def integrate_local_premium_story_context_menu(source: str) -> str:
     return source
 
 
+def integrate_local_premium_contact_input_panel(source: str) -> str:
+    """Hide Telegram's Premium-required composer panel for account-local Premium."""
+    old = "if chatPresentationInterfaceState.isPremiumRequiredForMessaging {"
+    new = "if chatPresentationInterfaceState.isPremiumRequiredForMessaging && !chatPresentationInterfaceState.isPremium {"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique Premium-required chat input panel gate")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_similar_channels(source: str, build: str) -> tuple[str, str]:
     """Use account-local Premium for expanding the similar-channels list."""
     old = "if !component.context.isPremium {"
@@ -5190,6 +5201,9 @@ def main() -> int:
     story_context_menu_text = integrate_local_premium_story_context_menu(story_context_menu_path.read_text(encoding="utf-8"))
     story_context_menu_text = integrate_local_premium_story_viewers(story_context_menu_text)
     story_context_menu_path.write_text(story_context_menu_text, encoding="utf-8", newline="\n")
+    chat_input_panels_path = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateInputPanels.swift"
+    chat_input_panels_text = integrate_local_premium_contact_input_panel(chat_input_panels_path.read_text(encoding="utf-8"))
+    chat_input_panels_path.write_text(chat_input_panels_text, encoding="utf-8", newline="\n")
     similar_channels_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageJoinedChannelBubbleContentNode/Sources/ChatMessageJoinedChannelBubbleContentNode.swift"
     similar_channels_build_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageJoinedChannelBubbleContentNode/BUILD"
     similar_channels_text, similar_channels_build = integrate_local_premium_similar_channels(
