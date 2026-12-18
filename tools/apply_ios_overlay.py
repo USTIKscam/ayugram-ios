@@ -5269,11 +5269,19 @@ def main() -> int:
     keyboard_path.write_text(keyboard_text, encoding="utf-8", newline="\n")
     keyboard_build_path = checkout / "submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/BUILD"
     keyboard_build_text = keyboard_build_path.read_text(encoding="utf-8")
-    if settings_model_dependency not in keyboard_build_text:
-        dependency_anchor = '        "//submodules/AccountContext",\n'
-        if keyboard_build_text.count(dependency_anchor) != 1:
+    keyboard_settings_dependencies = (
+        '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n',
+        '        "//submodules/TelegramUI/Components/Settings/SettingsModel:SettingsModel",\n',
+    )
+    if not any(dependency in keyboard_build_text for dependency in keyboard_settings_dependencies):
+        dependency_anchors = (
+            '        "//submodules/AccountContext:AccountContext",\n',
+            '        "//submodules/AccountContext",\n',
+        )
+        dependency_anchor = next((anchor for anchor in dependency_anchors if keyboard_build_text.count(anchor) == 1), None)
+        if dependency_anchor is None:
             raise SystemExit("Could not find ChatEntityKeyboardInputNode Bazel dependency insertion point")
-        keyboard_build_path.write_text(keyboard_build_text.replace(dependency_anchor, dependency_anchor + settings_model_dependency, 1), encoding="utf-8", newline="\n")
+        keyboard_build_path.write_text(keyboard_build_text.replace(dependency_anchor, dependency_anchor + keyboard_settings_dependencies[0], 1), encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into emoji and sticker picker gates")
 
     text_input_panel_path = checkout / "submodules/TelegramUI/Components/Chat/ChatTextInputPanelNode/Sources/ChatTextInputPanelNode.swift"
