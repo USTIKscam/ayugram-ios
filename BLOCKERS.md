@@ -245,3 +245,7 @@
 - Simulator #18 failed during Swift compilation after completing 11,737 of 14,793 Bazel actions. First actionable diagnostics were error-type mismatches introduced at read RPC gates. Fix committed locally; this SHA needs a new full simulator build. No simulator package or device IPA exists yet.
 - Fix for the #18 Swift signal-type failure is pushed in 76087e6. A fresh full Simulator build has not yet started. Device IPA and iPhone runtime remain unverified.
 - Full Simulator validation for signal error-type fix is active/queued as run #19 (50262670571, job 155024956713, commit 9131ac0). The fixed code has 40/40 Python tests and a successful macOS model-test workflow. No IPA until the new full build and package verification succeed.
+
+- Simulator #19 остаётся в сборке, полный job не завершён. Блокер текущего этапа — длительная Bazel-компиляция upstream зависимостей на hosted runner. Пока не известны финальный compile result и наличие package artifact; проверка и дальнейший разбор продолжаются.
+
+- Simulator #19 продолжает длительный полный Bazel build на бесплатном macOS runner. Swift-сигнальная ошибка из run #18 на текущем срезе не повторилась; свежая компиляция приложения и package verification пока не завершены. Device IPA и iPhone runtime остаются pending.
