@@ -1881,6 +1881,25 @@ def integrate_manual_message_archive_action(source: str) -> str:
         if source.count(anchor) != 1:
             raise SystemExit("Could not find unique context-menu SettingsModel import point")
         source = source.replace(anchor, anchor + settings_import, 1)
+    localization_helper = '''private func ayuGramMessageActionLocalizedString(_ translations: [String: String]) -> String {
+    let language = Locale.preferredLanguages.first?.split(separator: "-").first.map(String.init) ?? "en"
+    return translations[language] ?? translations["en"] ?? ""
+}
+
+'''
+    if localization_helper not in source:
+        anchor = "import Foundation\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique message context-menu localization insertion point")
+        source = source.replace(anchor, anchor + "\n" + localization_helper, 1)
+    old_archive_title = '            let archiveActionTitle = Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Сохранить в архив AyuGram" : "Save in AyuGram history"\n'
+    new_archive_title = '            let archiveActionTitle = ayuGramMessageActionLocalizedString(["en": "Save in AyuGram history", "ru": "Сохранить в архив AyuGram", "be": "Захаваць у архіў AyuGram", "es": "Guardar en el archivo AyuGram", "pt": "Guardar no arquivo AyuGram", "uk": "Зберегти в архів AyuGram"])\n'
+    if old_archive_title in source:
+        source = source.replace(old_archive_title, new_archive_title, 1)
+    old_save_delete_title = '            let saveAndDeleteActionTitle = Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Удалить и сохранить в архиве" : "Delete and keep in AyuGram history"\n'
+    new_save_delete_title = '            let saveAndDeleteActionTitle = ayuGramMessageActionLocalizedString(["en": "Delete and keep in AyuGram history", "ru": "Удалить и сохранить в архиве", "be": "Выдаліць і захаваць у архіве", "es": "Eliminar y guardar en el archivo", "pt": "Excluir e salvar no arquivo", "uk": "Видалити та зберегти в архіві"])\n'
+    if old_save_delete_title in source:
+        source = source.replace(old_save_delete_title, new_save_delete_title, 1)
     anchor = "        if !isReplyThreadHead, (!data.messageActions.options.intersection([.deleteLocally, .deleteGlobally]).isEmpty || clearCacheAsDelete) {\n"
     if "archiveActionTitle" in source and "archiveMessageIds" in source:
         if "saveAndDeleteActionTitle" not in source:
@@ -1892,7 +1911,7 @@ def integrate_manual_message_archive_action(source: str) -> str:
                 "           message.id.namespace == Namespaces.Message.Cloud,\n"
                 "           !isCopyProtected,\n"
                 "           !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) {\n"
-                "            let saveAndDeleteActionTitle = Locale.preferredLanguages.first?.hasPrefix(\"ru\") == true ? \"Удалить и сохранить в архиве\" : \"Delete and keep in AyuGram history\"\n"
+                '            let saveAndDeleteActionTitle = ayuGramMessageActionLocalizedString(["en": "Delete and keep in AyuGram history", "ru": "Удалить и сохранить в архиве", "be": "Выдаліць і захаваць у архіве", "es": "Eliminar y guardar en el archivo", "pt": "Excluir e salvar no arquivo", "uk": "Видалити та зберегти в архіві"])\n'
                 "            actions.append(.action(ContextMenuActionItem(text: saveAndDeleteActionTitle, textColor: .destructive, icon: { theme in\n"
                 "                return generateTintedImage(image: UIImage(bundleImageName: \"Chat/Context Menu/Delete\"), color: theme.actionSheet.destructiveActionTextColor)\n"
                 "            }, action: { controller, f in\n"
@@ -1931,7 +1950,7 @@ def integrate_manual_message_archive_action(source: str) -> str:
         "           message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel,\n"
         "           !isCopyProtected,\n"
         "           !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) {\n"
-        "            let archiveActionTitle = Locale.preferredLanguages.first?.hasPrefix(\"ru\") == true ? \"Сохранить в архив AyuGram\" : \"Save in AyuGram history\"\n"
+        '            let archiveActionTitle = ayuGramMessageActionLocalizedString(["en": "Save in AyuGram history", "ru": "Сохранить в архив AyuGram", "be": "Захаваць у архіў AyuGram", "es": "Guardar en el archivo AyuGram", "pt": "Guardar no arquivo AyuGram", "uk": "Зберегти в архів AyuGram"])\n'
         "            actions.append(.action(ContextMenuActionItem(text: archiveActionTitle, icon: { theme in\n"
         "                return generateTintedImage(image: UIImage(bundleImageName: \"Chat/Context Menu/Save\"), color: theme.actionSheet.primaryTextColor)\n"
         "            }, action: { _, f in\n"
@@ -1951,7 +1970,7 @@ def integrate_manual_message_archive_action(source: str) -> str:
         "           message.id.namespace == Namespaces.Message.Cloud,\n"
         "           !isCopyProtected,\n"
         "           !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) {\n"
-        "            let saveAndDeleteActionTitle = Locale.preferredLanguages.first?.hasPrefix(\"ru\") == true ? \"Удалить и сохранить в архиве\" : \"Delete and keep in AyuGram history\"\n"
+        '            let saveAndDeleteActionTitle = ayuGramMessageActionLocalizedString(["en": "Delete and keep in AyuGram history", "ru": "Удалить и сохранить в архиве", "be": "Выдаліць і захаваць у архіве", "es": "Eliminar y guardar en el archivo", "pt": "Excluir e salvar no arquivo", "uk": "Видалити та зберегти в архіві"])\n'
         "            actions.append(.action(ContextMenuActionItem(text: saveAndDeleteActionTitle, textColor: .destructive, icon: { theme in\n"
         "                return generateTintedImage(image: UIImage(bundleImageName: \"Chat/Context Menu/Delete\"), color: theme.actionSheet.destructiveActionTextColor)\n"
         "            }, action: { controller, f in\n"

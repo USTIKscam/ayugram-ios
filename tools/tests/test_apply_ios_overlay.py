@@ -2181,7 +2181,10 @@ def test_manual_archive_action_respects_save_deleted_messages_setting():
     assert "import SettingsModel\n" in result
     assert "AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().saveDeletedMessages" in result
     assert "archiveMessageIds" in result
-    assert 'let saveAndDeleteActionTitle = Locale.preferredLanguages.first?.hasPrefix("ru") == true ? "Удалить и сохранить в архиве" : "Delete and keep in AyuGram history"' in result
+    assert 'let saveAndDeleteActionTitle = ayuGramMessageActionLocalizedString(' in result
+    for language in ('"en":', '"ru":', '"be":', '"es":', '"pt":', '"uk":'):
+        assert language in result
+    assert '"Удалить и сохранить в архиве"' in result
     title_index = result.index("let saveAndDeleteActionTitle")
     save_action_start = result.rfind("if AyuGramLocalFilterStore", 0, title_index)
     save_action = result[save_action_start:].split("if !isReplyThreadHead", 1)[0]
@@ -2192,11 +2195,13 @@ def test_manual_archive_action_respects_save_deleted_messages_setting():
 
 def test_manual_archive_integration_adds_save_then_delete_action_to_clean_source():
     from tools.apply_ios_overlay import integrate_manual_message_archive_action
-    source = '''import TelegramUIPreferences
+    source = '''import Foundation
+import TelegramUIPreferences
         if !isReplyThreadHead, (!data.messageActions.options.intersection([.deleteLocally, .deleteGlobally]).isEmpty || clearCacheAsDelete) {
 '''
     result = integrate_manual_message_archive_action(source)
     assert "Save in AyuGram history" in result
+    assert "ayuGramMessageActionLocalizedString" in result
     save_action = result.split("let saveAndDeleteActionTitle", 1)[1]
     assert save_action.index("ayuGramArchiveMessageForUserAction(transaction:") < save_action.index("}.start(next:") < save_action.index("interfaceInteraction.deleteMessages(selectAll ? messages : [message], controller, f)")
     assert integrate_manual_message_archive_action(result) == result
