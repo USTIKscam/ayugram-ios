@@ -277,3 +277,5 @@
 - 2026-12-18: К 11:10 UTC log API по Simulator #19 остаётся прежнего размера и последняя строка датирована 10:25:53 UTC на action Lean Proofs.World.LivenessCover (7,872/14,793). Workflow/job API всё ещё in_progress, новых compiler errors нет; upstream proof не публиковал обновлений около 40 минут.
 
 - 2026-12-18: Simulator #19 (50262670571) завершился failure на 13,836/14,793 actions: ChatEntityKeyboardInputNode не видел internal функцию ayuGramLocalPremiumSignal через границу Swift/Bazel-модуля AccountContext. Функция экспортирована как public, patcher мигрирует прежний internal helper, добавлен regression-test. Проверки: pytest 40/40, py_compile, Android audit 33/33 и git diff --check прошли. Исправление нужно проверить новым полным Simulator run.
+
+- 2026-12-18: Simulator #20 (50287525521) на commit 46dab114f3c3686e0ad54f501d710402b6e7b905 прошёл preflight, checkout закреплённого upstream, применение overlay и генерацию конфигурации. Полный шаг Build simulator baseline выполняется на бесплатном xcode-27; package verification ещё не начата. Дубликат #22 отменён до старта, simulator artifact и device IPA не получены.
