@@ -249,3 +249,5 @@
 - Simulator #19 остаётся в сборке, полный job не завершён. Блокер текущего этапа — длительная Bazel-компиляция upstream зависимостей на hosted runner. Пока не известны финальный compile result и наличие package artifact; проверка и дальнейший разбор продолжаются.
 
 - Simulator #19 продолжает длительный полный Bazel build на бесплатном macOS runner. Swift-сигнальная ошибка из run #18 на текущем срезе не повторилась; свежая компиляция приложения и package verification пока не завершены. Device IPA и iPhone runtime остаются pending.
+
+- Simulator #19 остаётся в upstream Lean proof-check на бесплатном runner. Ошибок AyuGram Swift-кода в доступном live tail нет; удалённая сборка и package verification не завершены.

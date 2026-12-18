@@ -265,3 +265,5 @@
 - 2026-12-18: Simulator #19 (50262670571, SHA 9131ac0) продолжает полный Bazel build на бесплатном macOS/Xcode 27.1 runner. К 12:57 GMT+3 пройдено около 6,300/14,793 действий, идёт компиляция Postbox Swift modules; package verification ещё не началась. Предыдущий Swift signal failure пока не повторился. Simulator artifact, device IPA и iPhone runtime не подтверждены.
 
 - 2026-12-18: Simulator #19 (50262670571, SHA 9131ac0) после медленного Postbox module продолжил Bazel execution и достиг примерно 6,820/14,793 actions за 51m. Текущий live tail показывает upstream TelegramUI, WebRTC и Lean компиляции, AyuGram compile error не виден. Workflow API всё ещё in_progress, package verification не началась.
+
+- 2026-12-18: Live log API снова доступен для Simulator #19. На 12:25 GMT+3 Bazel дошёл до примерно 7,870/14,793 actions и проверяет Lean SyncCore proofs; в свежем срезе встречаются только upstream warnings, actionable compiler error не найден. Job активен, package verification ожидает завершения build step.
