@@ -234,3 +234,5 @@
 - 2026-12-18: Simulator #17 выявил missing Bazel package visibility для Postbox из PeerInfoScreen. Узкое разрешение добавлено в generator и проверено повторным overlay + Postbox checker. Новый Simulator run нужен для проверки Bazel target analysis; IPA не собрана.
 
 - 2026-12-18: Свежий Simulator run #18 (50245137718) отправлен с фиксом package visibility. Пока queued; полный Bazel/Swift build, IPA и device проверка ещё не получены.
+
+- 2026-12-18: Run #18 проходит прежний Postbox visibility blocker. Он ещё на Bazel analysis и не дошёл до Swift compile или IPA packaging. Дождаться terminal result.
