@@ -553,3 +553,6 @@
 
 
 - 2026-12-19 16:29 UTC: Latest full-source Simulator run `50511097160` is queued. Older Simulator builds `50510574003` and `50507974258` remain in progress at Bazel; their live logs are unavailable. The current source therefore still lacks compiler verification and no device IPA exists.
+
+
+- 2026-12-19: Старые Simulator jobs отменены; latest-source run `50511097160` теперь выполняется и завершил preflight, но остаётся на upstream fetch. Нужен Bazel terminal result, затем device IPA workflow и AltStore проверка.

@@ -599,3 +599,6 @@
 
 
 - GitHub Actions status at 2026-12-19 16:29 UTC: latest Simulator run [50511097160](https://github.com/USTIKscam/ayugram-ios/actions/runs/50511097160) for commit `3a1f944` is queued and includes the speech-to-text runtime, V2 folder-tab, and gift-wear local-Premium changes. Earlier runs `50510574003` and `50507974258` remain in the Bazel build step, so no successful compile result is available yet.
+
+
+- 2026-12-19: Устаревшие Simulator runs `50501309646`, `50504505334`, `50507974258`, `50509139533`, `50510574003`, `50510824042` и `50511008234` отменены, чтобы убрать предыдущие ревизии из очереди. Актуальный run [50511097160](https://github.com/USTIKscam/ayugram-ios/actions/runs/50511097160) и Swift model test run `50511097143` стартовали на hosted runner. Последний прошёл preflight и загружает pinned Telegram-iOS; Bazel build ещё не начался.
