@@ -538,3 +538,6 @@
 - 2026-12-19: Local-Premium parity audit confirms iOS must port Android's client UI/limit call sites while preserving owner-only user-status semantics and server authorization. The Android reference centralizes local state in `UserConfig.isPremium`, but iOS intentionally integrates individual scoped gates. Remaining direct gates and device behavior are not fully verified; see `docs/ANDROID_SOURCE_AUDIT.md`.
 
 - 2026-12-19: Public-channel link local-Premium UI/limit gate is now ported and statically checked. The current Simulator baseline run `50509139533` remains in progress at Bazel; there is no compiler result yet. Full feature parity and physical-device IPA remain outstanding, so no reliable completion date can be given.
+
+
+- Latest source revision `ad673936199df6da059670b5038ebd615b41cef9` has Simulator run `50510574003` queued. Older Bazel runs remain active, so the latest source has not yet been compiled. Device IPA still awaits a successful baseline.
