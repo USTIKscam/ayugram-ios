@@ -4,6 +4,11 @@ on:
   push:
     branches:
       - main
+    paths:
+      - 'UPSTREAM_LOCK.json'
+      - 'UPSTREAM_SUBMODULES.json'
+      - 'ios-overlay/**'
+      - 'tools/**'
   workflow_dispatch:
 
 permissions:
