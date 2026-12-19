@@ -15,3 +15,7 @@ Release blocker: exhaustive license inventory and distribution review remain inc
 ## iOS inventory update — 2026-12-19
 
 The pinned Telegram-iOS checkout at SHA `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` and its 14 locked submodules were scanned for files named `LICENSE*`, `NOTICE*`, and `COPYING*`. The resulting 60 paths are listed in `ios_license_inventory.csv`. `license_hint` is a text-pattern/SPDX hint only, not a legal classification. Every row remains `PENDING_MANUAL_COMPATIBILITY_REVIEW`. This filename inventory does not include all source-level notices, generated binaries, or prove which packages are linked into the final app. Release compatibility review remains open.
+
+## WebRTC G.722 build-scope check — 2026-12-19
+
+The pinned iOS WebRTC Bazel file includes both G.722 codec implementation files in `webrtc_sources`, then in `raw_combined_cpp_sources`; the `webrtc` `cc_library` compiles that source list. The pinned `TgVoipWebrtc` Bazel target depends on `//third-party/webrtc`. Therefore G.722 is present in the call-stack dependency graph. This source-level check does not establish final object retention after link-time optimization, and it does not resolve the CMU-derived code's standalone terms. Do not rely on the possibility of dead stripping to clear distribution. Obtain legal review or deliberately remove/replace the component, then validate call compatibility and notices.

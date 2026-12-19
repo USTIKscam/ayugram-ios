@@ -413,6 +413,37 @@ def test_local_premium_updates_chat_presentation_state_live():
     assert integrate_local_premium_chat_state(result) == result
 
 
+def test_local_premium_updates_chat_folder_filter_limits_and_tab_order():
+    from tools.apply_ios_overlay import integrate_local_premium_chat_list_filters
+
+    source = '''        self.filterDisposable.set((combineLatest(queue: .mainQueue(),
+            filterItems,
+            self.context.account.postbox.peerView(id: self.context.account.peerId),
+            self.context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false))
+        )
+        |> deliverOnMainQueue).startStrict(next: { [weak self] countAndFilterItems, peerView, limits in
+            guard let strongSelf = self else {
+                return
+            }
+            let isPremium = peerView.peers[peerView.peerId]?.isPremium
+            strongSelf.isPremium = isPremium ?? false
+            if let isPremium = isPremium, !isPremium && filterItems.count > 0 {
+            }
+            let filtersLimit = isPremium == false ? limits.maxFoldersCount : nil
+            if let isPremium = isPremium, !isPremium && availableFilters.count > 0 {
+            }
+            if isPremium == nil && items.isEmpty {
+            }
+'''
+    result = integrate_local_premium_chat_list_filters(source)
+    assert "limits, localPremium in" in result
+    assert "(serverIsPremium ?? false) || localPremium" in result
+    assert "let filtersLimit = !isPremium ? limits.maxFoldersCount : nil" in result
+    assert "serverIsPremium == nil && items.isEmpty" in result
+    assert "if let isPremium = isPremium" not in result
+    assert integrate_local_premium_chat_list_filters(result) == result
+
+
 def test_local_premium_updates_speech_to_text_settings_ui():
     source = '''                self.premiumDisposable = (component.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId))
                 |> map { peer -> Bool in

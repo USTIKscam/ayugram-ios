@@ -2687,6 +2687,53 @@ def integrate_local_premium_chat_state(source: str) -> str:
     return source.replace(legacy, updated, 1)
 
 
+def integrate_local_premium_chat_list_filters(source: str) -> str:
+    """Apply account-local Premium to chat-folder tab limits and ordering."""
+    legacy = (
+        "        self.filterDisposable.set((combineLatest(queue: .mainQueue(),\n"
+        "            filterItems,\n"
+        "            self.context.account.postbox.peerView(id: self.context.account.peerId),\n"
+        "            self.context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false))\n"
+        "        )\n"
+        "        |> deliverOnMainQueue).startStrict(next: { [weak self] countAndFilterItems, peerView, limits in\n"
+    )
+    updated = (
+        "        self.filterDisposable.set((combineLatest(queue: .mainQueue(),\n"
+        "            filterItems,\n"
+        "            self.context.account.postbox.peerView(id: self.context.account.peerId),\n"
+        "            self.context.engine.data.get(TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false)),\n"
+        "            ayuGramLocalPremiumSignal(accountPeerId: self.context.account.peerId.toInt64())\n"
+        "        )\n"
+        "        |> deliverOnMainQueue).startStrict(next: { [weak self] countAndFilterItems, peerView, limits, localPremium in\n"
+    )
+    if updated not in source:
+        if source.count(legacy) != 1:
+            if "ayuGramLocalPremiumSignal(accountPeerId: self.context.account.peerId.toInt64())" in source:
+                return source
+            raise SystemExit("Could not find unique ChatListController filter subscription")
+        source = source.replace(legacy, updated, 1)
+    legacy_premium = (
+        "            let isPremium = peerView.peers[peerView.peerId]?.isPremium\n"
+        "            strongSelf.isPremium = isPremium ?? false\n"
+    )
+    updated_premium = (
+        "            let serverIsPremium = peerView.peers[peerView.peerId]?.isPremium\n"
+        "            let isPremium = (serverIsPremium ?? false) || localPremium\n"
+        "            strongSelf.isPremium = isPremium\n"
+    )
+    if updated_premium not in source:
+        if source.count(legacy_premium) != 1:
+            raise SystemExit("Could not find unique ChatListController Premium state")
+        source = source.replace(legacy_premium, updated_premium, 1)
+    source = source.replace("if let isPremium = isPremium, !isPremium && filterItems.count > 0 {", "if !isPremium && filterItems.count > 0 {")
+    source = source.replace("let filtersLimit = isPremium == false ? limits.maxFoldersCount : nil", "let filtersLimit = !isPremium ? limits.maxFoldersCount : nil")
+    source = source.replace("if let isPremium = isPremium, !isPremium && availableFilters.count > 0 {", "if !isPremium && availableFilters.count > 0 {")
+    source = source.replace("if isPremium == nil && items.isEmpty {", "if serverIsPremium == nil && items.isEmpty {")
+    if "serverIsPremium == nil && items.isEmpty" not in source or "ayuGramLocalPremiumSignal(accountPeerId: self.context.account.peerId.toInt64())" not in source:
+        raise SystemExit("ChatListController local Premium filter integration is incomplete")
+    return source
+
+
 def integrate_local_premium_chat_translation_runtime(source: str) -> str:
     """Use local Premium when evaluating the per-chat translation state."""
     old = '''                    let isPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
@@ -5870,6 +5917,9 @@ def main() -> int:
     chat_controller_text = integrate_local_premium_todo_send_gate(chat_controller_text)
     chat_controller_text = integrate_local_premium_no_ads_action(chat_controller_text)
     chat_controller.write_text(chat_controller_text, encoding="utf-8", newline="\n")
+    chat_list_controller_path = checkout / "submodules/ChatListUI/Sources/ChatListController.swift"
+    chat_list_controller_text = integrate_local_premium_chat_list_filters(chat_list_controller_path.read_text(encoding="utf-8"))
+    chat_list_controller_path.write_text(chat_list_controller_text, encoding="utf-8", newline="\n")
     chat_controller_node = checkout / "submodules/TelegramUI/Sources/ChatControllerNode.swift"
     chat_controller_node_text = integrate_local_premium_rich_text_gate(chat_controller_node.read_text(encoding="utf-8"))
     chat_controller_node_text = integrate_local_premium_ad_close_action(chat_controller_node_text)
