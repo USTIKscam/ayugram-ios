@@ -466,6 +466,29 @@ def test_local_premium_updates_legacy_folder_member_limit_gate():
     assert integrate_local_premium_chat_list_folder_add(result) == result
 
 
+def test_local_premium_updates_suggested_and_manual_folder_creation_gates():
+    from tools.apply_ios_overlay import integrate_local_premium_folder_preset_creation
+
+    source = '''            filtersWithCounts.get() |> take(1)
+        ).start(next: { result, filters in
+            let (accountPeer, limits, premiumLimits) = result
+            let isPremium = accountPeer?.isPremium ?? false
+            if filters.count >= limit && !isPremium {
+            }
+            filtersWithCounts.get() |> take(1)
+        ).start(next: { result, filters in
+            let (accountPeer, limits, premiumLimits) = result
+            let isPremium = accountPeer?.isPremium ?? false
+            if filters.count >= limit && !isPremium {
+            }
+'''
+    result = integrate_local_premium_folder_preset_creation(source)
+    assert result.count("ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())") == 2
+    assert result.count("let isPremium = (accountPeer?.isPremium ?? false) || localPremium") == 2
+    assert result.count("if filters.count >= limit && !isPremium") == 2
+    assert integrate_local_premium_folder_preset_creation(result) == result
+
+
 def test_local_premium_updates_speech_to_text_settings_ui():
     source = '''                self.premiumDisposable = (component.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId))
                 |> map { peer -> Bool in

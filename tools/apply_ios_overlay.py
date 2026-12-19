@@ -2764,6 +2764,32 @@ def integrate_local_premium_chat_list_folder_add(source: str) -> str:
     return source
 
 
+def integrate_local_premium_folder_preset_creation(source: str) -> str:
+    """Apply local Premium to both suggested and manual chat-folder creation gates."""
+    legacy = (
+        "            filtersWithCounts.get() |> take(1)\n"
+        "        ).start(next: { result, filters in\n"
+        "            let (accountPeer, limits, premiumLimits) = result\n"
+        "            let isPremium = accountPeer?.isPremium ?? false\n"
+    )
+    updated = (
+        "            filtersWithCounts.get() |> take(1),\n"
+        "            ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())\n"
+        "        ).start(next: { result, filters, localPremium in\n"
+        "            let (accountPeer, limits, premiumLimits) = result\n"
+        "            let isPremium = (accountPeer?.isPremium ?? false) || localPremium\n"
+    )
+    if updated not in source:
+        if source.count(legacy) != 2:
+            if source.count(updated) == 2:
+                return source
+            raise SystemExit("Could not find both suggested/manual folder-creation Premium gates")
+        source = source.replace(legacy, updated)
+    if source.count(updated) != 2:
+        raise SystemExit("Expected both folder-creation Premium gates to use the local signal")
+    return source
+
+
 def integrate_local_premium_chat_translation_runtime(source: str) -> str:
     """Use local Premium when evaluating the per-chat translation state."""
     old = '''                    let isPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
@@ -5952,6 +5978,10 @@ def main() -> int:
     chat_list_controller_text = integrate_local_premium_chat_list_folder_add(chat_list_controller_text)
     chat_list_controller_path.write_text(chat_list_controller_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into legacy chat-list folder tabs and member limits")
+    filter_preset_list_path = checkout / "submodules/ChatListUI/Sources/ChatListFilterPresetListController.swift"
+    filter_preset_list_text = integrate_local_premium_folder_preset_creation(filter_preset_list_path.read_text(encoding="utf-8"))
+    filter_preset_list_path.write_text(filter_preset_list_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into suggested and manual folder creation limits")
     chat_controller_node = checkout / "submodules/TelegramUI/Sources/ChatControllerNode.swift"
     chat_controller_node_text = integrate_local_premium_rich_text_gate(chat_controller_node.read_text(encoding="utf-8"))
     chat_controller_node_text = integrate_local_premium_ad_close_action(chat_controller_node_text)
