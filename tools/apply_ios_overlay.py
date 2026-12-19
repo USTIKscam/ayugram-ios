@@ -4578,7 +4578,7 @@ def integrate_local_premium_schedule_repeat(source: str) -> str:
 
 
 def integrate_local_premium_emoji_status_search(source: str) -> str:
-    """Use account-local Premium when searching premium emoji-status packs."""
+    """Use account-local Premium for emoji-status search and gift-wear tip limits."""
     old = '''                                let hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
                                 |> map { peer -> Bool in
                                     guard case let .user(user) = peer else {
@@ -4607,6 +4607,12 @@ def integrate_local_premium_emoji_status_search(source: str) -> str:
         if source.count(anchor) != 1:
             raise SystemExit("Could not find EmojiStatusSelectionComponent SettingsModel import point")
         source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    old_wear_gate = "if !self.context.isPremium || count < 3, let pushController = controller.pushController {"
+    new_wear_gate = "if !(self.context.isPremium || ayuGramIsLocalPremium(accountPeerId: self.context.account.peerId.toInt64())) || count < 3, let pushController = controller.pushController {"
+    if new_wear_gate not in source:
+        if source.count(old_wear_gate) != 1:
+            raise SystemExit("Could not find unique emoji-status gift-wear Premium tip gate")
+        source = source.replace(old_wear_gate, new_wear_gate, 1)
     return source
 
 

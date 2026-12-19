@@ -547,3 +547,6 @@
 
 
 - 2026-12-19: Runtime speech-to-text local-Premium gate добавлен, но пока не прошёл полный overlay+Bazel run. Очередной compile должен включить его и V2 folder-tab fixes; актуального compile result и device IPA по-прежнему нет.
+
+
+- 2026-12-19: Emoji-status gift-wear tip gate теперь учитывает локальный Premium. Изменение требует полного overlay и macOS Bazel compile; iPhone UI и Telegram RPC не проверены.

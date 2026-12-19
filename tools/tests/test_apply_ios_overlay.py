@@ -1258,12 +1258,14 @@ import AccountContext
                                     }
                                     return user.isPremium
                                 }
+                                if !self.context.isPremium || count < 3, let pushController = controller.pushController {
 '''
     result = integrate_local_premium_emoji_status_search(source)
 
     assert "import SettingsModel\n" in result
     assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in result
     assert "return user.isPremium || localPremium" in result
+    assert "if !(self.context.isPremium || ayuGramIsLocalPremium(accountPeerId: self.context.account.peerId.toInt64())) || count < 3" in result
     assert integrate_local_premium_emoji_status_search(result) == result
 
 

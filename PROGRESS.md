@@ -593,3 +593,6 @@
 
 
 - 2026-12-19: Дополнен local-Premium runtime-аудит Speech to Text: `speechToTextAllows` и оба `LocalMessageTranscription` выбора on-device режима теперь учитывают account-local флаг наряду с серверным Premium. App-config disabled, killswitch и availability моделей/устройства сохранены. Добавлены integration/idempotency тесты; прогон целевых тестов (2/2) и реального pinned source transform прошёл. Изменение требует полного overlay, pytest и новой GitHub Simulator сборки.
+
+
+- 2026-12-19: Нашёл ещё один пропуск в EmojiStatusSelectionComponent: накопительный лимит показа gift-wear подсказки проверял только серверный Premium. Локальный Premium текущего аккаунта теперь соблюдается в том же client-side решении; Telegram setStarGiftStatus/RPC не меняется. Адресный source/idempotency test `1 passed`, трансформация прошла на pinned source и повторно идемпотентна. Полный suite/Bazel и устройство ещё впереди.

@@ -94,3 +94,6 @@ ChatList V2 folder navigation and its context menu had two additional local-Prem
 
 
 The runtime speech-to-text gate and on-device transcription preference now also use the current account's local Premium value, matching the Settings-screen gate. Telegram app-config `disabled`/kill-switch and device/model availability checks remain in force; this change does not bypass those controls. Source transformation and idempotency tests pass, with Bazel and device behavior still pending.
+
+
+Emoji-status selection had a Premium-only Star Gift wear-tip limit (`getStarGiftWearTips`): a Premium account skips the repeated preview after three tips. That client-side decision now recognizes the current account's local Premium state, while Telegram's `setStarGiftStatus` operation remains authoritative. The existing emoji-status integration and idempotency test cover the added gate.
