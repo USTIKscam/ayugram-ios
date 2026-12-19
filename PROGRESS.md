@@ -623,3 +623,6 @@
 
 
 - 2026-12-19: Companion Swift model test run `50512866884` for commit `3f176e5` completed successfully. Simulator run `50512866878` passed preflight and remains on pinned Telegram source fetch; overlay and Bazel are still pending.
+
+
+- 2026-12-19: Story-reply audit found `StoryItemSetContainerComponent` still showed a Premium-required placeholder for local-Premium accounts. Updated the gate and added migration from the earlier server-only overlay shape. Pinned-source transform/idempotency passed; overlay force/reapply, `167` tests, Android audit 33/53, py_compile and diff-check passed. Current Simulator Bazel run `50512866878` uses the prior source and does not include this Story reply patch; a fresh run is required.

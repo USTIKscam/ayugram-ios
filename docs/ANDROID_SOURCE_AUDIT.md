@@ -103,3 +103,6 @@ The News-feed tab's initial state, reactive account tab, chat membership panel, 
 
 
 ProfileScreen note links now apply the effective viewer Premium state (server or account-local). Previously only the profile owner's Premium state controlled rich-text link rendering, leaving the viewing account's Premium-only note links disabled under local Premium. The change remains presentation-only and the Notes text is still local; integration, idempotency, and full test suites pass.
+
+
+A remaining Story-specific Premium gate was found in the reply composer: even though ordinary story messaging and other story context actions accepted account-local Premium, `isPremiumRequiredForMessaging` still displayed a Premium-required placeholder using only the server account value. It now applies the current account's local Premium state to that client placeholder; the server's reply/send decision remains unchanged. The overlay also migrates the previously patched server-only form. Source integration, migration/idempotency test, full suite, and Android ledger audit pass; Bazel/device validation remains pending.

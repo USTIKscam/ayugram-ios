@@ -4507,11 +4507,15 @@ def integrate_local_premium_story_context_menu(source: str) -> str:
     elif source.count("isAccountPremium") < 9:
         raise SystemExit("Story context-menu account Premium integration was incomplete")
     old_messaging_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging {"
-    local_messaging_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging && !component.context.isPremium {"
+    previous_messaging_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging && !component.context.isPremium {"
+    local_messaging_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging && !(component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium) {"
     if local_messaging_gate not in source:
-        if source.count(old_messaging_gate) != 1:
+        if source.count(previous_messaging_gate) == 1:
+            source = source.replace(previous_messaging_gate, local_messaging_gate, 1)
+        elif source.count(old_messaging_gate) == 1:
+            source = source.replace(old_messaging_gate, local_messaging_gate, 1)
+        else:
             raise SystemExit("Could not find unique story Premium-required messaging placeholder gate")
-        source = source.replace(old_messaging_gate, local_messaging_gate, 1)
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:

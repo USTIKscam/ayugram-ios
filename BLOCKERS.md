@@ -577,3 +577,6 @@
 
 
 - 2026-12-19: Swift model tests `50512866884` passed for the latest source. Simulator run `50512866878` is still fetching pinned upstream; app compile and IPA remain unverified.
+
+
+- 2026-12-19: Story-reply Premium placeholder now includes account-local Premium. The current active Bazel run predates this patch; no compile or on-device verification of this gate yet.

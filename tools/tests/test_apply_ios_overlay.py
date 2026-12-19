@@ -1234,8 +1234,14 @@ def test_local_premium_story_context_menu_stealth_hq_and_save():
     assert "let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore" in result
     assert result.count("isAccountPremium") == 9
     assert "accountUser.isPremium\n" not in result
-    assert "isPremiumRequiredForMessaging && !component.context.isPremium" in result
+    gate = "isPremiumRequiredForMessaging && !(component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium)"
+    assert gate in result
     assert integrate_local_premium_story_context_menu(result) == result
+    previous_source = source.replace(
+        "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging {",
+        "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging && !component.context.isPremium {",
+    )
+    assert integrate_local_premium_story_context_menu(previous_source) == result
 
 
 def test_local_premium_bypasses_contact_restriction_composer_panel():
