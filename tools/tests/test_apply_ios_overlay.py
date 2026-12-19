@@ -1721,6 +1721,17 @@ def test_about_attribution_is_localized_for_all_android_ayu_languages():
     assert "Based on Telegram-iOS, licensed under GPL-2.0-or-later." in screen
 
 
+def test_archived_media_is_pruned_when_deleted_history_opens():
+    screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert "func ayuGramPruneArchivedMessageAttachments(accountPeerId: Int64, now: Date = Date())" in screen
+    assert "now.addingTimeInterval(-30 * 24 * 60 * 60)" in screen
+    assert "totalSize > 100 * 1024 * 1024" in screen
+    assert "url.deletingLastPathComponent() == mediaDirectory" in screen
+    assert "!removedPaths.contains(url.path) && FileManager.default.fileExists(atPath: url.path)" in screen
+    open_history = screen.split("showDeletedHistoryImpl = { [weak controller] in", 1)[1].split("let key = NoticeEntryKey", 1)[0]
+    assert "ayuGramPruneArchivedMessageAttachments(accountPeerId: context.account.peerId.toInt64())" in open_history
+
+
 def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():
     source = """import Postbox
 extension ReplayContext {

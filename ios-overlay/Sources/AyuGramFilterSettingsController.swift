@@ -48,6 +48,55 @@ func ayuGramClearArchivedMessageAttachments(accountPeerId: Int64) {
     }
 }
 
+func ayuGramPruneArchivedMessageAttachments(accountPeerId: Int64, now: Date = Date()) {
+    guard let applicationSupport = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first else {
+        return
+    }
+    let mediaDirectory = applicationSupport
+        .appendingPathComponent("AyuGramMessageHistory", isDirectory: true)
+        .appendingPathComponent(String(accountPeerId), isDirectory: true)
+        .appendingPathComponent("media", isDirectory: true)
+        .standardizedFileURL
+    guard let files = try? FileManager.default.contentsOfDirectory(at: mediaDirectory, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey], options: [.skipsHiddenFiles]) else {
+        return
+    }
+
+    let cutoff = now.addingTimeInterval(-30 * 24 * 60 * 60)
+    let datedFiles = files.compactMap { url -> (URL, Date, Int64)? in
+        let standardizedURL = url.standardizedFileURL
+        guard standardizedURL.deletingLastPathComponent() == mediaDirectory,
+              let values = try? standardizedURL.resourceValues(forKeys: [.contentModificationDateKey, .fileSizeKey]),
+              let modified = values.contentModificationDate else {
+            return nil
+        }
+        return (standardizedURL, modified, Int64(values.fileSize ?? 0))
+    }.sorted { $0.1 < $1.1 }
+
+    var totalSize = datedFiles.reduce(Int64(0)) { $0 + $1.2 }
+    var removedPaths = Set<String>()
+    for (url, modified, size) in datedFiles {
+        if modified < cutoff || totalSize > 100 * 1024 * 1024 {
+            try? FileManager.default.removeItem(at: url)
+            totalSize = max(0, totalSize - size)
+            removedPaths.insert(url.path)
+        }
+    }
+
+    let keyPrefix = "ayugram.localMediaHistory.\(accountPeerId)."
+    for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(keyPrefix) {
+        let paths = (UserDefaults.standard.stringArray(forKey: key) ?? []).filter { path in
+            let url = URL(fileURLWithPath: path).standardizedFileURL
+            return url.deletingLastPathComponent() == mediaDirectory &&
+                !removedPaths.contains(url.path) && FileManager.default.fileExists(atPath: url.path)
+        }
+        if paths.isEmpty {
+            UserDefaults.standard.removeObject(forKey: key)
+        } else {
+            UserDefaults.standard.set(paths, forKey: key)
+        }
+    }
+}
+
 private struct AyuGramFilterSettingsState: Equatable {
     var configuration: AyuGramLocalFilterConfiguration
 }
@@ -855,6 +904,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
     }
     showDeletedHistoryImpl = { [weak controller] in
         guard let controller else { return }
+        ayuGramPruneArchivedMessageAttachments(accountPeerId: context.account.peerId.toInt64())
         let key = NoticeEntryKey(namespace: ValueBoxKey("ayugram.deletedText.v1"), key: ValueBoxKey("records"))
         let signal = context.account.postbox.transaction { transaction -> [AyuGramDisplayedDeletedMessage] in
             let cutoff = Int64(Date().timeIntervalSince1970) - 30 * 24 * 60 * 60

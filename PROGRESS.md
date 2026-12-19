@@ -632,3 +632,5 @@
 
 
 - GitHub Actions at 2026-12-19 16:50 UTC: Run `50513239411` on commit `d6ac96c` completed pinned-source fetch, AyuGram overlay, private config and simulator setup; Bazel baseline is now in progress and includes the Story reply Premium gate. Companion model run `50513239361` succeeded.
+
+- 2026-12-19 16:57 UTC: Исправлено соблюдение 30-дневного TTL локальных медиа архива: при открытии истории удаляются просроченные файлы и самые старые файлы сверх лимита 100 MiB, очищаются UserDefaults-ссылки на удалённые/отсутствующие файлы; обработка ограничена каталогом медиа текущего аккаунта. Добавлен регрессионный тест вызова очистки. Целевые тесты: 11 passed; полный `tools/tests`: 168 passed; `audit_android.py`: 33 предпочтения и 53 строки матрицы; force/reapply overlay, `py_compile` и `git diff --check` прошли. Swift/Bazel не подтверждены. Simulator run `50513239411` всё ещё числится `in_progress` на Bazel, его логи API не отдаёт; эта правка в запущенный run не входит.

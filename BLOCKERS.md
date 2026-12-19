@@ -586,3 +586,5 @@
 
 
 - 2026-12-19 16:50 UTC: Latest-source simulator run `50513239411` has reached Bazel after successful setup and overlay; Swift model tests passed. App compile is still in progress and no IPA exists.
+
+- 2026-12-19 16:57 UTC: Небольшой локальный privacy fix добавляет физическое удаление истёкших archived-media файлов при следующем открытии истории, чистит битые UserDefaults-ссылки и применяет прежний 100 MiB total cap без выхода из каталога аккаунта. 168 automated tests pass, Android audit 33/53 pass. Требуется включить этот новый код в следующую macOS compile. Existing Simulator run `50513239411` всё ещё в Bazel, логи недоступны; compile результата и IPA пока нет.
