@@ -542,6 +542,18 @@
 
 - Latest source revision `ad673936199df6da059670b5038ebd615b41cef9` has Simulator run `50510574003` queued. Older Bazel runs remain active, so the latest source has not yet been compiled. Device IPA still awaits a successful baseline.
 
+- 2026-12-19: Archived-media clear/logout race is guarded by account generation tokens and serialized writes. The overlay generator now refreshes stale pre-existing media helpers, verified by force/reapply and regression tests (`170 passed`). These Swift changes still lack Xcode compilation. Existing GitHub Simulator run `50513239411` remains in progress at Bazel for older source `d6ac96c`; its job has completed setup and overlay but no terminal compiler result. No IPA exists. A fresh hosted build is intentionally pending feature-port completion.
+
+- 2026-12-19: Local Premium now also covers three reaction context-menu client gates in ChatControllerOpenMessageContextMenu. The pinned source transform and its idempotency test pass; Telegram server authorization is unchanged. Full Swift/Bazel compile and device interaction are still pending. The broad Premium callsite audit and other PARTIAL matrix items remain open.
+
+- 2026-12-19: Saved-message reaction tags and their share-menu entry now account for local Premium in the two remaining client gates found in this path. Source/idempotency checks pass (`172` full Python tests), but Swift compilation and device behavior remain unverified. The broader Premium callsite audit and other PARTIAL matrix items remain open; simulator run `50513239411` still reports Bazel in progress on older source `d6ac96c`.
+
+- 2026-12-19: The saved-message reaction tag editing context menu now also honors account-local Premium. Updated source-level regression coverage and Android feature matrix pass; no fresh Bazel/IPA run was launched because the port remains incomplete. Existing simulator run `50513239411` is still on older source.
+
+- 2026-12-19: `ChatControllerLoadDisplayNode` send-as, quick-reply, and premium-emoji client gates now honor account-local Premium. Pinned-source integration and full Python suite (`173 passed`) pass. Xcode/Bazel and device verification remain outstanding, as do the other PARTIAL feature rows; no IPA yet.
+
+- 2026-12-19: Chat reaction inline layout and client Premium-limit guidance now use effective account Premium, with server count/RPC validation intact. Full Python suite passes (`174`), source overlay idempotency and Android audit pass. Swift compile, iPhone interaction and IPA remain outstanding.
+
 
 - 2026-12-19: V2 folder-tab lock checks теперь используют local Premium. Run `50510574003` уже проходит fetch, но собран с предыдущим commit и не проверяет этот последний diff. Нужен свежий Simulator compile после push; device IPA и полный parity остаются неподтверждёнными.
 

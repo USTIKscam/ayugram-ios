@@ -1247,6 +1247,8 @@ private func ayuGramArchiveCachedMedia(mediaBox: MediaBox, accountPeerId: PeerId
         return
     }
     guard scopeAllowsMedia else { return }
+    let mediaArchiveStore = AyuGramLocalFilterStore(accountPeerId: accountPeerId.toInt64())
+    let mediaArchiveGeneration = mediaArchiveStore.mediaArchiveWriteGeneration()
     let resources: [(TelegramMediaResource, String)] = message.media.compactMap { media in
         if let file = media as? TelegramMediaFile {
             let fileName = file.attributes.compactMap { attribute -> String? in
@@ -1296,18 +1298,25 @@ private func ayuGramArchiveCachedMedia(mediaBox: MediaBox, accountPeerId: PeerId
                 mediaDataDisposable.dispose()
                 return
             }
-            do {
-                try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
-                try data.write(to: destination, options: .atomic)
-                try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: destination.path)
-                var resourceValues = URLResourceValues()
-                resourceValues.isExcludedFromBackup = true
-                var protectedDestination = destination
-                try protectedDestination.setResourceValues(resourceValues)
-                var paths = UserDefaults.standard.stringArray(forKey: mediaPathsKey) ?? []
-                if !paths.contains(destination.path) { paths.append(destination.path) }
-                UserDefaults.standard.set(paths, forKey: mediaPathsKey)
-            } catch {
+            var didWrite = false
+            let generationIsCurrent = mediaArchiveStore.performMediaArchiveWrite(generation: mediaArchiveGeneration) {
+                do {
+                    try FileManager.default.createDirectory(at: base, withIntermediateDirectories: true)
+                    try data.write(to: destination, options: .atomic)
+                    try FileManager.default.setAttributes([.protectionKey: FileProtectionType.completeUntilFirstUserAuthentication], ofItemAtPath: destination.path)
+                    var resourceValues = URLResourceValues()
+                    resourceValues.isExcludedFromBackup = true
+                    var protectedDestination = destination
+                    try protectedDestination.setResourceValues(resourceValues)
+                    var paths = UserDefaults.standard.stringArray(forKey: mediaPathsKey) ?? []
+                    if !paths.contains(destination.path) { paths.append(destination.path) }
+                    UserDefaults.standard.set(paths, forKey: mediaPathsKey)
+                    didWrite = true
+                } catch {
+                    try? FileManager.default.removeItem(at: destination)
+                }
+            }
+            if !generationIsCurrent || !didWrite {
                 mediaDataDisposable.dispose()
                 return
             }
@@ -1460,7 +1469,23 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
         existing_media_start = source.index("private func ayuGramArchiveCachedMedia")
         existing_media_end = source.index("private func ayuGramSavePreviousMessageText", existing_media_start)
         existing_media_helper = source[existing_media_start:existing_media_end]
-        if "scopeAllowsMedia" not in existing_media_helper or "mediaPathsKey" not in existing_media_helper or ".FileName(fileName)" not in existing_media_helper or "fileExtension" not in existing_media_helper or "MetaDisposable()" not in existing_media_helper:
+        # Regenerate this owned helper when its implementation differs from the
+        # current template. Earlier checks only covered the original file/image
+        # implementation, so later safety and webpage-preview updates were left
+        # stale in existing checkouts after `--force`.
+        required_media_helper_markers = (
+            "scopeAllowsMedia",
+            "mediaPathsKey",
+            ".FileName(fileName)",
+            "fileExtension",
+            "MetaDisposable()",
+            "mediaArchiveStore.mediaArchiveWriteGeneration()",
+            "mediaArchiveStore.performMediaArchiveWrite(generation: mediaArchiveGeneration)",
+            "resourceData.complete, resourceData.size > 0, resourceData.size <= 20 * 1024 * 1024",
+            "TelegramMediaWebpage, case let .Loaded(content) = webpage.content",
+            "if let expectedSize = resource.size, expectedSize < 0 || expectedSize > 20 * 1024 * 1024",
+        )
+        if any(marker not in existing_media_helper for marker in required_media_helper_markers):
             source = source[:existing_media_start] + media_helper + source[existing_media_end:]
 
     legacy_settings = '''private struct AyuGramMessageHistorySettings: Decodable {
@@ -4418,6 +4443,120 @@ def integrate_local_premium_message_action_limits(source: str) -> str:
     return source
 
 
+def integrate_local_premium_reaction_context_menu(source: str) -> str:
+    """Use account-local Premium for reaction-tag labels and custom-reaction UI gates."""
+    old = "self.presentationInterfaceState.isPremium"
+    new = "(self.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium)"
+    expected = 3
+    if source.count(new) != expected:
+        if source.count(old) != expected:
+            raise SystemExit("Could not find all three reaction context-menu Premium gates")
+        source = source.replace(old, new)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find reaction context-menu SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
+def integrate_local_premium_reaction_tagging(source: str) -> str:
+    """Allow account-local Premium to access client-side saved-message reaction tagging UI."""
+    replacements = (
+        (
+            "if !strongSelf.presentationInterfaceState.isPremium {\n                    strongSelf.presentTagPremiumPaywall()",
+            "if !(strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: strongSelf.context.account.peerId.toInt64()).load().localPremium) {\n                    strongSelf.presentTagPremiumPaywall()",
+            "Could not locate the saved-message reaction-tag Premium gate",
+        ),
+        (
+            "if !chatController.presentationInterfaceState.isPremium {\n        return nil",
+            "if !(chatController.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: chatController.context.account.peerId.toInt64()).load().localPremium) {\n        return nil",
+            "Could not locate the saved-message reaction-tag share UI gate",
+        ),
+        (
+            "if !self.presentationInterfaceState.isPremium {\n                self.presentTagPremiumPaywall()",
+            "if !(self.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium) {\n                self.presentTagPremiumPaywall()",
+            "Could not locate the saved-message reaction-tag context-menu gate",
+        ),
+    )
+    matched = False
+    for old, new, error in replacements:
+        if new not in source:
+            if old in source:
+                if source.count(old) != 1:
+                    raise SystemExit(error)
+                source = source.replace(old, new, 1)
+                matched = True
+        else:
+            matched = True
+    if not matched:
+        raise SystemExit("Could not find a supported reaction-tag Premium gate")
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find reaction-tag SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
+def integrate_local_premium_chat_display_gates(source: str) -> str:
+    """Merge account-local Premium into chat send-as, emoji display, and quick-reply UI gates."""
+    old_send_as = "let isPremium = strongSelf.presentationInterfaceState.isPremium"
+    new_send_as = "let isPremium = strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: strongSelf.context.account.peerId.toInt64()).load().localPremium"
+    if source.count(new_send_as) != 2:
+        if source.count(old_send_as) != 2:
+            raise SystemExit("Could not find both ChatControllerLoadDisplayNode send-as Premium values")
+        source = source.replace(old_send_as, new_send_as)
+
+    old_emoji_gate = "file.isPremiumEmoji && !strongSelf.presentationInterfaceState.isPremium && strongSelf.chatLocation.peerId != strongSelf.context.account.peerId"
+    new_emoji_gate = "file.isPremiumEmoji && !(strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: strongSelf.context.account.peerId.toInt64()).load().localPremium) && strongSelf.chatLocation.peerId != strongSelf.context.account.peerId"
+    if new_emoji_gate not in source:
+        if source.count(old_emoji_gate) != 1:
+            raise SystemExit("Could not find ChatControllerLoadDisplayNode premium emoji display gate")
+        source = source.replace(old_emoji_gate, new_emoji_gate, 1)
+
+    old_quick_reply_gate = "if !self.presentationInterfaceState.isPremium {\n                let controller = PremiumIntroScreen(context: self.context, source: .settings)"
+    new_quick_reply_gate = "if !(self.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium) {\n                let controller = PremiumIntroScreen(context: self.context, source: .settings)"
+    if new_quick_reply_gate not in source:
+        if source.count(old_quick_reply_gate) != 1:
+            raise SystemExit("Could not find quick-reply Premium client gate")
+        source = source.replace(old_quick_reply_gate, new_quick_reply_gate, 1)
+
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find chat display SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
+def integrate_local_premium_chat_reaction_state(source: str) -> str:
+    """Use effective Premium in reaction layout and local maximum-count guidance."""
+    replacements = (
+        (
+            "isPremium: strongSelf.presentationInterfaceState.isPremium, forceInline: false",
+            "isPremium: (strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: strongSelf.context.account.peerId.toInt64()).load().localPremium), forceInline: false",
+            "Could not find inline reaction layout Premium value",
+        ),
+        (
+            "if !strongSelf.presentationInterfaceState.isPremium && mappedUpdatedReactions.count > strongSelf.context.userLimits.maxReactionsPerMessage {",
+            "if !(strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: strongSelf.context.account.peerId.toInt64()).load().localPremium) && mappedUpdatedReactions.count > strongSelf.context.userLimits.maxReactionsPerMessage {",
+            "Could not find multiple-reaction limit guidance gate",
+        ),
+    )
+    for old, new, error in replacements:
+        if new not in source:
+            if source.count(old) != 1:
+                raise SystemExit(error)
+            source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find reaction state SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    return source
+
+
 def integrate_local_premium_profile_settings_rows(source: str) -> str:
     """Use account-local Premium for self-profile Settings rows without changing other users' badges."""
     signature = "func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {\n"
@@ -6555,7 +6694,11 @@ def main() -> int:
     chat_controller_text = integrate_local_premium_chat_state(chat_controller_text)
     chat_controller_text = integrate_local_premium_todo_send_gate(chat_controller_text)
     chat_controller_text = integrate_local_premium_no_ads_action(chat_controller_text)
+    chat_controller_text = integrate_local_premium_chat_reaction_state(chat_controller_text)
     chat_controller.write_text(chat_controller_text, encoding="utf-8", newline="\n")
+    chat_display_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift"
+    chat_display_text = integrate_local_premium_chat_display_gates(chat_display_path.read_text(encoding="utf-8"))
+    chat_display_path.write_text(chat_display_text, encoding="utf-8", newline="\n")
     chat_list_controller_path = checkout / "submodules/ChatListUI/Sources/ChatListController.swift"
     chat_list_controller_text = integrate_local_premium_chat_list_filters(chat_list_controller_path.read_text(encoding="utf-8"))
     chat_list_controller_text = integrate_local_premium_chat_list_folder_add(chat_list_controller_text)
@@ -6634,6 +6777,18 @@ def main() -> int:
     context_menu_text = integrate_local_premium_chat_ui_gates(context_menu_text)
     context_menu_text = integrate_local_premium_message_action_limits(context_menu_text)
     context_menu_path.write_text(context_menu_text, encoding="utf-8", newline="\n")
+    reaction_context_menu_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift"
+    reaction_context_menu_text = integrate_local_premium_reaction_context_menu(reaction_context_menu_path.read_text(encoding="utf-8"))
+    reaction_context_menu_path.write_text(reaction_context_menu_text, encoding="utf-8", newline="\n")
+    reaction_tagging_path = checkout / "submodules/TelegramUI/Sources/ChatController.swift"
+    reaction_tagging_text = integrate_local_premium_reaction_tagging(reaction_tagging_path.read_text(encoding="utf-8"))
+    reaction_tagging_path.write_text(reaction_tagging_text, encoding="utf-8", newline="\n")
+    reaction_tagging_share_path = checkout / "submodules/TelegramUI/Sources/ChatControllerOpenMessageShareMenu.swift"
+    reaction_tagging_share_text = integrate_local_premium_reaction_tagging(reaction_tagging_share_path.read_text(encoding="utf-8"))
+    reaction_tagging_share_path.write_text(reaction_tagging_share_text, encoding="utf-8", newline="\n")
+    reaction_tagging_context_path = checkout / "submodules/TelegramUI/Sources/ChatControllerOpenMessageReactionContextMenu.swift"
+    reaction_tagging_context_text = integrate_local_premium_reaction_tagging(reaction_tagging_context_path.read_text(encoding="utf-8"))
+    reaction_tagging_context_path.write_text(reaction_tagging_context_text, encoding="utf-8", newline="\n")
     print("Integrated local message text revision viewer")
     read_calls = {
         READ_CONSUMERS[0][0]: (

@@ -138,13 +138,7 @@ func ayuGramArchivedMessageAttachmentPaths(accountPeerId: Int64, messageId: Stri
 }
 
 func ayuGramClearArchivedMessageAttachments(accountPeerId: Int64) {
-    let prefix = "ayugram.localMediaHistory.\(accountPeerId)."
-    for key in UserDefaults.standard.dictionaryRepresentation().keys where key.hasPrefix(prefix) {
-        for path in UserDefaults.standard.stringArray(forKey: key) ?? [] {
-            try? FileManager.default.removeItem(atPath: path)
-        }
-        UserDefaults.standard.removeObject(forKey: key)
-    }
+    AyuGramLocalFilterStore(accountPeerId: accountPeerId).clearArchivedMedia()
 }
 
 func ayuGramPruneArchivedMessageAttachments(accountPeerId: Int64, now: Date = Date()) {

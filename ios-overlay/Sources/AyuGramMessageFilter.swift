@@ -212,10 +212,14 @@ public enum AyuGramScheduledMessagePolicy {
 public struct AyuGramLocalFilterStore {
     private static let editedMessageLabelCache = NSCache<NSString, NSString>()
     private static let messageFilterCache = NSCache<NSString, AyuGramMessageFilterCacheEntry>()
+    private static let mediaArchiveLock = NSRecursiveLock()
 
     private let defaults: UserDefaults
     private let key: String
     private let accountPeerId: Int64
+    private var mediaArchiveGenerationKey: String {
+        return "ayugram.localMediaHistoryGeneration.\(self.accountPeerId)"
+    }
 
     public init(accountPeerId: Int64, defaults: UserDefaults = .standard) {
         self.defaults = defaults
@@ -264,9 +268,35 @@ public struct AyuGramLocalFilterStore {
         return true
     }
 
-    /// Removes AyuGram-only preferences and locally archived media when this account is logged out.
-    public func clearAccountData(mediaRoot: URL? = nil, fileManager: FileManager = .default) {
-        self.defaults.removeObject(forKey: self.key)
+    /// Returns the current account-scoped token for an asynchronous local media archive write.
+    public func mediaArchiveWriteGeneration() -> String {
+        Self.mediaArchiveLock.lock()
+        defer { Self.mediaArchiveLock.unlock() }
+        if let generation = self.defaults.string(forKey: self.mediaArchiveGenerationKey) {
+            return generation
+        }
+        let generation = UUID().uuidString
+        self.defaults.set(generation, forKey: self.mediaArchiveGenerationKey)
+        return generation
+    }
+
+    /// Serializes a write with archive clearing and rejects callbacks from before the latest clear.
+    @discardableResult
+    public func performMediaArchiveWrite(generation: String, _ write: () -> Void) -> Bool {
+        Self.mediaArchiveLock.lock()
+        defer { Self.mediaArchiveLock.unlock() }
+        guard self.defaults.string(forKey: self.mediaArchiveGenerationKey) == generation else {
+            return false
+        }
+        write()
+        return true
+    }
+
+    /// Invalidates pending writes and removes only this account's archived media and path records.
+    public func clearArchivedMedia(mediaRoot: URL? = nil, fileManager: FileManager = .default) {
+        Self.mediaArchiveLock.lock()
+        defer { Self.mediaArchiveLock.unlock() }
+        self.defaults.set(UUID().uuidString, forKey: self.mediaArchiveGenerationKey)
         let mediaPrefix = "ayugram.localMediaHistory.\(self.accountPeerId)."
         for key in self.defaults.dictionaryRepresentation().keys where key.hasPrefix(mediaPrefix) {
             self.defaults.removeObject(forKey: key)
@@ -278,6 +308,15 @@ public struct AyuGramLocalFilterStore {
         if let root {
             try? fileManager.removeItem(at: root.appendingPathComponent("\(self.accountPeerId)", isDirectory: true))
         }
+        self.defaults.removeObject(forKey: self.mediaArchiveGenerationKey)
+    }
+
+    /// Removes AyuGram-only preferences and locally archived media when this account is logged out.
+    public func clearAccountData(mediaRoot: URL? = nil, fileManager: FileManager = .default) {
+        Self.mediaArchiveLock.lock()
+        defer { Self.mediaArchiveLock.unlock() }
+        self.defaults.removeObject(forKey: self.key)
+        self.clearArchivedMedia(mediaRoot: mediaRoot, fileManager: fileManager)
 
         Self.editedMessageLabelCache.removeObject(forKey: self.key as NSString)
         Self.messageFilterCache.removeObject(forKey: self.key as NSString)

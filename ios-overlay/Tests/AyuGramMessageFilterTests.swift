@@ -200,6 +200,43 @@ final class AyuGramMessageFilterTests: XCTestCase {
         XCTAssertFalse(try XCTUnwrap(store.loadMessageFilter()).shouldHideMessage(text: "x", isSponsoredMessage: false))
     }
 
+    func testMediaArchiveWriteFromBeforeClearIsRejected() {
+        let suiteName = "AyuGramMediaArchiveGenerationTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let accountPeerId: Int64 = 1234567
+        let store = AyuGramLocalFilterStore(accountPeerId: accountPeerId, defaults: defaults)
+        let generation = store.mediaArchiveWriteGeneration()
+        var writeWasInvoked = false
+        let root = FileManager.default.temporaryDirectory.appendingPathComponent("AyuGramMediaArchiveGenerationTests.\(UUID().uuidString)", isDirectory: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+
+        store.clearArchivedMedia(mediaRoot: root)
+        let wasCurrent = store.performMediaArchiveWrite(generation: generation) {
+            writeWasInvoked = true
+        }
+
+        XCTAssertFalse(wasCurrent)
+        XCTAssertFalse(writeWasInvoked)
+        XCTAssertNil(defaults.string(forKey: "ayugram.localMediaHistoryGeneration.\(accountPeerId)"))
+    }
+
+    func testMediaArchiveWriteRunsForCurrentGeneration() {
+        let suiteName = "AyuGramMediaArchiveCurrentGenerationTests.\(UUID().uuidString)"
+        let defaults = UserDefaults(suiteName: suiteName)!
+        defer { defaults.removePersistentDomain(forName: suiteName) }
+        let store = AyuGramLocalFilterStore(accountPeerId: 7654321, defaults: defaults)
+        let generation = store.mediaArchiveWriteGeneration()
+        var writeWasInvoked = false
+
+        let wasCurrent = store.performMediaArchiveWrite(generation: generation) {
+            writeWasInvoked = true
+        }
+
+        XCTAssertTrue(wasCurrent)
+        XCTAssertTrue(writeWasInvoked)
+    }
+
     func testAutomaticSchedulingPolicyPreservesExplicitScheduleAndSkipsSecretChats() {
         XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000), 1_011)
         XCTAssertEqual(AyuGramScheduledMessagePolicy.effectiveScheduleTime(requestedTime: nil, enabled: true, isSecretChat: false, isScheduledMessagesView: false, now: 1_000, delaySeconds: 21), 1_021)

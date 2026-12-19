@@ -1170,6 +1170,66 @@ def test_local_premium_message_action_limits_follow_account_signal():
     assert integrate_local_premium_message_action_limits(result) == result
 
 
+def test_local_premium_unlocks_reaction_context_menu_client_gates():
+    from tools.apply_ios_overlay import integrate_local_premium_reaction_context_menu
+
+    source = _checkout_source("submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift")
+    result = integrate_local_premium_reaction_context_menu(source)
+
+    assert result.count("AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium") == 3
+    assert "import SettingsModel\n" in result
+    assert "network.request(Api.functions.messages.sendReaction" not in result
+    assert integrate_local_premium_reaction_context_menu(result) == result
+
+
+def test_local_premium_unlocks_saved_message_reaction_tag_ui():
+    from tools.apply_ios_overlay import integrate_local_premium_reaction_tagging
+
+    chat_controller = _checkout_source("submodules/TelegramUI/Sources/ChatController.swift")
+    transformed_controller = integrate_local_premium_reaction_tagging(chat_controller)
+    assert "AyuGramLocalFilterStore(accountPeerId: strongSelf.context.account.peerId.toInt64()).load().localPremium" in transformed_controller
+    assert "import SettingsModel\n" in transformed_controller
+    assert integrate_local_premium_reaction_tagging(transformed_controller) == transformed_controller
+
+    share_menu = _checkout_source("submodules/TelegramUI/Sources/ChatControllerOpenMessageShareMenu.swift")
+    transformed_share_menu = integrate_local_premium_reaction_tagging(share_menu)
+    assert "AyuGramLocalFilterStore(accountPeerId: chatController.context.account.peerId.toInt64()).load().localPremium" in transformed_share_menu
+    assert "import SettingsModel\n" in transformed_share_menu
+    assert integrate_local_premium_reaction_tagging(transformed_share_menu) == transformed_share_menu
+
+    reaction_context = _checkout_source("submodules/TelegramUI/Sources/ChatControllerOpenMessageReactionContextMenu.swift")
+    transformed_reaction_context = integrate_local_premium_reaction_tagging(reaction_context)
+    assert "AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium" in transformed_reaction_context
+    assert "import SettingsModel\n" in transformed_reaction_context
+    assert integrate_local_premium_reaction_tagging(transformed_reaction_context) == transformed_reaction_context
+
+
+def test_local_premium_chat_display_features_follow_account_flag():
+    from tools.apply_ios_overlay import integrate_local_premium_chat_display_gates
+
+    source = _checkout_source("submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift")
+    result = integrate_local_premium_chat_display_gates(source)
+
+    assert result.count("let isPremium = strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore") == 2
+    assert "file.isPremiumEmoji && !(strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore" in result
+    assert "if !(self.presentationInterfaceState.isPremium || AyuGramLocalFilterStore" in result
+    assert "import SettingsModel\n" in result
+    assert integrate_local_premium_chat_display_gates(result) == result
+
+
+def test_local_premium_reaction_layout_and_limit_guidance_follow_account_flag():
+    from tools.apply_ios_overlay import integrate_local_premium_chat_reaction_state
+
+    source = _checkout_source("submodules/TelegramUI/Sources/ChatController.swift")
+    result = integrate_local_premium_chat_reaction_state(source)
+
+    assert "isPremium: (strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore" in result
+    assert "if !(strongSelf.presentationInterfaceState.isPremium || AyuGramLocalFilterStore" in result
+    assert "mappedUpdatedReactions.count > strongSelf.context.userLimits.maxReactionsPerMessage" in result
+    assert "import SettingsModel\n" in result
+    assert integrate_local_premium_chat_reaction_state(result) == result
+
+
 def test_local_premium_profile_settings_rows_use_local_flag_only_for_self():
     source = '''import AccountContext
 func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
@@ -1743,6 +1803,8 @@ def test_ayu_settings_localize_android_feature_labels_for_supported_languages():
 
 def test_archived_media_is_pruned_when_deleted_history_opens():
     screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    clear_media = screen.split("func ayuGramClearArchivedMessageAttachments", 1)[1].split("func ayuGramPruneArchivedMessageAttachments", 1)[0]
+    assert "AyuGramLocalFilterStore(accountPeerId: accountPeerId).clearArchivedMedia()" in clear_media
     assert "func ayuGramPruneArchivedMessageAttachments(accountPeerId: Int64, now: Date = Date())" in screen
     assert "now.addingTimeInterval(-30 * 24 * 60 * 60)" in screen
     assert "totalSize > 100 * 1024 * 1024" in screen
@@ -1779,6 +1841,9 @@ extension ReplayContext {
     assert "if let expectedSize = resource.size, expectedSize < 0 || expectedSize > 20 * 1024 * 1024" in media_helper
     assert ".complete(waitUntilFetchStatus: false)" in media_helper
     assert "resourceData.complete, resourceData.size > 0, resourceData.size <= 20 * 1024 * 1024" in media_helper
+    assert "mediaArchiveStore.mediaArchiveWriteGeneration()" in media_helper
+    assert "mediaArchiveStore.performMediaArchiveWrite(generation: mediaArchiveGeneration)" in media_helper
+    assert "if !generationIsCurrent || !didWrite" in media_helper
     assert "media as? TelegramMediaWebpage, case let .Loaded(content) = webpage.content" in media_helper
     assert "if let file = content.file" in media_helper
     assert "else if let image = content.image" in media_helper
@@ -1819,6 +1884,27 @@ def test_message_history_migrates_existing_edit_hook_and_adds_deleted_guard():
     assert "let authorTitle: String?" in result
     assert "message.effectiveAuthor as? TelegramUser" in result
     assert "authorTitle: authorTitle" in result
+    assert integrate_message_text_history(result) == result
+
+
+def test_message_history_refreshes_legacy_cached_media_helper():
+    from tools.apply_ios_overlay import integrate_message_text_history
+
+    path = __import__("pathlib").Path(__file__).resolve().parents[2] / "ios-client/submodules/TelegramCore/Sources/State/Sync/StateReplay+Messages.swift"
+    source = path.read_text(encoding="utf-8")
+    helper_start = source.index("private func ayuGramArchiveCachedMedia")
+    helper_end = source.index("private func ayuGramSavePreviousMessageText", helper_start)
+    helper = source[helper_start:helper_end]
+    legacy_fragments = (
+        "mediaArchiveStore.mediaArchiveWriteGeneration()",
+        "mediaArchiveStore.performMediaArchiveWrite(generation: mediaArchiveGeneration)",
+        "TelegramMediaWebpage, case let .Loaded(content) = webpage.content",
+    )
+    for fragment in legacy_fragments:
+        helper = helper.replace(fragment, "")
+    result = integrate_message_text_history(source[:helper_start] + helper + source[helper_end:])
+    refreshed_helper = result.split("private func ayuGramArchiveCachedMedia", 1)[1].split("private func ayuGramSavePreviousMessageText", 1)[0]
+    assert all(fragment in refreshed_helper for fragment in legacy_fragments)
     assert integrate_message_text_history(result) == result
 
 
