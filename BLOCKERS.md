@@ -536,3 +536,5 @@
 - 2026-12-19: Два Simulator run сейчас параллельно выполняют полный Bazel build на публичных стандартных macOS runner. Новейшая сборка 50509139533 включает актуальный overlay и проверку media-caption entities. Активные job logs пока недоступны (BlobNotFound), terminal result и IPA не получены. После успешного baseline нужен отдельный device IPA workflow.
 
 - 2026-12-19: Local-Premium parity audit confirms iOS must port Android's client UI/limit call sites while preserving owner-only user-status semantics and server authorization. The Android reference centralizes local state in `UserConfig.isPremium`, but iOS intentionally integrates individual scoped gates. Remaining direct gates and device behavior are not fully verified; see `docs/ANDROID_SOURCE_AUDIT.md`.
+
+- 2026-12-19: Public-channel link local-Premium UI/limit gate is now ported and statically checked. The current Simulator baseline run `50509139533` remains in progress at Bazel; there is no compiler result yet. Full feature parity and physical-device IPA remain outstanding, so no reliable completion date can be given.

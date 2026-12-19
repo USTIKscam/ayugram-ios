@@ -5055,6 +5055,60 @@ def integrate_local_premium_chat_translation(source: str) -> str:
     return source
 
 
+def integrate_local_premium_public_channel_links(source: str) -> str:
+    """Use account-local Premium for client limits in public-channel visibility settings."""
+    selection_anchor = (
+        "                context.engine.data.get(\n"
+        "                    TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false),\n"
+        "                    TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)\n"
+        "                )\n"
+        "            ).start(next: { peers, accountPeer, peer, data in"
+    )
+    selection_replacement = (
+        "                context.engine.data.get(\n"
+        "                    TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false),\n"
+        "                    TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)\n"
+        "                ),\n"
+        "                ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())\n"
+        "            ).start(next: { peers, accountPeer, peer, data, localPremium in"
+    )
+    if selection_replacement not in source:
+        if source.count(selection_anchor) != 1:
+            raise SystemExit("Could not find unique public-channel selection Premium signal")
+        source = source.replace(selection_anchor, selection_replacement, 1)
+    entries_anchor = (
+        "            TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)\n"
+        "        ),\n"
+        "        temporaryOrder.get()\n"
+        "    )\n"
+        "    |> deliverOnMainQueue\n"
+        "    |> map { presentationData, state, view, publicChannelsToRevoke, importersContext, importers, data, temporaryOrder ->"
+    )
+    entries_replacement = (
+        "            TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)\n"
+        "        ),\n"
+        "        ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64()),\n"
+        "        temporaryOrder.get()\n"
+        "    )\n"
+        "    |> deliverOnMainQueue\n"
+        "    |> map { presentationData, state, view, publicChannelsToRevoke, importersContext, importers, data, localPremium, temporaryOrder ->"
+    )
+    if entries_replacement not in source:
+        if source.count(entries_anchor) != 1:
+            raise SystemExit("Could not find unique ChannelVisibilityController entries Premium signal")
+        source = source.replace(entries_anchor, entries_replacement, 1)
+    import re
+    gate = re.compile(r"(?m)^(\s*)let isPremium = accountPeer\?\.isPremium \?\? false$")
+    matches = list(gate.finditer(source))
+    if matches:
+        if len(matches) != 2:
+            raise SystemExit("Could not find both public-channel Premium gates")
+        source = gate.sub(r"\1let isPremium = (accountPeer?.isPremium ?? false) || localPremium", source)
+    elif source.count("let isPremium = (accountPeer?.isPremium ?? false) || localPremium") < 2:
+        raise SystemExit("Could not verify both merged public-channel Premium gates")
+    return source
+
+
 def integrate_local_premium_file_uploads(chat_source: str, story_source: str) -> tuple[str, str]:
     """Use local Premium for the account's premium upload allowance in chat and Stories."""
     old_chat = "            let isPremium = accountPeer?.isPremium ?? false\n"
@@ -5731,6 +5785,10 @@ def main() -> int:
     peer_info_settings_path = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift"
     peer_info_settings_text = integrate_local_premium_profile_settings_rows(peer_info_settings_path.read_text(encoding="utf-8"))
     peer_info_settings_path.write_text(peer_info_settings_text, encoding="utf-8", newline="\n")
+    channel_visibility_path = checkout / "submodules/PeerInfoUI/Sources/ChannelVisibilityController.swift"
+    channel_visibility_text = integrate_local_premium_public_channel_links(channel_visibility_path.read_text(encoding="utf-8"))
+    channel_visibility_path.write_text(channel_visibility_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into public-channel link limits")
     peer_info_build_path = checkout / "submodules/TelegramUI/Components/PeerInfo/PeerInfoData/BUILD"
     peer_info_build_text = peer_info_build_path.read_text(encoding="utf-8")
     settings_model_dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
