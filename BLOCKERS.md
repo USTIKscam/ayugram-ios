@@ -528,3 +528,5 @@
 - 2026-12-19: Путь расшифровки encrypted device artifact на ПК локально проверен на синтетическом payload, ключевая пара совпадает. Это не заменяет проверку настоящей IPA. MacOS CMS profile signing, сборка arm64 device IPA и импорт/переподпись AltStore пока не подтверждены.
 
 - 2026-12-19: Run `50501309646` уже собирает приложение после успешного overlay. До окончания Bazel шага пока нет доступного лога компилятора или артефакта; результат сборки остаётся неизвестным.
+
+- 2026-12-19: Текущий главный блокер — полный Bazel simulator build run [50507974258](https://github.com/USTIKscam/ayugram-ios/actions/runs/50507974258) всё ещё in_progress на Build simulator baseline; job logs API возвращает BlobNotFound, поэтому прогресс действий и compile diagnostics пока недоступны. После успеха требуется device IPA workflow и проверка артефакта/AltStore. Полный feature port также остаётся незавершённым: Android matrix содержит PARTIAL элементы для presentation-only Premium gates, local history parity, локализации и лицензий; см. docs/ANDROID_FEATURES.csv.
