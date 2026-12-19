@@ -516,3 +516,5 @@
 - 2026-12-19: Новый gate пересылки rich-text проверен локальными source/idempotency тестами, но полный Swift/Bazel compile ещё не проверил его. Текущий ожидающий workflow 50499722728 собран с e6e9d68 до этого изменения. Активный 50487975590 выполняет старую сборку, его step log пока не возвращается. IPA для физического устройства не собран.
 
 - 2026-12-19: Deleted-message author display metadata was added as an iOS-local enhancement. Full simulator compile, archived-record device decoding, and archive interaction remain unverified. Telegram-native forward attribution still requires a live original message, which deleted-history records do not retain.
+
+- 2026-12-19: Old simulator run `50487975590` has no retrievable log progress after 14:30:52 UTC, though GitHub still reports its Bazel step active. This does not yet prove a build failure. Simulator concurrency is split by source SHA so the current port can compile independently on a standard public macOS runner.
