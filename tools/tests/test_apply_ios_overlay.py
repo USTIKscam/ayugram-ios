@@ -444,6 +444,28 @@ def test_local_premium_updates_chat_folder_filter_limits_and_tab_order():
     assert integrate_local_premium_chat_list_filters(result) == result
 
 
+def test_local_premium_updates_legacy_folder_member_limit_gate():
+    from tools.apply_ios_overlay import integrate_local_premium_chat_list_folder_add
+
+    source = '''                                let _ = combineLatest(
+                                    queue: Queue.mainQueue(),
+                                    self.context.engine.data.get(
+                                        TelegramEngine.EngineData.Item.Peer.Peer(id: self.context.account.peerId),
+                                        TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false),
+                                        TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)
+                                    ),
+                                    self.context.engine.peers.currentChatListFilters()
+                                ).startStandalone(next: { [weak self] result, presetList in
+                                    let (accountPeer, limits, premiumLimits) = result
+                                            let isPremium = accountPeer?.isPremium ?? false
+'''
+    result = integrate_local_premium_chat_list_folder_add(source)
+    assert "currentChatListFilters(),\n                                    ayuGramLocalPremiumSignal" in result
+    assert "result, presetList, localPremium in" in result
+    assert "(accountPeer?.isPremium ?? false) || localPremium" in result
+    assert integrate_local_premium_chat_list_folder_add(result) == result
+
+
 def test_local_premium_updates_speech_to_text_settings_ui():
     source = '''                self.premiumDisposable = (component.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId))
                 |> map { peer -> Bool in
