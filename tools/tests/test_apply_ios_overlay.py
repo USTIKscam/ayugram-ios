@@ -965,10 +965,12 @@ if self.context.isPremium {
 
 
 def test_local_premium_badge_for_owned_collectible_gift_is_idempotent():
-    source = "import AccountContext\nif peer.id == component.context.account.peerId, peer.isPremium {\n"
+    source = "import AccountContext\nif peer.id == component.context.account.peerId, peer.isPremium {\ncanWear = component.context.isPremium\n} else if !isChannelGift && !component.context.isPremium {\n"
     build = '        "//submodules/AccountContext",\n'
     result, updated_build = integrate_local_premium_owned_gift_badge(source, build)
     assert "AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium" in result
+    assert "canWear = component.context.isPremium || AyuGramLocalFilterStore" in result
+    assert "!isChannelGift && !(component.context.isPremium || AyuGramLocalFilterStore" in result
     assert "import SettingsModel\n" in result
     assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in updated_build
     repeated, repeated_build = integrate_local_premium_owned_gift_badge(result, updated_build)
@@ -1290,6 +1292,13 @@ import AccountContext
         if !self.context.isPremium {
             let entities = self.node.entitiesView.entities.filter { !($0 is DrawingMediaEntity) }
         }
+        guard self.context.isPremium else {
+        }
+        if self.context.isPremium {
+            items.append(.action(ContextMenuActionItem(text: presentationData.strings.MediaEditor_Shortcut_Link
+        }
+        let hasPremium = self.context.isPremium
+        controller.presentCaptionLimitPremiumSuggestion(isPremium: controller.context.isPremium)
 '''
     result = integrate_local_premium_media_editor_gates(source)
 
@@ -1303,6 +1312,10 @@ import AccountContext
     assert "self.context.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium" in result
     assert "if context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium" in result
     assert "if !self.context.isPremium && !AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium" in result
+    assert "guard self.context.isPremium || AyuGramLocalFilterStore" in result
+    assert "MediaEditor_Shortcut_Link" in result and "if self.context.isPremium || AyuGramLocalFilterStore" in result
+    assert "let hasPremium = self.context.isPremium || AyuGramLocalFilterStore" in result
+    assert "presentCaptionLimitPremiumSuggestion(isPremium: controller.context.isPremium || AyuGramLocalFilterStore" in result
     assert integrate_local_premium_media_editor_gates(result) == result
 
 

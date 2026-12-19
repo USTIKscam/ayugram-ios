@@ -3369,6 +3369,22 @@ def integrate_local_premium_media_editor_gates(source: str) -> str:
             raise SystemExit("Could not find unique MediaEditorScreen custom reaction completion gate")
         source = source.replace(old_completion_gate, new_completion_gate, 1)
 
+    media_editor_premium_replacements = {
+        "controller.presentCaptionLimitPremiumSuggestion(isPremium: controller.context.isPremium)":
+            "controller.presentCaptionLimitPremiumSuggestion(isPremium: controller.context.isPremium || AyuGramLocalFilterStore(accountPeerId: controller.context.account.peerId.toInt64()).load().localPremium)",
+        "guard self.context.isPremium else {":
+            "guard self.context.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium else {",
+        "        if self.context.isPremium {\n            items.append(.action(ContextMenuActionItem(text: presentationData.strings.MediaEditor_Shortcut_Link":
+            "        if self.context.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium {\n            items.append(.action(ContextMenuActionItem(text: presentationData.strings.MediaEditor_Shortcut_Link",
+        "let hasPremium = self.context.isPremium":
+            "let hasPremium = self.context.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium",
+    }
+    for old, new in media_editor_premium_replacements.items():
+        if new not in source:
+            if source.count(old) != 1:
+                raise SystemExit(f"Could not uniquely find MediaEditorScreen local Premium gate: {old}")
+            source = source.replace(old, new, 1)
+
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:
@@ -4008,6 +4024,17 @@ def integrate_local_premium_owned_gift_badge(source: str, build: str) -> tuple[s
         if source.count(old) != 1:
             raise SystemExit("Could not find unique owned gift Premium badge condition")
         source = source.replace(old, new, 1)
+    replacements = {
+        "canWear = component.context.isPremium":
+            "canWear = component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium",
+        "} else if !isChannelGift && !component.context.isPremium {":
+            "} else if !isChannelGift && !(component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium) {",
+    }
+    for previous, updated in replacements.items():
+        if updated not in source:
+            if source.count(previous) != 1:
+                raise SystemExit(f"Could not uniquely find owned GiftViewScreen Premium gate: {previous}")
+            source = source.replace(previous, updated, 1)
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:

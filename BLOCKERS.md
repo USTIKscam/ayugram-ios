@@ -500,3 +500,5 @@
 
 - 2026-12-19: Overlay дополнен local-Premium remove-ad gate для ChatList V2 search. Полная локальная проверка прошла (`160` тестов). Run `50487975590` не содержит этого изменения, так как стартовал раньше. После commit нужен следующий simulator run для проверки нового source вместе с полным app compile. Baseline gate и IPA остаются открытыми.
 - 2026-12-19: Новый code commit `080e1f3` отправлен; Simulator run `50496948170` поставлен в очередь за in-progress run `50487975590`. Он должен проверить этот новый gate. Результатов macOS compile пока нет.
+
+- 2026-12-19: После нового source-аудита локальный Premium включён в оставшиеся найденные Story editor controls и GiftViewScreen owned-gift wear UI. Эти изменения ещё не отправлены в GitHub и не входят ни в один активный workflow; старый queued run `50496948170` проверит только V2 search fix и должен быть заменён актуальным commit/run. Полный Swift/Bazel compile остаётся незавершённым.
