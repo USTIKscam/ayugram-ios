@@ -592,3 +592,5 @@
 - 2026-12-19 17:03 UTC: Профильная подсказка о Premium-лимите аккаунтов теперь учитывает account-local flag для текущего и связанных аккаунтов. Изменение только в клиентской подсказке и не изменяет Telegram RPC/entitlement. Regression/overlay checks и 168 Python tests passed, Android audit 33/53 passed. Полная компиляция остаётся ожидаемой; запущенный старый Simulator workflow продолжает Bazel и его job logs ещё недоступны.
 
 - 2026-12-19 17:05 UTC: Local Premium в SettingsEditPage теперь отражается в подсказке лимита для текущего и связанных аккаунтов. Patcher migration поддерживает как исходную, так и ранее overlay-изменённую форму; 168 tests, Android audit 33/53 и повторное применение overlay проходят. Новая ревизия пока локальная и не включена в активный Simulator job; IPA и терминальный результат Bazel отсутствуют.
+
+- 2026-12-19: Основные подписи функций AyuGram теперь локализованы для BE/ES/PT/UK по pinned Android `ayu.xml`, с RU и EN fallback. Остальные строки iOS настроек/архива остаются частично английскими; README-Localization по-прежнему PARTIAL. Автотесты 169 passed, локальный Swift/Bazel compile и проверка на iPhone отсутствуют.

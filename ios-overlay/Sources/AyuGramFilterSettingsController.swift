@@ -13,8 +13,107 @@ import PeerSelectionController
 private let ayuGramTelegramSourceSHA = "AYUGRAM_TELEGRAM_SHA_PLACEHOLDER"
 private let ayuGramAndroidSourceSHA = "AYUGRAM_ANDROID_SHA_PLACEHOLDER"
 
+private let ayuGramSettingsTranslations: [String: [String: String]] = [
+    "Offline-after-online Ghost Mode flag": [
+        "be": "Неадкладны пераход у рэжым афлайн пасля статусу анлайн",
+        "es": "En línea y luego fuera de línea",
+        "pt": "Imediato offline após online",
+        "uk": "Офлайн одразу після онлайну"
+    ],
+    "Ghost Mode": [
+        "be": "Рэжым Прывіду",
+        "es": "Modo fantasma",
+        "pt": "Modo fantasma",
+        "uk": "Режим привида"
+    ],
+    "Show Ghost Mode quick action (long-press Edit)": [
+        "be": "Перамыкач рэжыму адлюстравання прывіда",
+        "es": "Mostrar interruptor del modo fantasma",
+        "pt": "Mostrar switch do modo Ghost",
+        "uk": "Показати перемикач режиму примари"
+    ],
+    "Mark conversation as read after sending": [
+        "be": "Адпраўляць статус «прачытана» пасля адказу",
+        "es": "Enviar estado de lectura tras responder",
+        "pt": "Enviar status da leitura após a resposta",
+        "uk": "Відправляти статус «прочитано» тільки після відповіді"
+    ],
+    "Save message text revisions": [
+        "be": "Захоўваць гісторыю правак",
+        "es": "Guardar historial de edición",
+        "pt": "Salvar histórico de edições",
+        "uk": "Зберігати історію редагувань"
+    ],
+    "Save bot message revisions": [
+        "be": "Захоўваць паведамленні ботаў",
+        "uk": "Зберегти в діалогах з ботами"
+    ],
+    "Save deleted message text": [
+        "be": "Захоўваць выдаленыя паведамленні",
+        "es": "Guardar mensajes borrados",
+        "pt": "Salvar mensagens excluídas",
+        "uk": "Зберігати видалені повідомлення"
+    ],
+    "Preserve text formatting in history": [
+        "be": "Захоўваць фарматаванне",
+        "es": "Guardar formato",
+        "pt": "Salvar formatação",
+        "uk": "Зберігати форматування"
+    ],
+    "Save deleted-message reactions": [
+        "be": "Захоўваць рэакцыі",
+        "es": "Guardar reacciones",
+        "pt": "Salvar reações",
+        "uk": "Зберігати реакції"
+    ],
+    "Save cached media in message history": [
+        "be": "Захоўваць медыя",
+        "es": "Guardar multimedia",
+        "pt": "Salvar mídia",
+        "uk": "Зберігати медіа"
+    ],
+    "Local Premium limits": [
+        "be": "Лакальны Telegram Premium",
+        "es": "Telegram Premium local",
+        "pt": "Local Telegram Premium",
+        "uk": "Локальний Telegram Преміум"
+    ],
+    "Edited message label": [
+        "be": "Адзнака аб змяненні",
+        "es": "Marca de «editado»",
+        "pt": "Marca editada",
+        "uk": "Позначка «ред.»"
+    ],
+    "Deleted message mark": [
+        "be": "Аддаленая адзнака",
+        "es": "Marca de «eliminado»",
+        "pt": "Marca da exclusão",
+        "uk": "Позначка на видаленому повідомленні"
+    ],
+    "Add regular expression": [
+        "be": "Дабавіць фільтр",
+        "es": "Agregar filtro",
+        "pt": "Adicionar filtro",
+        "uk": "Додати фільтр"
+    ],
+    "Edit filter": [
+        "be": "Адрэдагаваць фільтр",
+        "es": "Editar filtro",
+        "pt": "Editar filtro",
+        "uk": "Змінити фільтр"
+    ],
+    "Enable message filters": [
+        "be": "Фільтры паведамленняў",
+        "uk": "Фільтри повідомлень"
+    ]
+]
+
 func ayuGramFilterString(_ english: String, _ russian: String) -> String {
-    return Locale.preferredLanguages.first?.hasPrefix("ru") == true ? russian : english
+    let language = Locale.preferredLanguages.first?.split(separator: "-").first.map(String.init) ?? "en"
+    if language == "ru" {
+        return russian
+    }
+    return ayuGramSettingsTranslations[english]?[language] ?? english
 }
 
 private func ayuGramLocalizedString(_ translations: [String: String]) -> String {

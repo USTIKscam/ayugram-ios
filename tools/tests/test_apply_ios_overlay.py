@@ -1723,6 +1723,24 @@ def test_about_attribution_is_localized_for_all_android_ayu_languages():
     assert "Based on Telegram-iOS, licensed under GPL-2.0-or-later." in screen
 
 
+def test_ayu_settings_localize_android_feature_labels_for_supported_languages():
+    screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert 'let language = Locale.preferredLanguages.first?.split(separator: "-").first.map(String.init) ?? "en"' in screen
+    assert 'if language == "ru"' in screen
+    assert "ayuGramSettingsTranslations[english]?[language] ?? english" in screen
+    for language in ('"be":', '"es":', '"pt":', '"uk":'):
+        assert language in screen
+    for english in (
+        '"Ghost Mode": [',
+        '"Save message text revisions": [',
+        '"Save bot message revisions": [',
+        '"Save deleted message text": [',
+        '"Local Premium limits": [',
+        '"Add regular expression": [',
+    ):
+        assert english in screen
+
+
 def test_archived_media_is_pruned_when_deleted_history_opens():
     screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
     assert "func ayuGramPruneArchivedMessageAttachments(accountPeerId: Int64, now: Date = Date())" in screen
