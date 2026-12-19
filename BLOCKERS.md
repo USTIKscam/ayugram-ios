@@ -510,3 +510,5 @@
 - 2026-12-19: Local Premium добавлен ещё в V2 story stealth, own-story caption entities и CameraScreen post-intro recheck. Эти исходники ещё не входят в queued run `50498240572`; после commit нужен новый simulator run. Full Bazel compile и IPA не подтверждены.
 
 - 2026-12-19: Latest code commit ad0a7e1 and workflow 50498240572 queued. It replaces 50497995576, canceled before starting because it lacked GiftOptionsScreen changes. Current active compile 50487975590 remains in progress on older source. No baseline or IPA yet.
+
+- 2026-12-19: Commit e6e9d68 pushed with the latest Story Premium gates. Run 50498240572 canceled while pending; run 50499722728 is latest and queued behind 50487975590. No full compile or IPA yet.

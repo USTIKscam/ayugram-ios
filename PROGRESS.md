@@ -550,3 +550,5 @@
 - 2026-12-19: Ещё три пропущенных local-Premium story gates обнаружены и исправлены: ChatList V2 anonymous story view, caption entities на собственной Story и post-intro recheck в CameraScreen. Используется account helper только для текущего владельца; server/remote peer behavior unchanged. Полный suite `163 passed`; Android audit 33/33 настроек и 53/53 rows; overlay force+reapply, py_compile и diff-check прошли. Текущий run `50498240572` предшествует этим правкам.
 
 - 2026-12-19: Commit ad0a7e1 pushed; stale queued run 50497995576 canceled before start; latest Simulator run 50498240572 is queued behind active Bazel run 50487975590. This run covers GiftOptionsScreen local-Premium presentation.
+
+- 2026-12-19: Commit e6e9d68 pushed. Stale queued run 50498240572 canceled before start; latest Simulator run 50499722728 waits behind active Bazel run 50487975590 and covers the three new Story gates.
