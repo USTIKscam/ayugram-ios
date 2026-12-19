@@ -1775,6 +1775,10 @@ extension ReplayContext {
     previous_helper = result.split("private func ayuGramSavePreviousMessageText", 1)[1].split("private struct AyuGramDeletedMessageTextRecord", 1)[0]
     assert "ayuGramArchiveCachedMedia(mediaBox: mediaBox, accountPeerId: accountPeerId, message: message)" in previous_helper
     assert "!message.containsSecretMedia" in previous_helper
+    media_helper = result.split("private func ayuGramArchiveCachedMedia", 1)[1].split("private func ayuGramSavePreviousMessageText", 1)[0]
+    assert "if let expectedSize = resource.size, expectedSize <= 0 || expectedSize > 20 * 1024 * 1024" in media_helper
+    assert ".complete(waitUntilFetchStatus: false)" in media_helper
+    assert "resourceData.complete, resourceData.size > 0, resourceData.size <= 20 * 1024 * 1024" in media_helper
     assert "settings?.saveForBots == false" in result
     assert "ayuGramDialogIsBot(message)" in result
     assert "message.peers[message.id.peerId] as? TelegramUser" in result

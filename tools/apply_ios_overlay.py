@@ -1272,7 +1272,7 @@ private func ayuGramArchiveCachedMedia(mediaBox: MediaBox, accountPeerId: PeerId
     let mediaPathsKey = "ayugram.localMediaHistory.\\(accountPeerId.toInt64()).\\(message.id.description)"
     for (index, item) in resources.prefix(8).enumerated() {
         let (resource, fileExtension) = item
-        guard let expectedSize = resource.size, expectedSize > 0, expectedSize <= 20 * 1024 * 1024 else { continue }
+        if let expectedSize = resource.size, expectedSize <= 0 || expectedSize > 20 * 1024 * 1024 { continue }
         let resourceKey = Data(resource.id.stringRepresentation.utf8).base64EncodedString().replacingOccurrences(of: "/", with: "_").replacingOccurrences(of: "+", with: "-")
         let destination = base.appendingPathComponent("\\(messageKey.prefix(80))_\\(index)_\\(resourceKey.prefix(80)).\\(fileExtension)")
         if FileManager.default.fileExists(atPath: destination.path) { continue }
