@@ -617,3 +617,6 @@
 
 
 - 2026-12-19: ProfileScreen rich-text audit found that account-local Premium covered links in the profile owner's bio/notes but did not cover Premium viewer access to links in local profile Notes. `viewerIsPremium` now includes the current account's local flag. Pinned-source transform/idempotency passed; overlay force/reapply passed; full suite `167 passed`, Android audit 33/53, Python compile and diff-check passed. Current Simulator Bazel run `50512006121` is for the prior source and does not include this change; a new run is needed after push.
+
+
+- GitHub Actions at 2026-12-19 16:45 UTC: Profile Notes local-Premium patch commit `3f176e5` triggered Simulator run [50512866878](https://github.com/USTIKscam/ayugram-ios/actions/runs/50512866878); preflight passed and pinned-source fetch is in progress. Matching Swift model test run `50512866884` is queued. Superseded Simulator run `50512006121` was cancelled before it produced a Bazel result.
