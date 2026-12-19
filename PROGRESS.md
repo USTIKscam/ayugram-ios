@@ -602,3 +602,6 @@
 
 
 - 2026-12-19: Устаревшие Simulator runs `50501309646`, `50504505334`, `50507974258`, `50509139533`, `50510574003`, `50510824042` и `50511008234` отменены, чтобы убрать предыдущие ревизии из очереди. Актуальный run [50511097160](https://github.com/USTIKscam/ayugram-ios/actions/runs/50511097160) и Swift model test run `50511097143` стартовали на hosted runner. Последний прошёл preflight и загружает pinned Telegram-iOS; Bazel build ещё не начался.
+
+
+- 2026-12-19 16:34 UTC: Run `50511097160` on source `3a1f944` passed preflight, pinned Telegram fetch, overlay, build-config generation, and simulator provisioning hook; Bazel baseline is now in progress. Companion Swift model test run `50511097143` completed successfully. No Bazel terminal result or IPA yet.

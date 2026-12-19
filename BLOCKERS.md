@@ -556,3 +556,6 @@
 
 
 - 2026-12-19: Старые Simulator jobs отменены; latest-source run `50511097160` теперь выполняется и завершил preflight, но остаётся на upstream fetch. Нужен Bazel terminal result, затем device IPA workflow и AltStore проверка.
+
+
+- 2026-12-19 16:34 UTC: Latest-source simulator run `50511097160` has reached Bazel after all setup/overlay steps succeeded; `50511097143` Swift model tests passed. Full app compile remains in progress; device IPA awaits that gate.
