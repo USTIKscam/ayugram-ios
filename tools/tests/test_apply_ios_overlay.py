@@ -1,5 +1,5 @@
 import pytest
-from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows
+from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad
 
 
 def test_saved_message_search_tags_use_account_local_premium():
@@ -1036,6 +1036,27 @@ if context.isPremium {
     assert result.count("removeAd(adAttribute.opaqueId)") == 2
     assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in updated_build
     repeated, repeated_build = integrate_local_premium_ads_info_remove(result, updated_build)
+    assert repeated == result
+    assert repeated_build == updated_build
+
+
+def test_local_premium_chat_list_search_remove_ad_action():
+    source = '''import AccountContext
+                if context.isPremium {
+                    self.present(UndoOverlayController(presentationData: self.presentationData, content: .actionSucceeded(title: nil, text: self.presentationData.strings.ReportAd_Hidden, cancel: nil, destructive: false), elevatedLayout: false, action: { _ in
+                        return true
+                    }), in: .current)
+                }
+'''
+    build = '        "//submodules/AccountContext",\n'
+
+    result, updated_build = integrate_local_premium_chat_list_search_remove_ad(source, build)
+
+    assert "if context.isPremium || AyuGramLocalFilterStore" in result
+    assert "updateAdMessagesEnabled(enabled: false)" not in result
+    assert "import SettingsModel\n" in result
+    assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in updated_build
+    repeated, repeated_build = integrate_local_premium_chat_list_search_remove_ad(result, updated_build)
     assert repeated == result
     assert repeated_build == updated_build
 

@@ -497,3 +497,5 @@
 - 2026-12-19: Swift model workflow `50485975958` завершился success на commit `371f471`. Полный Telegram app Bazel build `50485374470` ещё выполняется на `c9e02bb`, поэтому ни avatar-video изменение, ни конечный пакет пока не прошли full-app compile.
 
 - 2026-12-19: `git ls-remote` подтвердил без изменений Telegram-iOS master `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` и AyuGram4A rewrite `7013145676d36d82ee13c02a89f72097b7490dcd`. Старый stalled run `50485374470` отменён. Свежий run `50487975590` перешёл к полному Bazel Simulator compile после успешных setup steps; сейчас активен, а GitHub пока возвращает 404 для job-log blob. Ждём фактический compile result. Baseline gate, device IPA и AltStore verification всё ещё не пройдены.
+
+- 2026-12-19: Overlay дополнен local-Premium remove-ad gate для ChatList V2 search. Полная локальная проверка прошла (`160` тестов). Run `50487975590` не содержит этого изменения, так как стартовал раньше. После commit нужен следующий simulator run для проверки нового source вместе с полным app compile. Baseline gate и IPA остаются открытыми.

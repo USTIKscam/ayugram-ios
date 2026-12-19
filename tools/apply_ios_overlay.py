@@ -4114,6 +4114,28 @@ def integrate_local_premium_ads_info_remove(source: str, build: str) -> tuple[st
     return source, build
 
 
+def integrate_local_premium_chat_list_search_remove_ad(source: str, build: str) -> tuple[str, str]:
+    """Use account-local Premium for the sponsored-ad action in V2 chat-list search."""
+    old = "if context.isPremium {\n                    self.present(UndoOverlayController(presentationData: self.presentationData, content: .actionSucceeded(title: nil, text: self.presentationData.strings.ReportAd_Hidden"
+    new = "if context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium {\n                    self.present(UndoOverlayController(presentationData: self.presentationData, content: .actionSucceeded(title: nil, text: self.presentationData.strings.ReportAd_Hidden"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique V2 chat-list search remove-ad Premium gate")
+        source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find V2 chat-list search SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in build:
+        anchor = '        "//submodules/AccountContext",\n'
+        if build.count(anchor) != 1:
+            raise SystemExit("Could not find V2 chat-list search SettingsModel BUILD dependency point")
+        build = build.replace(anchor, anchor + dependency, 1)
+    return source, build
+
+
 def integrate_local_premium_message_action_limits(source: str) -> str:
     """Merge account-local Premium into reactive message-action availability data."""
     old_return = """    return engine.data.subscribe(
@@ -5834,6 +5856,15 @@ def main() -> int:
     )
     ads_info_path.write_text(ads_info_text, encoding="utf-8", newline="\n")
     ads_info_build_path.write_text(ads_info_build, encoding="utf-8", newline="\n")
+
+    chat_list_search_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenSearch.swift"
+    chat_list_search_build_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/BUILD"
+    chat_list_search_text, chat_list_search_build = integrate_local_premium_chat_list_search_remove_ad(
+        chat_list_search_path.read_text(encoding="utf-8"),
+        chat_list_search_build_path.read_text(encoding="utf-8"),
+    )
+    chat_list_search_path.write_text(chat_list_search_text, encoding="utf-8", newline="\n")
+    chat_list_search_build_path.write_text(chat_list_search_build, encoding="utf-8", newline="\n")
 
     todo_context_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerOpenTodoContextMenu.swift"
     todo_context_text = integrate_local_premium_chat_todo_context_menu(todo_context_path.read_text(encoding="utf-8"))
