@@ -462,7 +462,7 @@ def integrate_ghost_read_state(source: str, *, core: bool) -> str:
                 }
                 if let markedUnreadPeer {
                     return readStateRequestRetryingTransientErrors(network.request(Api.functions.messages.markDialogUnread(flags: 1 << 0, parentPeer: nil, peer: .inputDialogPeer(.init(peer: markedUnreadPeer)))), describe: { "\\(peerId): markDialogUnread (Ghost Mode)" })
-                    |> mapToSignal { _ -> Signal<Never, PeerReadStateValidationError> in
+                    |> mapToSignalPromotingError { _ -> Signal<Never, PeerReadStateValidationError> in
                         return confirmSynchronized(postbox: postbox, peerId: peerId)
                         |> ignoreValues
                     }
