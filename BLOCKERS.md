@@ -514,3 +514,5 @@
 - 2026-12-19: Commit e6e9d68 pushed with the latest Story Premium gates. Run 50498240572 canceled while pending; run 50499722728 is latest and queued behind 50487975590. No full compile or IPA yet.
 
 - 2026-12-19: Новый gate пересылки rich-text проверен локальными source/idempotency тестами, но полный Swift/Bazel compile ещё не проверил его. Текущий ожидающий workflow 50499722728 собран с e6e9d68 до этого изменения. Активный 50487975590 выполняет старую сборку, его step log пока не возвращается. IPA для физического устройства не собран.
+
+- 2026-12-19: Deleted-message author display metadata was added as an iOS-local enhancement. Full simulator compile, archived-record device decoding, and archive interaction remain unverified. Telegram-native forward attribution still requires a live original message, which deleted-history records do not retain.

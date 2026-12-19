@@ -55,6 +55,7 @@ private struct AyuGramFilterSettingsState: Equatable {
 private struct AyuGramDisplayedDeletedMessage: Codable {
     let messageId: String
     let peerTitle: String
+    let authorTitle: String?
     let timestamp: Int32
     let savedAt: Int64
     let text: String
@@ -336,7 +337,8 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         let formatter = DateFormatter()
         formatter.dateStyle = .medium
         formatter.timeStyle = .short
-        cell.textLabel?.text = "\(self.deletedMark) \(record.peerTitle) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.timestamp))))"
+        let author = record.authorTitle.map { " · \($0)" } ?? ""
+        cell.textLabel?.text = "\(self.deletedMark) \(record.peerTitle)\(author) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.timestamp))))"
         cell.textLabel?.numberOfLines = 2
         cell.accessoryType = self.isEditing ? .none : .disclosureIndicator
         cell.selectionStyle = .default
@@ -350,7 +352,8 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         }
         tableView.deselectRow(at: indexPath, animated: true)
         let record = self.records[indexPath.row]
-        let detail = AyuGramArchivedMessageTextController(title: "\(self.deletedMark) \(record.peerTitle)", text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: record.messageId))
+        let author = record.authorTitle.map { " · \($0)" } ?? ""
+        let detail = AyuGramArchivedMessageTextController(title: "\(self.deletedMark) \(record.peerTitle)\(author)", text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: record.messageId))
         let sendText = UIBarButtonItem(title: ayuGramFilterString("Send text", "Отправить текст"), style: .plain, target: self, action: #selector(self.sendSelectedText(_:)))
         sendText.tag = indexPath.row
         detail.navigationItem.rightBarButtonItem = sendText
@@ -431,7 +434,8 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         formatter.timeStyle = .short
         let sharedText = selectedRecords.map { record -> String in
             let timestamp = formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.timestamp)))
-            return "\(self.deletedMark) \(record.peerTitle) · \(timestamp)\n\(self.recordText(record))"
+            let author = record.authorTitle.map { " · \($0)" } ?? ""
+            return "\(self.deletedMark) \(record.peerTitle)\(author) · \(timestamp)\n\(self.recordText(record))"
         }.joined(separator: "\n\n")
         var activityItems: [Any] = [sharedText]
         for record in selectedRecords {

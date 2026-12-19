@@ -1356,6 +1356,7 @@ private func ayuGramSavePreviousMessageText(transaction: Transaction, mediaBox: 
 private struct AyuGramDeletedMessageTextRecord: Codable {
     let messageId: String
     let peerTitle: String
+    let authorTitle: String?
     let timestamp: Int32
     let savedAt: Int64
     let text: String
@@ -1390,6 +1391,16 @@ private func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: M
     } else {
         peerTitle = message.id.peerId.description
     }
+    let authorTitle: String?
+    if let author = message.effectiveAuthor as? TelegramUser {
+        authorTitle = String(author.nameOrPhone.prefix(256))
+    } else if let author = message.effectiveAuthor as? TelegramGroup {
+        authorTitle = String(author.title.prefix(256))
+    } else if let author = message.effectiveAuthor as? TelegramChannel {
+        authorTitle = String(author.title.prefix(256))
+    } else {
+        authorTitle = nil
+    }
     let key = NoticeEntryKey(namespace: ValueBoxKey("ayugram.deletedText.v1"), key: ValueBoxKey("records"))
     let now = Int64(Date().timeIntervalSince1970)
     let cutoff = now - 30 * 24 * 60 * 60
@@ -1399,7 +1410,7 @@ private func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: M
     }
     let entities = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))
     let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first
-    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions))
+    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, authorTitle: authorTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions, groupingId: message.groupingKey))
     records.sort { $0.savedAt < $1.savedAt }
     if records.count > 100 {
         records.removeFirst(records.count - 100)
@@ -1513,9 +1524,30 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
     let entities: [MessageTextEntity]?
     let reactions: [MessageReaction]?
 }'''
+    grouped_deleted_record = '''private struct AyuGramDeletedMessageTextRecord: Codable {
+    let messageId: String
+    let peerTitle: String
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+    let reactions: [MessageReaction]?
+    let groupingId: Int64?
+}'''
+    author_deleted_record = '''private struct AyuGramDeletedMessageTextRecord: Codable {
+    let messageId: String
+    let peerTitle: String
+    let authorTitle: String?
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+    let reactions: [MessageReaction]?
+}'''
     new_deleted_record = '''private struct AyuGramDeletedMessageTextRecord: Codable {
     let messageId: String
     let peerTitle: String
+    let authorTitle: String?
     let timestamp: Int32
     let savedAt: Int64
     let text: String
@@ -1529,15 +1561,24 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
         source = source.replace(old_deleted_record, new_deleted_record, 1)
     elif reactions_deleted_record in source:
         source = source.replace(reactions_deleted_record, new_deleted_record, 1)
+    elif grouped_deleted_record in source:
+        source = source.replace(grouped_deleted_record, new_deleted_record, 1)
+    elif author_deleted_record in source:
+        source = source.replace(author_deleted_record, new_deleted_record, 1)
     elif new_deleted_record not in source:
         raise SystemExit("Could not migrate deleted-message record for reaction history")
 
     legacy_deleted_append = "    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text))"
     old_deleted_append = "    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities))"
     reaction_history_deleted_append = "    let entities = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))\n    let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first\n    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions))"
-    new_deleted_append = "    let entities = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))\n    let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first\n    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions, groupingId: message.groupingKey))"
+    author_capture = "    let authorTitle: String?\n    if let author = message.effectiveAuthor as? TelegramUser {\n        authorTitle = String(author.nameOrPhone.prefix(256))\n    } else if let author = message.effectiveAuthor as? TelegramGroup {\n        authorTitle = String(author.title.prefix(256))\n    } else if let author = message.effectiveAuthor as? TelegramChannel {\n        authorTitle = String(author.title.prefix(256))\n    } else {\n        authorTitle = nil\n    }\n"
+    new_deleted_append = "    let entities = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))\n    let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first\n" + author_capture + "    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, authorTitle: authorTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions, groupingId: message.groupingKey))"
     updated_deleted_append = "    let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first\n" + old_deleted_append
     grouped_deleted_append = "    let reactions = settings?.saveReactions == false ? nil : message.attributes.compactMap { ($0 as? ReactionsMessageAttribute)?.reactions }.first\n    records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions, groupingId: message.groupingKey))"
+    grouped_deleted_append_with_author = grouped_deleted_append.replace("    records.append(", author_capture + "    records.append(", 1).replace("peerTitle: peerTitle, timestamp:", "peerTitle: peerTitle, authorTitle: authorTitle, timestamp:", 1)
+    author_deleted_append = new_deleted_append.replace(", groupingId: message.groupingKey", "")
+    author_deleted_call = "records.append(AyuGramDeletedMessageTextRecord(messageId: message.id.description, peerTitle: peerTitle, authorTitle: authorTitle, timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities, reactions: reactions))"
+    author_grouped_call = author_deleted_call.replace("reactions: reactions))", "reactions: reactions, groupingId: message.groupingKey))")
     if legacy_deleted_append in source:
         source = source.replace(legacy_deleted_append, new_deleted_append, 1)
     elif old_deleted_append in source:
@@ -1545,8 +1586,20 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
     elif reaction_history_deleted_append in source:
         source = source.replace(reaction_history_deleted_append, new_deleted_append, 1)
     elif updated_deleted_append in source:
-        source = source.replace(updated_deleted_append, grouped_deleted_append, 1)
+        source = source.replace(updated_deleted_append, grouped_deleted_append_with_author, 1)
     elif grouped_deleted_append in source:
+        source = source.replace(grouped_deleted_append, grouped_deleted_append_with_author, 1)
+    elif author_deleted_append in source:
+        source = source.replace(author_deleted_append, new_deleted_append, 1)
+    elif author_deleted_call in source:
+        source = source.replace(author_deleted_call, author_grouped_call, 1)
+    elif grouped_deleted_append_with_author in source:
+        pass
+    elif author_grouped_call in source:
+        pass
+    elif new_deleted_append in source:
+        pass
+    elif "authorTitle: authorTitle" in source and "groupingId: message.groupingKey" in source:
         pass
     elif new_deleted_append not in source:
         raise SystemExit("Could not find deleted-message record insertion for reaction history")
