@@ -3682,15 +3682,30 @@ def integrate_local_premium_story_high_quality(source: str) -> str:
     return output
 
 
-def integrate_local_premium_text_processing(source: str) -> str:
-    """Use effective account Premium for AI text-style limits and message-effect UI."""
+def integrate_local_premium_text_processing(source: str, build: str) -> tuple[str, str]:
+    """Use the account-local setting for AI text-style limits and message-effect UI."""
     old = "return user.isPremium\n"
-    new = "return user.isPremium || component.context.isPremium\n"
+    previous = "return user.isPremium || component.context.isPremium\n"
+    new = "return user.isPremium || component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium\n"
     if source.count(new) < 2:
-        if source.count(old) != 2:
+        if source.count(old) == 2:
+            source = source.replace(old, new)
+        elif source.count(previous) == 2:
+            source = source.replace(previous, new)
+        else:
             raise SystemExit("Could not find both TextProcessingScreen account Premium checks")
-        source = source.replace(old, new)
-    return source
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find TextProcessingScreen SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in build:
+        anchor = '        "//submodules/AccountContext",\n'
+        if build.count(anchor) != 1:
+            raise SystemExit("Could not find TextProcessingScreen SettingsModel BUILD dependency point")
+        build = build.replace(anchor, anchor + dependency, 1)
+    return source, build
 
 
 def integrate_local_premium_avatar_editor(source: str) -> str:
@@ -4625,15 +4640,30 @@ def integrate_local_premium_emoji_suggestions(source: str) -> str:
     return source
 
 
-def integrate_local_premium_text_processing(source: str) -> str:
-    """Use effective account Premium for AI text-style limits and message-effect UI."""
+def integrate_local_premium_text_processing(source: str, build: str) -> tuple[str, str]:
+    """Use the account-local setting for AI text-style limits and message-effect UI."""
     old = "return user.isPremium\n"
-    new = "return user.isPremium || component.context.isPremium\n"
+    previous = "return user.isPremium || component.context.isPremium\n"
+    new = "return user.isPremium || component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium\n"
     if source.count(new) < 2:
-        if source.count(old) != 2:
+        if source.count(old) == 2:
+            source = source.replace(old, new)
+        elif source.count(previous) == 2:
+            source = source.replace(previous, new)
+        else:
             raise SystemExit("Could not find both TextProcessingScreen account Premium checks")
-        source = source.replace(old, new)
-    return source
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find TextProcessingScreen SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in build:
+        anchor = '        "//submodules/AccountContext",\n'
+        if build.count(anchor) != 1:
+            raise SystemExit("Could not find TextProcessingScreen SettingsModel BUILD dependency point")
+        build = build.replace(anchor, anchor + dependency, 1)
+    return source, build
 
 
 def integrate_local_premium_chatlist_status(source: str) -> str:
@@ -5396,42 +5426,66 @@ def integrate_local_premium_folder_member_limit(source: str) -> str:
 
 def integrate_local_premium_search_tags(title_panel: str, search_panel: str) -> tuple[str, str]:
     """Use account-local Premium for UI-only saved-message search tag affordances."""
+    title_premium = "let hasAyuGramPremium = chatPresentationInterfaceState.isPremium || context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium"
+    previous_title_premium = "let hasAyuGramPremium = chatPresentationInterfaceState.isPremium || context.isPremium"
     title_gate = """    if let search = chatPresentationInterfaceState.search {
         var matches = false
 """
-    if "let hasAyuGramPremium = chatPresentationInterfaceState.isPremium || context.isPremium" not in title_panel:
+    if previous_title_premium in title_panel:
+        if title_premium in title_panel:
+            title_panel = title_panel.replace("        " + previous_title_premium + "\n", "", 1)
+        else:
+            title_panel = title_panel.replace(previous_title_premium, title_premium, 1)
+    if title_premium not in title_panel:
         if title_panel.count(title_gate) != 1:
             raise SystemExit("Could not find unique chat title search Premium gate")
         title_panel = title_panel.replace(
             title_gate,
             title_gate.replace(
                 "        var matches = false\n",
-                "        var matches = false\n        let hasAyuGramPremium = chatPresentationInterfaceState.isPremium || context.isPremium\n",
+                "        var matches = false\n        " + title_premium + "\n",
             ),
             1,
         )
+    if "import SettingsModel\n" not in title_panel:
+        anchor = "import AccountContext\n"
+        if title_panel.count(anchor) != 1:
+            raise SystemExit("Could not find chat title SettingsModel import point")
+        title_panel = title_panel.replace(anchor, anchor + "import SettingsModel\n", 1)
     title_panel = title_panel.replace("chatPresentationInterfaceState.hasSearchTags || !chatPresentationInterfaceState.isPremium", "chatPresentationInterfaceState.hasSearchTags || !hasAyuGramPremium")
     title_panel = title_panel.replace("if !chatPresentationInterfaceState.isPremium {\n                matches = false", "if !hasAyuGramPremium {\n                matches = false")
     if "!hasAyuGramPremium" not in title_panel:
         raise SystemExit("Chat title saved-message search Premium integration was incomplete")
 
     search_gate = "    private func update(params: Params, transition: ContainedViewLayoutTransition) {\n        let panelHeight: CGFloat = 40.0\n"
-    if "let hasAyuGramPremium = params.interfaceState.isPremium || self.context.isPremium" not in search_panel:
+    search_premium = "let hasAyuGramPremium = params.interfaceState.isPremium || self.context.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium"
+    previous_search_premium = "let hasAyuGramPremium = params.interfaceState.isPremium || self.context.isPremium"
+    if previous_search_premium in search_panel:
+        if search_premium in search_panel:
+            search_panel = search_panel.replace("        " + previous_search_premium + "\n", "", 1)
+        else:
+            search_panel = search_panel.replace(previous_search_premium, search_premium, 1)
+    if search_premium not in search_panel:
         if search_panel.count(search_gate) == 1:
             search_panel = search_panel.replace(
                 search_gate,
-                search_gate + "        let hasAyuGramPremium = params.interfaceState.isPremium || self.context.isPremium\n",
+                search_gate + "        " + search_premium + "\n",
                 1,
             )
         elif search_panel.count("        let panelHeight: CGFloat = 40.0\n") == 1:
             fixture_gate = "        let panelHeight: CGFloat = 40.0\n"
             search_panel = search_panel.replace(
                 fixture_gate,
-                fixture_gate + "        let hasAyuGramPremium = params.interfaceState.isPremium || self.context.isPremium\n",
+                fixture_gate + "        " + search_premium + "\n",
                 1,
             )
         else:
             raise SystemExit("Could not find unique search tag panel Premium gate")
+    if "import SettingsModel\n" not in search_panel:
+        anchor = "import AccountContext\n"
+        if search_panel.count(anchor) != 1:
+            raise SystemExit("Could not find search tag panel SettingsModel import point")
+        search_panel = search_panel.replace(anchor, anchor + "import SettingsModel\n", 1)
     search_panel = search_panel.replace("!params.interfaceState.isPremium", "!hasAyuGramPremium")
     if "isLocked: !hasAyuGramPremium" not in search_panel:
         search_panel = search_panel.replace("isLocked: !params.interfaceState.isPremium", "isLocked: !hasAyuGramPremium")
@@ -5679,8 +5733,13 @@ def main() -> int:
         story_chat_build_path.write_text(story_chat_build_text.replace(dependency_anchor, dependency_anchor + story_chat_dependencies[0], 1), encoding="utf-8", newline="\n")
 
     text_processing_path = checkout / "submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift"
-    text_processing_text = integrate_local_premium_text_processing(text_processing_path.read_text(encoding="utf-8"))
+    text_processing_build_path = checkout / "submodules/TelegramUI/Components/TextProcessingScreen/BUILD"
+    text_processing_text, text_processing_build = integrate_local_premium_text_processing(
+        text_processing_path.read_text(encoding="utf-8"),
+        text_processing_build_path.read_text(encoding="utf-8"),
+    )
     text_processing_path.write_text(text_processing_text, encoding="utf-8", newline="\n")
+    text_processing_build_path.write_text(text_processing_build, encoding="utf-8", newline="\n")
 
     avatar_editor_path = checkout / "submodules/TelegramUI/Components/AvatarEditorScreen/Sources/AvatarEditorScreen.swift"
     avatar_editor_text = integrate_local_premium_avatar_editor(avatar_editor_path.read_text(encoding="utf-8"))

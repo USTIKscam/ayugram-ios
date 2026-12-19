@@ -3,7 +3,8 @@ from tools.apply_ios_overlay import integrate_local_premium_search_tags, integra
 
 
 def test_saved_message_search_tags_use_account_local_premium():
-    title_panel = '''func title() {
+    title_panel = '''import AccountContext
+func title() {
     if let search = chatPresentationInterfaceState.search {
         var matches = false
         if chatPresentationInterfaceState.chatLocation.peerId == context.account.peerId {
@@ -19,7 +20,8 @@ def test_saved_message_search_tags_use_account_local_premium():
     }
 }
 '''
-    search_panel = '''func update() {
+    search_panel = '''import AccountContext
+func update() {
         let panelHeight: CGFloat = 40.0
         if !params.interfaceState.isPremium { showPromo() }
         if !params.interfaceState.isPremium { showPaywall() }
@@ -29,10 +31,14 @@ def test_saved_message_search_tags_use_account_local_premium():
 '''
 
     title_result, search_result = integrate_local_premium_search_tags(title_panel, search_panel)
-    assert "chatPresentationInterfaceState.isPremium || context.isPremium" in title_result
+    assert "chatPresentationInterfaceState.isPremium || context.isPremium || AyuGramLocalFilterStore" in title_result
+    assert title_result.count("let hasAyuGramPremium =") == 1
+    assert "import SettingsModel\n" in title_result
     assert "chatPresentationInterfaceState.hasSearchTags || !hasAyuGramPremium" in title_result
     assert "if !hasAyuGramPremium" in title_result
-    assert "params.interfaceState.isPremium || self.context.isPremium" in search_result
+    assert "params.interfaceState.isPremium || self.context.isPremium || AyuGramLocalFilterStore" in search_result
+    assert search_result.count("let hasAyuGramPremium =") == 1
+    assert "import SettingsModel\n" in search_result
     assert "!params.interfaceState.isPremium" not in search_result
     assert "isLocked: !hasAyuGramPremium" in search_result
     assert integrate_local_premium_search_tags(title_result, search_result) == (title_result, search_result)
@@ -743,13 +749,19 @@ let preferHighQualityStories: Signal<Bool, NoError> = combineLatest(
 
 
 def test_local_premium_text_processing_uses_effective_account_state():
-    source = """return user.isPremium
+    source = """import AccountContext
+return user.isPremium
 return user.isPremium
 """
-    result = integrate_local_premium_text_processing(source)
+    build = '        "//submodules/AccountContext",\n'
+    result, updated_build = integrate_local_premium_text_processing(source, build)
 
-    assert result.count("user.isPremium || component.context.isPremium") == 2
-    assert integrate_local_premium_text_processing(result) == result
+    assert result.count("user.isPremium || component.context.isPremium || AyuGramLocalFilterStore") == 2
+    assert "import SettingsModel\n" in result
+    assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in updated_build
+    repeated, repeated_build = integrate_local_premium_text_processing(result, updated_build)
+    assert repeated == result
+    assert repeated_build == updated_build
 
 
 def test_local_premium_avatar_editor_uses_reactive_account_setting():
