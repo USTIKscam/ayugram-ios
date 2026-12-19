@@ -23,3 +23,5 @@ Simulator workflow verifies its temporary arm64 Simulator package and deletes it
 ## Historical notes
 
 Earlier runs reached Bazel but failed or were canceled before package verification. These records are historical and superseded by the current run status above. The successful Swift model tests and source audit do not substitute for compiling the full Telegram application target.
+
+- Latest source commit 80d0f99 is pushed. Stale pending run 50497333317 was canceled. Latest Simulator run [50497995576](https://github.com/USTIKscam/ayugram-ios/actions/runs/50497995576) waits behind active build [50487975590](https://github.com/USTIKscam/ayugram-ios/actions/runs/50487975590). It covers all current account-local Premium edits. Full app compile remains in progress on the older commit. No device IPA yet.
