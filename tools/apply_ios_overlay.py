@@ -5316,12 +5316,19 @@ def main() -> int:
     similar_channels_build_path.write_text(similar_channels_build, encoding="utf-8", newline="\n")
     story_chat_build_path = checkout / "submodules/TelegramUI/Components/Stories/StoryContainerScreen/BUILD"
     story_chat_build_text = story_chat_build_path.read_text(encoding="utf-8")
-    story_chat_dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
-    if story_chat_dependency not in story_chat_build_text:
-        dependency_anchor = '        "//submodules/AccountContext:AccountContext",\n'
-        if story_chat_build_text.count(dependency_anchor) != 1:
+    story_chat_dependencies = (
+        '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n',
+        '        "//submodules/TelegramUI/Components/Settings/SettingsModel:SettingsModel",\n',
+    )
+    if not any(dependency in story_chat_build_text for dependency in story_chat_dependencies):
+        story_chat_anchors = (
+            '        "//submodules/AccountContext:AccountContext",\n',
+            '        "//submodules/AccountContext",\n',
+        )
+        dependency_anchor = next((anchor for anchor in story_chat_anchors if story_chat_build_text.count(anchor) == 1), None)
+        if dependency_anchor is None:
             raise SystemExit("Could not find StoryContainerScreen SettingsModel dependency insertion point")
-        story_chat_build_path.write_text(story_chat_build_text.replace(dependency_anchor, dependency_anchor + story_chat_dependency, 1), encoding="utf-8", newline="\n")
+        story_chat_build_path.write_text(story_chat_build_text.replace(dependency_anchor, dependency_anchor + story_chat_dependencies[0], 1), encoding="utf-8", newline="\n")
 
     text_processing_path = checkout / "submodules/TelegramUI/Components/TextProcessingScreen/Sources/TextProcessingScreen.swift"
     text_processing_text = integrate_local_premium_text_processing(text_processing_path.read_text(encoding="utf-8"))
