@@ -596,3 +596,5 @@
 - 2026-12-19: Основные подписи функций AyuGram теперь локализованы для BE/ES/PT/UK по pinned Android `ayu.xml`, с RU и EN fallback. Остальные строки iOS настроек/архива остаются частично английскими; README-Localization по-прежнему PARTIAL. Автотесты 169 passed, локальный Swift/Bazel compile и проверка на iPhone отсутствуют.
 
 - 2026-12-19: `saveMedia` больше не отбрасывает уже-полные локальные Telegram ресурсы только из-за отсутствующего предварительного размера. Проверка полного/фактического ресурса и лимита 20 MiB остаётся перед записью; загрузка сети не инициируется. Source regression test и 169 Python tests проходят; compile/iPhone проверка ожидают macOS job, который всё ещё in_progress на Bazel.
+
+- 2026-12-19: Пinned-source audit подтвердил optional `Int64` размер ресурса; ноль теперь допускается как неизвестная предварительная оценка, итоговые нулевые или чрезмерно большие данные всё ещё отклоняются. 169 tests and source overlay checks pass. Bazel workflow остаётся in progress; device build и IPA отсутствуют.
