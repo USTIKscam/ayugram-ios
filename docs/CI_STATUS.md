@@ -6,7 +6,7 @@
 
 ## Current run status — 2026-12-19
 
-- Simulator run [`50476042245`](https://github.com/USTIKscam/ayugram-ios/actions/runs/50476042245), source commit `322ec3b`, passed checkout, runner preflight, pinned source fetch, overlay, private config generation and simulator provisioning setup. `Build simulator baseline` remains `in_progress`; package verification has not started, so there is no compile result or artifact yet.
+- Simulator run [`50476042245`](https://github.com/USTIKscam/ayugram-ios/actions/runs/50476042245), source commit `322ec3b`, passed checkout, runner preflight, pinned source fetch, overlay, private config generation and simulator provisioning setup. The latest retrievable job log (through `2026-12-19T11:08:50Z`) shows Bazel at `6,440 / 14,792` actions. The archive is behind the live job state. During dav1d `vcs_version.h` generation, `git` reported that the sandboxed checkout was not a repository; the same action continued compiling dav1d objects afterward, so this is not yet a Bazel failure. `Build simulator baseline` remains `in_progress`; package verification has not started, so there is no compile result or artifact yet.
 - Simulator run `50481630714` was queued behind the first run's concurrency group with stale source commit `f4849b6`. It was canceled before receiving a runner. This preserved the active build. The current main is newer and needs its own dispatch once the concurrency slot is available.
 - The active workflow is simulator-only. No current device IPA build or AltStore install check has passed. An earlier user-reported IPA launch showed ordinary Telegram and is not evidence that the AyuGram overlay build was installed.
 
