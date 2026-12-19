@@ -11,3 +11,7 @@ Audit date 2026-12-16. Source revisions are listed in `../UPSTREAM_LOCK.json`.
 - Preserve notices, attribution, source availability, and applicable scripts under GPL. Confirm compatibility before shipping.
 
 Release blocker: exhaustive license inventory and distribution review remain incomplete.
+
+## iOS inventory update — 2026-12-19
+
+The pinned Telegram-iOS checkout at SHA `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` and its 14 locked submodules were scanned for files named `LICENSE*`, `NOTICE*`, and `COPYING*`. The resulting 60 paths are listed in `ios_license_inventory.csv`. `license_hint` is a text-pattern/SPDX hint only, not a legal classification. Every row remains `PENDING_MANUAL_COMPATIBILITY_REVIEW`. This filename inventory does not include all source-level notices, generated binaries, or prove which packages are linked into the final app. Release compatibility review remains open.
