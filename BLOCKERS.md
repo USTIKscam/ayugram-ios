@@ -568,3 +568,6 @@
 
 
 - 2026-12-19 16:40 UTC: Current commit `6fe46a4` passed hosted preflight, upstream fetch, overlay and configuration; full Bazel simulator build is running in `50512006121`. Companion model tests passed. No terminal app compile or device IPA yet.
+
+
+- 2026-12-19: Profile Note link rendering now honors viewer-side local Premium as well as owner-side state. Source tests pass; the active `50512006121` build predates this patch, so the latest code still needs a macOS compile.

@@ -100,3 +100,6 @@ Emoji-status selection had a Premium-only Star Gift wear-tip limit (`getStarGift
 
 
 The News-feed tab's initial state, reactive account tab, chat membership panel, and channel-title presentation now share the account-local Premium gate. App configuration and the News API availability switch remain enforced, while Telegram `feed.*` operations continue through the server and may reject accounts without server Premium. The pinned checkout transform and source/idempotency test pass; build and device checks remain pending.
+
+
+ProfileScreen note links now apply the effective viewer Premium state (server or account-local). Previously only the profile owner's Premium state controlled rich-text link rendering, leaving the viewing account's Premium-only note links disabled under local Premium. The change remains presentation-only and the Notes text is still local; integration, idempotency, and full test suites pass.

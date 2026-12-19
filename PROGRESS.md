@@ -614,3 +614,6 @@
 
 
 - 2026-12-19 16:40 UTC: Latest-source run `50512006121` completed pinned-source fetch, AyuGram overlay, private build config and simulator setup successfully; Bazel baseline is now in progress. Companion model-tests run `50512006120` succeeded. The prior stale-source Bazel run `50511097160` is cancelled.
+
+
+- 2026-12-19: ProfileScreen rich-text audit found that account-local Premium covered links in the profile owner's bio/notes but did not cover Premium viewer access to links in local profile Notes. `viewerIsPremium` now includes the current account's local flag. Pinned-source transform/idempotency passed; overlay force/reapply passed; full suite `167 passed`, Android audit 33/53, Python compile and diff-check passed. Current Simulator Bazel run `50512006121` is for the prior source and does not include this change; a new run is needed after push.

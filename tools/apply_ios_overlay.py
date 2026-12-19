@@ -2508,7 +2508,7 @@ def integrate_local_premium_profile_snapshot(source: str) -> str:
 
 
 def integrate_local_premium_profile_owner_text(source: str) -> str:
-    """Use local Premium for the account owner's rich-text/profile-note display."""
+    """Use account-local Premium for owner links and viewer profile-note links."""
     old = "                    ownerIsPremium = user.isPremium\n"
     new = "                    ownerIsPremium = user.isPremium || (user.id == component.context.account.peerId && AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium)\n"
     if new not in source:
@@ -2520,6 +2520,12 @@ def integrate_local_premium_profile_owner_text(source: str) -> str:
         if source.count(anchor) != 1:
             raise SystemExit("Could not find ProfileScreen SettingsModel import point")
         source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    old_viewer = "                    viewerIsPremium: component.context.isPremium,"
+    new_viewer = "                    viewerIsPremium: component.context.isPremium || ayuGramIsLocalPremium(accountPeerId: component.context.account.peerId.toInt64()),"
+    if new_viewer not in source:
+        if source.count(old_viewer) != 1:
+            raise SystemExit("Could not find unique ProfileScreen viewer Premium mapping")
+        source = source.replace(old_viewer, new_viewer, 1)
     return source
 
 

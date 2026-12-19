@@ -210,10 +210,12 @@ def test_own_profile_rich_text_uses_local_premium_for_note_entities():
                 if case let .user(user) = component.data?.peer {
                     ownerIsPremium = user.isPremium
                 }
+                    viewerIsPremium: component.context.isPremium,
 """
     result = integrate_local_premium_profile_owner_text(source)
     assert "import SettingsModel\n" in result
     assert "user.isPremium || (user.id == component.context.account.peerId && AyuGramLocalFilterStore" in result
+    assert "viewerIsPremium: component.context.isPremium || ayuGramIsLocalPremium(accountPeerId: component.context.account.peerId.toInt64())" in result
     assert integrate_local_premium_profile_owner_text(result) == result
 
 
