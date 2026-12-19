@@ -1,17 +1,19 @@
 # CI and source checks
 
-## Pinned toolchain
+## Pinned toolchain and source
 
-`ios-client/versions.json` at pinned Telegram-iOS SHA requests Xcode 27.1, Bazel 9.2.0 and macOS 27. GitHub's published `xcode-27` arm64 image lists Xcode 27.1 and macOS 27.0.1. Validate the exact installed toolchain and disk at job start. References: [GitHub runner Xcode 27 image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md), [GitHub Xcode 27 GA](https://github.blog/changelog/2026-10-15-xcode-27-runner-image-generally-available/).
+`UPSTREAM_LOCK.json` pins Telegram-iOS SHA `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` and AyuGram4A SHA `7013145676d36d82ee13c02a89f72097b7490dcd`. Rechecked with `git ls-remote` on 2026-12-19, both still match their upstream default/source branches (`master` and `rewrite`, respectively). The iOS source requests Xcode 27.1, Bazel 9.2.0 and macOS 27. Standard public GitHub-hosted `xcode-27` is used. See [GitHub runner image](https://github.com/actions/runner-images/blob/main/images/macos/xcode-27-arm64-Readme.md).
 
-## Build interface findings
+## Current run status — 2026-12-19
 
-Pinned `build-system/Make/Make.py` supports `--disableExtensions` for project generation. It supports `--disableProvisioningProfiles` but explicitly documents that it is for simulator and device builds fail. Device build requires one of the declared signing modes. Do not treat this as an AltStore bypass. `Make.py --help` attempted on Windows exited 1 with `ModuleNotFoundError: fcntl`, since this code imports Unix-only modules. Read its argparse sources until a macOS runner can execute the help command.
+- Simulator run [`50476042245`](https://github.com/USTIKscam/ayugram-ios/actions/runs/50476042245), source commit `322ec3b`, passed checkout, runner preflight, pinned source fetch, overlay, private config generation and simulator provisioning setup. `Build simulator baseline` remains `in_progress`; package verification has not started, so there is no compile result or artifact yet.
+- Simulator run `50481630714` was queued behind the first run's concurrency group with stale source commit `f4849b6`. It was canceled before receiving a runner. This preserved the active build. The current main is newer and needs its own dispatch once the concurrency slot is available.
+- The active workflow is simulator-only. No current device IPA build or AltStore install check has passed. An earlier user-reported IPA launch showed ordinary Telegram and is not evidence that the AyuGram overlay build was installed.
 
-## Run status
+## Build and artifact handling
 
-Run `49788732606` reached a live Bazel progress mark of `8,349 / 14,793` actions, then was cancelled before package verification or upload. This was a security stop, not a build failure. GitHub's log archive lagged the live feed. No artifact was uploaded.
+Simulator workflow verifies its temporary arm64 Simulator package and deletes it without upload. Device workflows include an owner-signing option and a local AltStore profile preparation option. Device artifacts are encrypted for a workstation-only RSA public key before upload; the private key stays outside the repository. Neither device workflow has yet produced a currently verified IPA from the latest port.
 
-The public repository's simulator workflow now verifies the IPA on the hosted runner, then deletes the temporary package without uploading it. Device workflow output is encrypted to a workstation-only RSA public key before artifact upload. The private key is stored under the local user's `%LOCALAPPDATA%\AyuGram` directory and is not in GitHub or the repository. `tools/decrypt_ipa_artifact.py` verifies both ciphertext and plaintext SHA-256 values before writing an IPA.
+## Historical notes
 
-The source audit workflow passed at run `49756053630`. Simulator runs `49804533307` and `49807503265` each ended about 15 minutes after dispatch without a hosted runner. For run `49807503265`, the GitHub API returns a cancelled `build` job with `runner_id=0`, no steps, no logs URL, and an empty artifact list. The job never reached preflight, so this is a runner availability blocker rather than a source/build failure. Do not select paid runner options without the owner's approval. No local Xcode is installed. No simulator IPA is published. A device IPA has not been built or tested in AltStore yet.
+Earlier runs reached Bazel but failed or were canceled before package verification. These records are historical and superseded by the current run status above. The successful Swift model tests and source audit do not substitute for compiling the full Telegram application target.

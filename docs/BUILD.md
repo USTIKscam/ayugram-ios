@@ -2,7 +2,7 @@
 
 Both macOS builds are `workflow_dispatch` only. The runner is the standard `xcode-27` arm64 image, pinned to Xcode 27.1 by preflight. It has 3 M1 cores, 7 GB RAM and 14 GB SSD. The job reports real free disk, SDK and architecture before fetching source. Bazel is downloaded by the pinned upstream Make.py and its SHA-256 is validated against `versions.json`.
 
-The repository is public. GitHub documents standard hosted runners, including `xcode-27`, as free and unlimited for public repositories. Two recent simulator runs ended without runner assignment, but older runs did reach the pinned Xcode 27.1 image and Bazel analysis. The project uses only standard public runners and no paid third-party service.
+The repository is public. GitHub documents standard hosted runners, including `xcode-27`, as free for public repositories. Earlier simulator jobs sometimes ended without runner assignment. Current run `50476042245` reached the pinned Xcode 27.1 image and is still compiling Bazel. The project uses only standard public runners and no paid third-party service.
 
 ## Simulator workflow
 
