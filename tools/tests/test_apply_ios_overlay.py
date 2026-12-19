@@ -724,7 +724,8 @@ def test_local_premium_updates_own_profile_user_limits_and_metadata():
 
 
 def test_local_premium_profile_edit_account_help_uses_effective_entitlement():
-    source = '''                if data.peer?.isPremium == true && !context.account.testingEnvironment {
+    source = '''import AccountContext
+                if data.peer?.isPremium == true && !context.account.testingEnvironment {
                     hasPremiumAccounts = true
                 }
                 for (accountContext, peer, _) in data.globalSettings?.accountsAndPeers ?? [] where !accountContext.account.testingEnvironment && peer.isPremium {
@@ -734,8 +735,9 @@ def test_local_premium_profile_edit_account_help_uses_effective_entitlement():
 '''
     result = integrate_local_premium_profile_edit_account_help(source)
 
-    assert "data.peer?.isPremium == true || context.isPremium" in result
-    assert "&& accountContext.isPremium {" in result
+    assert "data.peer?.isPremium == true || context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())" in result
+    assert "accountContext.isPremium || ayuGramIsLocalPremium(accountPeerId: accountContext.account.peerId.toInt64())" in result
+    assert "import SettingsModel" in result
     assert "&& peer.isPremium {" not in result
     assert integrate_local_premium_profile_edit_account_help(result) == result
 

@@ -2481,18 +2481,27 @@ def integrate_local_premium_settings_account_help(source: str) -> str:
 def integrate_local_premium_profile_edit_account_help(source: str) -> str:
     """Use effective Premium when showing the add-account help text in the profile editor."""
     old_current = "data.peer?.isPremium == true && !context.account.testingEnvironment"
-    new_current = "(data.peer?.isPremium == true || context.isPremium) && !context.account.testingEnvironment"
+    new_current = "(data.peer?.isPremium == true || context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())) && !context.account.testingEnvironment"
+    legacy_current = "(data.peer?.isPremium == true || context.isPremium) && !context.account.testingEnvironment"
     if new_current not in source:
-        if source.count(old_current) != 1:
+        previous_current = next((value for value in (old_current, legacy_current) if source.count(value) == 1), None)
+        if previous_current is None:
             raise SystemExit("Could not find unique profile-edit current-account Premium help check")
-        source = source.replace(old_current, new_current, 1)
+        source = source.replace(previous_current, new_current, 1)
 
     old_other = "where !accountContext.account.testingEnvironment && peer.isPremium {"
-    new_other = "where !accountContext.account.testingEnvironment && accountContext.isPremium {"
+    legacy_other = "where !accountContext.account.testingEnvironment && accountContext.isPremium {"
+    new_other = "where !accountContext.account.testingEnvironment && (accountContext.isPremium || ayuGramIsLocalPremium(accountPeerId: accountContext.account.peerId.toInt64())) {"
     if new_other not in source:
-        if source.count(old_other) != 1:
+        previous_other = next((value for value in (old_other, legacy_other) if source.count(value) == 1), None)
+        if previous_other is None:
             raise SystemExit("Could not find unique profile-edit other-account Premium help check")
-        source = source.replace(old_other, new_other, 1)
+        source = source.replace(previous_other, new_other, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find profile-edit SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
     return source
 
 

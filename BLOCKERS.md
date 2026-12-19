@@ -588,3 +588,5 @@
 - 2026-12-19 16:50 UTC: Latest-source simulator run `50513239411` has reached Bazel after successful setup and overlay; Swift model tests passed. App compile is still in progress and no IPA exists.
 
 - 2026-12-19 16:57 UTC: Небольшой локальный privacy fix добавляет физическое удаление истёкших archived-media файлов при следующем открытии истории, чистит битые UserDefaults-ссылки и применяет прежний 100 MiB total cap без выхода из каталога аккаунта. 168 automated tests pass, Android audit 33/53 pass. Требуется включить этот новый код в следующую macOS compile. Existing Simulator run `50513239411` всё ещё в Bazel, логи недоступны; compile результата и IPA пока нет.
+
+- 2026-12-19 17:03 UTC: Профильная подсказка о Premium-лимите аккаунтов теперь учитывает account-local flag для текущего и связанных аккаунтов. Изменение только в клиентской подсказке и не изменяет Telegram RPC/entitlement. Regression/overlay checks и 168 Python tests passed, Android audit 33/53 passed. Полная компиляция остаётся ожидаемой; запущенный старый Simulator workflow продолжает Bazel и его job logs ещё недоступны.
