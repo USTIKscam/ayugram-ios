@@ -598,3 +598,5 @@
 - 2026-12-19: `saveMedia` больше не отбрасывает уже-полные локальные Telegram ресурсы только из-за отсутствующего предварительного размера. Проверка полного/фактического ресурса и лимита 20 MiB остаётся перед записью; загрузка сети не инициируется. Source regression test и 169 Python tests проходят; compile/iPhone проверка ожидают macOS job, который всё ещё in_progress на Bazel.
 
 - 2026-12-19: Пinned-source audit подтвердил optional `Int64` размер ресурса; ноль теперь допускается как неизвестная предварительная оценка, итоговые нулевые или чрезмерно большие данные всё ещё отклоняются. 169 tests and source overlay checks pass. Bazel workflow остаётся in progress; device build и IPA отсутствуют.
+
+- 2026-12-19 17:09 UTC: Исправлено покрытие `saveMedia` для cached preview image/file внутри `TelegramMediaWebpage`; раньше учитывались только прямые TelegramMediaImage/File. Сетевой fetch не добавлялся; существующие scope, TTL/Secret/protected exclusions и byte limits сохранены. 169 tests, overlay/idempotency and audit checks pass; build/device verification remain pending.

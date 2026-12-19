@@ -1779,6 +1779,9 @@ extension ReplayContext {
     assert "if let expectedSize = resource.size, expectedSize < 0 || expectedSize > 20 * 1024 * 1024" in media_helper
     assert ".complete(waitUntilFetchStatus: false)" in media_helper
     assert "resourceData.complete, resourceData.size > 0, resourceData.size <= 20 * 1024 * 1024" in media_helper
+    assert "media as? TelegramMediaWebpage, case let .Loaded(content) = webpage.content" in media_helper
+    assert "if let file = content.file" in media_helper
+    assert "else if let image = content.image" in media_helper
     assert "settings?.saveForBots == false" in result
     assert "ayuGramDialogIsBot(message)" in result
     assert "message.peers[message.id.peerId] as? TelegramUser" in result

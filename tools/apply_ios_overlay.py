@@ -1259,6 +1259,19 @@ private func ayuGramArchiveCachedMedia(mediaBox: MediaBox, accountPeerId: PeerId
         } else if let image = media as? TelegramMediaImage {
             guard let representation = image.representations.max(by: { Int64($0.dimensions.width) * Int64($0.dimensions.height) < Int64($1.dimensions.width) * Int64($1.dimensions.height) }) else { return nil }
             return (representation.resource, "jpg")
+        } else if let webpage = media as? TelegramMediaWebpage, case let .Loaded(content) = webpage.content {
+            if let file = content.file {
+                let fileName = file.attributes.compactMap { attribute -> String? in
+                    if case let .FileName(fileName) = attribute { return fileName }
+                    return nil
+                }.first ?? ""
+                let candidate = (fileName as NSString).pathExtension.lowercased()
+                let ext = candidate.range(of: "^[a-z0-9]{1,8}$", options: .regularExpression) == nil ? "bin" : candidate
+                return (file.resource, ext)
+            } else if let image = content.image {
+                guard let representation = image.representations.max(by: { Int64($0.dimensions.width) * Int64($0.dimensions.height) < Int64($1.dimensions.width) * Int64($1.dimensions.height) }) else { return nil }
+                return (representation.resource, "jpg")
+            }
         }
         return nil
     }
