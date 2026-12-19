@@ -2210,6 +2210,13 @@ def _checkout_source(relative_path):
     return (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-client" / relative_path).read_text(encoding="utf-8")
 
 
+def _pinned_checkout_source(relative_path):
+    import subprocess
+    from pathlib import Path
+    checkout = Path(__file__).resolve().parents[2] / "ios-client"
+    return subprocess.check_output(["git", "-C", str(checkout), "show", f"HEAD:{relative_path}"], text=True)
+
+
 def test_local_premium_profile_story_source_is_idempotent():
     from tools.apply_ios_overlay import integrate_local_premium_profile_story_gates
     source = _checkout_source("submodules/TelegramUI/Components/PeerInfo/PeerInfoData/Sources/PeerInfoData.swift")
@@ -2237,17 +2244,19 @@ def test_local_premium_chatlist_status_preserves_emoji_priority():
 
 def test_local_premium_enables_self_profile_video_avatar_and_is_idempotent():
     from tools.apply_ios_overlay import integrate_local_premium_chat_avatar_video
-    source = _checkout_source("submodules/TelegramUI/Components/Chat/ChatAvatarNavigationNode/Sources/ChatAvatarNavigationNode.swift")
+    path = "submodules/TelegramUI/Components/Chat/ChatAvatarNavigationNode/Sources/ChatAvatarNavigationNode.swift"
+    source = _pinned_checkout_source(path)
     result = integrate_local_premium_chat_avatar_video(source)
     assert "peer.id == context.account.peerId" in result
     assert "context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())" in result
     assert "if let peer = peer, (peer.isPremium ||" in result
     assert integrate_local_premium_chat_avatar_video(result) == result
+    assert integrate_local_premium_chat_avatar_video(_checkout_source(path)) == _checkout_source(path)
 
 
 def test_local_premium_enables_only_own_message_author_video_avatar():
     from tools.apply_ios_overlay import integrate_local_premium_message_author_avatar_video
-    source = _checkout_source("submodules/TelegramUI/Components/Chat/ChatMessageItemImpl/Sources/ChatMessageDateHeader.swift")
+    source = _pinned_checkout_source("submodules/TelegramUI/Components/Chat/ChatMessageItemImpl/Sources/ChatMessageDateHeader.swift")
     result = integrate_local_premium_message_author_avatar_video(source)
     assert "peer.id == context.account.peerId && ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())" in result
     assert "(peer.isPremium ||" in result
