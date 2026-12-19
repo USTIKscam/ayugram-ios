@@ -3991,6 +3991,13 @@ def integrate_local_premium_rich_text_gate(source: str) -> str:
             raise SystemExit("Could not find unique ChatControllerNode premium emoji display gate")
         source = source.replace(old_emoji_display, new_emoji_display, 1)
 
+    old_translation_panel = "isPremium: self.chatPresentationInterfaceState.isPremium,"
+    new_translation_panel = "isPremium: self.chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium,"
+    if new_translation_panel not in source:
+        if source.count(old_translation_panel) != 1:
+            raise SystemExit("Could not find unique chat translation panel Premium state")
+        source = source.replace(old_translation_panel, new_translation_panel, 1)
+
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:

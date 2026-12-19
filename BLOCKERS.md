@@ -558,6 +558,8 @@
 
 - 2026-12-19: Premium emoji rendering in the final ChatControllerNode composition/send path now observes active account-local Premium while preserving peer-specific and Secret Chat conditions. Overlay test suite passes (`175`), but Xcode compile, runtime verification and IPA remain outstanding.
 
+- 2026-12-19: Chat translation banner now receives effective server/local Premium, matching the runtime translator gate. Source and Python checks pass; macOS compile and real translation behavior on iPhone still need verification.
+
 
 - 2026-12-19: V2 folder-tab lock checks теперь используют local Premium. Run `50510574003` уже проходит fetch, но собран с предыдущим commit и не проверяет этот последний diff. Нужен свежий Simulator compile после push; device IPA и полный parity остаются неподтверждёнными.
 

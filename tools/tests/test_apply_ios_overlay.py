@@ -859,6 +859,7 @@ def test_local_premium_rich_text_gate_preserves_secret_chat_limit():
 if requiresRichContent && (isSecretChat || !self.context.isPremium) && !sendWithoutFormatting {
 if self.context.isPremium {
 if file.isPremiumEmoji && !self.chatPresentationInterfaceState.isPremium && self.chatPresentationInterfaceState.chatLocation.peerId != self.context.account.peerId && !isPeerSpecific {
+isPremium: self.chatPresentationInterfaceState.isPremium,
 '''
     result = integrate_local_premium_rich_text_gate(source)
 
@@ -866,6 +867,7 @@ if file.isPremiumEmoji && !self.chatPresentationInterfaceState.isPremium && self
     assert "(isSecretChat || !(self.context.isPremium || AyuGramLocalFilterStore" in result
     assert "if self.context.isPremium || AyuGramLocalFilterStore" in result
     assert "file.isPremiumEmoji && !(self.chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore" in result
+    assert "isPremium: self.chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore" in result
     assert integrate_local_premium_rich_text_gate(result) == result
 
 
