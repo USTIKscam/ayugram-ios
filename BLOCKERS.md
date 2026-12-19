@@ -492,3 +492,5 @@
 - 2026-12-19: Run `50485374470` завершил preflight, получение pinned source, overlay и config/provisioning setup. Job перешёл к Bazel `Build simulator baseline`; terminal result пока отсутствует.
 
 - 2026-12-19: The newly ported account-owner avatar-video Premium gate is source-tested against the pinned checkout and is in the feature ledger. Full Bazel compile and on-device animation verification remain open; this is included in the outstanding local-Premium presentation review.
+
+- 2026-12-19: Swift model workflow `50485975958` завершился success на commit `371f471`. Полный Telegram app Bazel build `50485374470` ещё выполняется на `c9e02bb`, поэтому ни avatar-video изменение, ни конечный пакет пока не прошли full-app compile.
