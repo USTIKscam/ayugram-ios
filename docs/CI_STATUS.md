@@ -40,3 +40,6 @@ Earlier runs reached Bazel but failed or were canceled before package verificati
 
 
 - 2026-12-19 update: Workflow concurrency now keys on the source SHA, allowing the newest commit to obtain its own standard macOS runner while an older run is stalled. The repo is public; standard GitHub-hosted runners are free for public repositories according to [GitHub-hosted runner documentation](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) and [Actions billing documentation](https://docs.github.com/en/billing/concepts/product-billing/github-actions). Only the standard `xcode-27` label is used. Old run `50487975590` remains `in_progress` with latest retrievable Bazel count 5,285 / 14,792 from 14:30:52 UTC and no error in that snapshot.
+
+
+- 2026-12-19 update: Latest-source Simulator run [`50501309646`](https://github.com/USTIKscam/ayugram-ios/actions/runs/50501309646) targets `bb8578d` and is in progress; runner preflight passed, pinned Telegram source fetch is underway. It contains the iOS feature source from `0335337`. Swift model run [`50501046233`](https://github.com/USTIKscam/ayugram-ios/actions/runs/50501046233) succeeded on `0335337`. Duplicate queued run `50501059399` was canceled. Previous source build `50487975590` remains active with its log snapshot stale; no compile or IPA conclusion from it.
