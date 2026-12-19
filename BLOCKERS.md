@@ -495,3 +495,5 @@
 - 2026-12-19: The newly ported account-owner avatar-video Premium gate is source-tested against the pinned checkout and is in the feature ledger. Full Bazel compile and on-device animation verification remain open; this is included in the outstanding local-Premium presentation review.
 
 - 2026-12-19: Swift model workflow `50485975958` завершился success на commit `371f471`. Полный Telegram app Bazel build `50485374470` ещё выполняется на `c9e02bb`, поэтому ни avatar-video изменение, ни конечный пакет пока не прошли full-app compile.
+
+- 2026-12-19: `git ls-remote` подтвердил без изменений Telegram-iOS master `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` и AyuGram4A rewrite `7013145676d36d82ee13c02a89f72097b7490dcd`. Старый stalled run `50485374470` отменён. Свежий run `50487975590` перешёл к полному Bazel Simulator compile после успешных setup steps; сейчас активен, а GitHub пока возвращает 404 для job-log blob. Ждём фактический compile result. Baseline gate, device IPA и AltStore verification всё ещё не пройдены.
