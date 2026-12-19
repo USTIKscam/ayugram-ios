@@ -2124,8 +2124,13 @@ public func ayuGramLocalPremiumSignal(accountPeerId: Int64) -> Signal<Bool, NoEr
         }
     }
 }
+
+public func ayuGramIsLocalPremium(accountPeerId: Int64) -> Bool {
+    return AyuGramLocalFilterStore(accountPeerId: accountPeerId).load().localPremium
+}
 '''
-    if source and source != helper:
+    prior_helper = helper.split("\npublic func ayuGramIsLocalPremium", 1)[0] + "\n"
+    if source and source != helper and source.rstrip() != prior_helper.rstrip():
         raise SystemExit("Unexpected contents in AccountContext AyuGram local Premium helper file")
     source = helper
     dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel:SettingsModel",\n'
@@ -4666,13 +4671,17 @@ def integrate_local_premium_voice_message_privacy(source: str) -> str:
 
 
 def integrate_local_premium_chat_avatar_video(source: str) -> str:
-    """Allow the account-local Premium state to use the owner's video avatar in chats."""
+    """Allow server or account-local Premium to use the owner's video avatar in chats."""
     old = "        if let peer = peer, peer.isPremium {\n"
-    new = "        if let peer = peer, (peer.isPremium || (peer.id == context.account.peerId && context.isPremium)) {\n"
+    new = "        if let peer = peer, (peer.isPremium || (peer.id == context.account.peerId && (context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())))) {\n"
+    prior = "        if let peer = peer, (peer.isPremium || (peer.id == context.account.peerId && context.isPremium)) {\n"
     if new not in source:
-        if source.count(old) != 1:
+        if source.count(prior) == 1:
+            source = source.replace(prior, new, 1)
+        elif source.count(old) == 1:
+            source = source.replace(old, new, 1)
+        else:
             raise SystemExit("Could not find unique chat avatar Premium video gate")
-        source = source.replace(old, new, 1)
     return source
 
 

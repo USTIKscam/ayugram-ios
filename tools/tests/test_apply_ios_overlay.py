@@ -396,9 +396,13 @@ def test_local_premium_signal_is_exported_from_shared_account_context_module():
     assert "import SettingsModel" in source
     assert "import SwiftSignalKit" in source
     assert "public func ayuGramLocalPremiumSignal(accountPeerId: Int64)" in source
+    assert "public func ayuGramIsLocalPremium(accountPeerId: Int64) -> Bool" in source
+    assert "return AyuGramLocalFilterStore(accountPeerId: accountPeerId).load().localPremium" in source
     assert "ayuGramLocalFilterConfigurationDidChange" in source
     assert "SettingsModel:SettingsModel" in updated_build
     assert integrate_local_premium_signal_module(source, updated_build) == (source, updated_build)
+    old_source = source.split("\npublic func ayuGramIsLocalPremium", 1)[0].rstrip() + "\n"
+    assert integrate_local_premium_signal_module(old_source, updated_build) == (source, updated_build)
 
 
 def test_local_premium_updates_chat_presentation_state_live():
@@ -2235,7 +2239,8 @@ def test_local_premium_enables_self_profile_video_avatar_and_is_idempotent():
     from tools.apply_ios_overlay import integrate_local_premium_chat_avatar_video
     source = _checkout_source("submodules/TelegramUI/Components/Chat/ChatAvatarNavigationNode/Sources/ChatAvatarNavigationNode.swift")
     result = integrate_local_premium_chat_avatar_video(source)
-    assert "peer.id == context.account.peerId && context.isPremium" in result
+    assert "peer.id == context.account.peerId" in result
+    assert "context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())" in result
     assert "if let peer = peer, (peer.isPremium ||" in result
     assert integrate_local_premium_chat_avatar_video(result) == result
 

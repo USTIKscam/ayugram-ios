@@ -11,6 +11,9 @@
 - Stale queued run `50481630714` was canceled before receiving a runner. The active workflow remains Simulator-only for baseline verification.
 - The active workflow is simulator-only. No current device IPA build or AltStore install check has passed. An earlier user-reported IPA launch showed ordinary Telegram and is not evidence that the AyuGram overlay build was installed.
 
+## Latest source update — 2026-12-19
+
+- Account-local Premium was extended to the owner's video-avatar playback gate through the shared `AccountContext` helper. Patcher migration and regression tests pass. This change is newer than active simulator run `50485374470` (`c9e02bb`) and is not yet compile-verified. A fresh full-app run is required after this code is committed.
 ## Build and artifact handling
 
 Simulator workflow verifies its temporary arm64 Simulator package and deletes it without upload. Device workflows include an owner-signing option and a local AltStore profile preparation option. Device artifacts are encrypted for a workstation-only RSA public key before upload; the private key stays outside the repository. Neither device workflow has yet produced a currently verified IPA from the latest port.
