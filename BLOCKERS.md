@@ -507,3 +507,5 @@
 
 - 2026-12-19: Code commit 80d0f99 включает local-Premium исправления V2 search, Story editor, GiftViewScreen, saved-message search и TextProcessingScreen. Run 50497333317 отменён как устаревший до старта; актуальный run 50497995576 pending за 50487975590. Никакой full-app compile или IPA ещё не подтверждён.
 - 2026-12-19: Добавлена account-local Premium презентация для GiftOptionsScreen, без изменения server purchase authorization. Новые правки ожидают commit и свежий workflow; run `50497995576` не содержит GiftOptions. Полный Swift/Bazel compile остаётся незавершённым.
+
+- 2026-12-19: Latest code commit ad0a7e1 and workflow 50498240572 queued. It replaces 50497995576, canceled before starting because it lacked GiftOptionsScreen changes. Current active compile 50487975590 remains in progress on older source. No baseline or IPA yet.

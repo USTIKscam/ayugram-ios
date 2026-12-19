@@ -547,3 +547,5 @@
 
 - 2026-12-19: Code commit 80d0f99 отправлен. Устаревший queued Simulator run 50497333317 отменён до старта; новый run 50497995576 для текущего кода ожидает slot за активным Bazel run 50487975590. Свежая сборка содержит V2 search, Story/Gift и search/TextProcessing local-Premium изменения.
 - 2026-12-19: Android local-Premium source дополнительно сопоставлен с GiftOptionsScreen. Premium gift paywall и per-user-limit UI теперь учитывают account-local Premium; серверная проверка покупки не меняется. Added source/idempotency test and SettingsModel BUILD dependency. Полные проверки после изменений: `161` pytest, audit 33/33 настроек и 53 rows, overlay force+reapply, Python compile, diff-check прошли. Текущий workflow `50497995576` создан до этого изменения и не проверит GiftOptions.
+
+- 2026-12-19: Commit ad0a7e1 pushed; stale queued run 50497995576 canceled before start; latest Simulator run 50498240572 is queued behind active Bazel run 50487975590. This run covers GiftOptionsScreen local-Premium presentation.
