@@ -43,3 +43,6 @@ Earlier runs reached Bazel but failed or were canceled before package verificati
 
 
 - 2026-12-19 update: Latest-source Simulator run [`50501309646`](https://github.com/USTIKscam/ayugram-ios/actions/runs/50501309646) targets `bb8578d` and is in progress; runner preflight passed, pinned Telegram source fetch is underway. It contains the iOS feature source from `0335337`. Swift model run [`50501046233`](https://github.com/USTIKscam/ayugram-ios/actions/runs/50501046233) succeeded on `0335337`. Duplicate queued run `50501059399` was canceled. Previous source build `50487975590` remains active with its log snapshot stale; no compile or IPA conclusion from it.
+
+
+- 2026-12-19 update: Latest-source run [`50501309646`](https://github.com/USTIKscam/ayugram-ios/actions/runs/50501309646) passed setup, Xcode preflight, pinned Telegram fetch, overlay, private build configuration and simulator provisioning preparation. It is now in `Build simulator baseline`. Its active Bazel log is not yet available through the workflow log endpoint, so no action count or compiler result is claimed. Older run `50487975590` also remains active with a stale log snapshot.
