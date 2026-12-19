@@ -4685,6 +4685,17 @@ def integrate_local_premium_chat_avatar_video(source: str) -> str:
     return source
 
 
+def integrate_local_premium_message_author_avatar_video(source: str) -> str:
+    """Allow the account-local Premium state to autoplay the owner's message avatar."""
+    old = "        if peer.isPremium && context.sharedContext.energyUsageSettings.autoplayVideo {\n"
+    new = "        if (peer.isPremium || (peer.id == context.account.peerId && ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64()))) && context.sharedContext.energyUsageSettings.autoplayVideo {\n"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique message-author avatar Premium video gate")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_voice_message_privacy_editor(source: str) -> str:
     """Apply account-local Premium to client-side Premium controls in selective privacy settings."""
     signature = "private func selectivePrivacySettingsControllerEntries(presentationData: PresentationData, kind: SelectivePrivacySettingsKind, state: SelectivePrivacySettingsControllerState, peerName: String, phoneNumber: String, peer: EnginePeer?, birthday: TelegramBirthday?, publicPhoto: TelegramMediaImage??) -> [SelectivePrivacySettingsEntry] {"
@@ -5525,6 +5536,11 @@ def main() -> int:
     chat_avatar_text = integrate_local_premium_chat_avatar_video(chat_avatar_path.read_text(encoding="utf-8"))
     chat_avatar_path.write_text(chat_avatar_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into the self-profile video avatar gate")
+
+    message_author_avatar_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageItemImpl/Sources/ChatMessageDateHeader.swift"
+    message_author_avatar_text = integrate_local_premium_message_author_avatar_video(message_author_avatar_path.read_text(encoding="utf-8"))
+    message_author_avatar_path.write_text(message_author_avatar_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into the self message-author video avatar gate")
 
     chat_list_v2_data_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2PageData.swift"
     chat_list_v2_data_text = integrate_local_premium_chat_list_v2_page_data(chat_list_v2_data_path.read_text(encoding="utf-8"))

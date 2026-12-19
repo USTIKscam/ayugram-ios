@@ -2245,6 +2245,15 @@ def test_local_premium_enables_self_profile_video_avatar_and_is_idempotent():
     assert integrate_local_premium_chat_avatar_video(result) == result
 
 
+def test_local_premium_enables_only_own_message_author_video_avatar():
+    from tools.apply_ios_overlay import integrate_local_premium_message_author_avatar_video
+    source = _checkout_source("submodules/TelegramUI/Components/Chat/ChatMessageItemImpl/Sources/ChatMessageDateHeader.swift")
+    result = integrate_local_premium_message_author_avatar_video(source)
+    assert "peer.id == context.account.peerId && ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())" in result
+    assert "(peer.isPremium ||" in result
+    assert integrate_local_premium_message_author_avatar_video(result) == result
+
+
 
 def test_local_premium_applies_to_inline_emoji_search_gate():
     source = """                        let hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
