@@ -871,6 +871,15 @@ def integrate_account_view_ghost_content_receipts(source: str) -> str:
 
 
 def integrate_mark_all_chats_ghost_reads(source: str) -> str:
+    # This file may already contain the final receipt guards when patching a
+    # checkout that has been used for a previous overlay pass. Treat that form
+    # as complete before checking the legacy insertion anchors below.
+    if (
+        source.count("if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId), let inputChannel") == 1
+        and source.count("if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId), let inputPeer") == 1
+        and "ayuGramWaitForReadReceipts" not in source
+    ):
+        return source
     replacements = (
         ('''                            if let inputChannel = transaction.getPeer(peerId).flatMap(apiInputChannel) {
                                 signals.append(ayuGramWaitForReadReceipts(accountPeerId: stateManager.accountPeerId)

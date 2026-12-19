@@ -1960,6 +1960,14 @@ def test_mark_all_chats_read_does_not_hold_rpc_until_ghost_mode_is_disabled():
     assert integrate_mark_all_chats_ghost_reads(result) == result
 
 
+def test_mark_all_chats_read_accepts_already_integrated_upstream_checkout():
+    from tools.apply_ios_overlay import integrate_mark_all_chats_ghost_reads
+
+    source = _checkout_source("submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkAllChatsAsRead.swift")
+    integrated = integrate_mark_all_chats_ghost_reads(source)
+    assert integrate_mark_all_chats_ghost_reads(integrated) == integrated
+
+
 def test_read_state_gates_legacy_and_lean_sync_without_fake_success():
     from tools.apply_ios_overlay import integrate_ghost_read_state
 
