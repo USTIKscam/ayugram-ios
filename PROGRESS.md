@@ -529,3 +529,5 @@
 - 2026-12-19: Simulator run `50476042245` завершился ошибкой после 5,643 секунд, на 14,000/14,792 Bazel actions. Причина — `ChatEntityKeyboardInputNode.swift:2838`, вызов `Self.hasPremium` внутри gesture-recognizer closure не разрешился к static helper. Исправлен overlay на явный `ChatEntityKeyboardInputNode.hasPremium`; локальные проверки: 157 pytest passed, Android audit PASS (33 keys, 53 rows), overlay force+normal, py_compile и diff-check. Полная macOS сборка этого исправления ещё не запускалась.
 
 - 2026-12-19: Исправление `Self.hasPremium` отправлено в `c9e02bb`; Simulator workflow [50485374470](https://github.com/USTIKscam/ayugram-ios/actions/runs/50485374470) запущен на этом SHA с бесплатным стандартным `xcode-27`. Runner preflight прошёл; workflow сейчас получает закреплённый Telegram-iOS source. Результат Swift/Bazel ещё не получен.
+
+- 2026-12-19: Run `50485374470` завершил preflight, получение pinned source, overlay и config/provisioning setup. Job перешёл к Bazel `Build simulator baseline`; terminal result пока отсутствует.
