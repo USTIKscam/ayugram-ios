@@ -4665,6 +4665,17 @@ def integrate_local_premium_voice_message_privacy(source: str) -> str:
     return source
 
 
+def integrate_local_premium_chat_avatar_video(source: str) -> str:
+    """Allow the account-local Premium state to use the owner's video avatar in chats."""
+    old = "        if let peer = peer, peer.isPremium {\n"
+    new = "        if let peer = peer, (peer.isPremium || (peer.id == context.account.peerId && context.isPremium)) {\n"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique chat avatar Premium video gate")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_voice_message_privacy_editor(source: str) -> str:
     """Apply account-local Premium to client-side Premium controls in selective privacy settings."""
     signature = "private func selectivePrivacySettingsControllerEntries(presentationData: PresentationData, kind: SelectivePrivacySettingsKind, state: SelectivePrivacySettingsControllerState, peerName: String, phoneNumber: String, peer: EnginePeer?, birthday: TelegramBirthday?, publicPhoto: TelegramMediaImage??) -> [SelectivePrivacySettingsEntry] {"
@@ -5500,6 +5511,11 @@ def main() -> int:
     chat_list_screen_path.write_text(chat_list_screen_text, encoding="utf-8", newline="\n")
     chat_list_build_path.write_text(chat_list_build_text, encoding="utf-8", newline="\n")
     print("Integrated account-scoped Ghost Mode shortcut in the chat-list context menu")
+
+    chat_avatar_path = checkout / "submodules/TelegramUI/Components/Chat/ChatAvatarNavigationNode/Sources/ChatAvatarNavigationNode.swift"
+    chat_avatar_text = integrate_local_premium_chat_avatar_video(chat_avatar_path.read_text(encoding="utf-8"))
+    chat_avatar_path.write_text(chat_avatar_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into the self-profile video avatar gate")
 
     chat_list_v2_data_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2PageData.swift"
     chat_list_v2_data_text = integrate_local_premium_chat_list_v2_page_data(chat_list_v2_data_path.read_text(encoding="utf-8"))

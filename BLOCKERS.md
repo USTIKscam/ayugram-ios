@@ -490,3 +490,5 @@
 - 2026-12-19: Исправление `Self.hasPremium` отправлено в `c9e02bb`; Simulator workflow [50485374470](https://github.com/USTIKscam/ayugram-ios/actions/runs/50485374470) запущен на этом SHA с бесплатным стандартным `xcode-27`. Runner preflight прошёл; workflow сейчас получает закреплённый Telegram-iOS source. Результат Swift/Bazel ещё не получен.
 
 - 2026-12-19: Run `50485374470` завершил preflight, получение pinned source, overlay и config/provisioning setup. Job перешёл к Bazel `Build simulator baseline`; terminal result пока отсутствует.
+
+- 2026-12-19: The newly ported account-owner avatar-video Premium gate is source-tested against the pinned checkout and is in the feature ledger. Full Bazel compile and on-device animation verification remain open; this is included in the outstanding local-Premium presentation review.

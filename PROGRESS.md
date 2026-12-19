@@ -531,3 +531,5 @@
 - 2026-12-19: Исправление `Self.hasPremium` отправлено в `c9e02bb`; Simulator workflow [50485374470](https://github.com/USTIKscam/ayugram-ios/actions/runs/50485374470) запущен на этом SHA с бесплатным стандартным `xcode-27`. Runner preflight прошёл; workflow сейчас получает закреплённый Telegram-iOS source. Результат Swift/Bazel ещё не получен.
 
 - 2026-12-19: Run `50485374470` завершил preflight, получение pinned source, overlay и config/provisioning setup. Job перешёл к Bazel `Build simulator baseline`; terminal result пока отсутствует.
+
+- 2026-12-19: Android source audit found one account-owner-only Premium UI hook not yet represented in iOS: premium avatar video handling used only the server flag. ChatAvatarNavigationNode now also permits the owner profile when account-local Premium is enabled, using the existing reactive effective account value; other peers still rely on their real server status. Pristine pinned-source transform/idempotency passed, overlay force+normal passed, full pytest 158 passed, Android audit 33 preferences/53 matrix rows passed, py_compile and diff-check passed. Simulator compile/device verification pending.

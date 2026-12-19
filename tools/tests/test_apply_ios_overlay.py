@@ -2231,6 +2231,15 @@ def test_local_premium_chatlist_status_preserves_emoji_priority():
     assert integrate_local_premium_chatlist_status(result) == result
 
 
+def test_local_premium_enables_self_profile_video_avatar_and_is_idempotent():
+    from tools.apply_ios_overlay import integrate_local_premium_chat_avatar_video
+    source = _checkout_source("submodules/TelegramUI/Components/Chat/ChatAvatarNavigationNode/Sources/ChatAvatarNavigationNode.swift")
+    result = integrate_local_premium_chat_avatar_video(source)
+    assert "peer.id == context.account.peerId && context.isPremium" in result
+    assert "if let peer = peer, (peer.isPremium ||" in result
+    assert integrate_local_premium_chat_avatar_video(result) == result
+
+
 
 def test_local_premium_applies_to_inline_emoji_search_gate():
     source = """                        let hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
