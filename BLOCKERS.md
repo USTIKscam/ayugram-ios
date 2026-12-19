@@ -520,3 +520,5 @@
 - 2026-12-19: Old simulator run `50487975590` has no retrievable log progress after 14:30:52 UTC, though GitHub still reports its Bazel step active. This does not yet prove a build failure. Simulator concurrency is split by source SHA so the current port can compile independently on a standard public macOS runner.
 
 - 2026-12-19: Latest-source simulator validation is in progress in run `50501309646`; preflight passed and pinned-source fetch is running. The stale duplicate queue was canceled. Full Bazel compile/package and physical-device IPA remain unverified.
+
+- 2026-12-19: Путь расшифровки encrypted device artifact на ПК локально проверен на синтетическом payload, ключевая пара совпадает. Это не заменяет проверку настоящей IPA. MacOS CMS profile signing, сборка arm64 device IPA и импорт/переподпись AltStore пока не подтверждены.
