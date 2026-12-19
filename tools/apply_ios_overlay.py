@@ -2292,6 +2292,24 @@ def integrate_local_premium_speech_to_text_settings(source: str) -> str:
     return source.replace(legacy, updated, 1)
 
 
+def integrate_local_premium_speech_to_text_runtime(models_source: str, transcription_source: str) -> tuple[str, str]:
+    """Use account-local Premium for runtime speech-to-text availability and on-device preference semantics."""
+    old_gate = "return SpeechToTextGate(appConfigValue: context.getAppConfigValue(SpeechToTextGate.appConfigKey)).allows(isPremium: context.isPremium)"
+    new_gate = "return SpeechToTextGate(appConfigValue: context.getAppConfigValue(SpeechToTextGate.appConfigKey)).allows(isPremium: context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64()))"
+    if new_gate not in models_source:
+        if models_source.count(old_gate) != 1:
+            raise SystemExit("Could not find unique runtime speech-to-text Premium gate")
+        models_source = models_source.replace(old_gate, new_gate, 1)
+
+    old_setting = "ChatInputDictationModels.speechSettings.transcribesLocally(isPremium: context.isPremium)"
+    new_setting = "ChatInputDictationModels.speechSettings.transcribesLocally(isPremium: context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64()))"
+    if new_setting not in transcription_source:
+        if transcription_source.count(old_setting) != 2:
+            raise SystemExit("Could not find both local transcription Premium preference checks")
+        transcription_source = transcription_source.replace(old_setting, new_setting)
+    return models_source, transcription_source
+
+
 def integrate_local_premium_quick_reaction_settings(source: str) -> str:
     """Use account-local Premium for quick-reaction settings UI limits."""
     legacy_combine = '''        context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
@@ -5772,6 +5790,15 @@ def main() -> int:
     speech_to_text_text = integrate_local_premium_speech_to_text_settings(speech_to_text_path.read_text(encoding="utf-8"))
     speech_to_text_path.write_text(speech_to_text_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into speech-to-text settings")
+    dictation_models_path = checkout / "submodules/TelegramUI/Components/Chat/ChatInputDictation/Sources/ChatInputDictationModels.swift"
+    local_transcription_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageLocalTranscription/Sources/LocalMessageTranscription.swift"
+    dictation_models_text, local_transcription_text = integrate_local_premium_speech_to_text_runtime(
+        dictation_models_path.read_text(encoding="utf-8"),
+        local_transcription_path.read_text(encoding="utf-8"),
+    )
+    dictation_models_path.write_text(dictation_models_text, encoding="utf-8", newline="\n")
+    local_transcription_path.write_text(local_transcription_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into speech-to-text runtime gates")
 
     quick_reaction_path = checkout / "submodules/TelegramUI/Components/Settings/QuickReactionSetupController/Sources/QuickReactionSetupController.swift"
     quick_reaction_text = integrate_local_premium_quick_reaction_settings(quick_reaction_path.read_text(encoding="utf-8"))

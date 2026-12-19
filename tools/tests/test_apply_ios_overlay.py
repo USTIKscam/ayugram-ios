@@ -1,5 +1,5 @@
 import pytest
-from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad
+from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad, integrate_local_premium_speech_to_text_runtime
 
 
 def test_saved_message_search_tags_use_account_local_premium():
@@ -2473,6 +2473,25 @@ def test_local_premium_chat_translation_switch_is_available():
     result = integrate_local_premium_chat_translation(source)
     assert "AyuGramLocalFilterStore" in result and "localPremium" in result
     assert integrate_local_premium_chat_translation(result) == result
+
+
+def test_local_premium_speech_to_text_runtime_gates_use_account_local_flag():
+    models = '''import AccountContext
+func speechToTextAllows(context: AccountContext) -> Bool {
+    return SpeechToTextGate(appConfigValue: context.getAppConfigValue(SpeechToTextGate.appConfigKey)).allows(isPremium: context.isPremium)
+}
+'''
+    transcription = '''import AccountContext
+func isDevicePath(context: AccountContext) -> Bool {
+    let first = ChatInputDictationModels.speechSettings.transcribesLocally(isPremium: context.isPremium)
+    let second = ChatInputDictationModels.speechSettings.transcribesLocally(isPremium: context.isPremium)
+    return first || second
+}
+'''
+    models, transcription = integrate_local_premium_speech_to_text_runtime(models, transcription)
+    assert models.count("ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())") == 1
+    assert transcription.count("ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())") == 2
+    assert integrate_local_premium_speech_to_text_runtime(models, transcription) == (models, transcription)
 
 
 def test_local_premium_chat_and_story_upload_limits_are_both_covered():

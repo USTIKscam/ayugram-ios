@@ -91,3 +91,6 @@ Public-channel visibility limits were also compared against Android `ChatEditTyp
 
 
 ChatList V2 folder navigation and its context menu had two additional local-Premium presentation gates. Both now evaluate the current account's local setting when deciding whether a folder is locked, in sync with the existing account-local folder limit. Android source comparison, pinned-checkout overlay force/reapply, idempotency test, full Python suite, and Android ledger audit pass. Bazel and iPhone runtime checks remain outstanding.
+
+
+The runtime speech-to-text gate and on-device transcription preference now also use the current account's local Premium value, matching the Settings-screen gate. Telegram app-config `disabled`/kill-switch and device/model availability checks remain in force; this change does not bypass those controls. Source transformation and idempotency tests pass, with Bazel and device behavior still pending.

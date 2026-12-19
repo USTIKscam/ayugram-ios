@@ -544,3 +544,6 @@
 
 
 - 2026-12-19: V2 folder-tab lock checks теперь используют local Premium. Run `50510574003` уже проходит fetch, но собран с предыдущим commit и не проверяет этот последний diff. Нужен свежий Simulator compile после push; device IPA и полный parity остаются неподтверждёнными.
+
+
+- 2026-12-19: Runtime speech-to-text local-Premium gate добавлен, но пока не прошёл полный overlay+Bazel run. Очередной compile должен включить его и V2 folder-tab fixes; актуального compile result и device IPA по-прежнему нет.
