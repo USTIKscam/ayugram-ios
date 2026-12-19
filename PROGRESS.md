@@ -629,3 +629,6 @@
 
 
 - GitHub Actions at 2026-12-19 16:49 UTC: latest commit `d6ac96c` has Simulator run [50513239411](https://github.com/USTIKscam/ayugram-ios/actions/runs/50513239411) running pinned-source fetch after successful preflight. Companion Swift model test run `50513239361` succeeded. The superseded `50512866878` run was cancelled before a terminal Bazel result.
+
+
+- GitHub Actions at 2026-12-19 16:50 UTC: Run `50513239411` on commit `d6ac96c` completed pinned-source fetch, AyuGram overlay, private config and simulator setup; Bazel baseline is now in progress and includes the Story reply Premium gate. Companion model run `50513239361` succeeded.

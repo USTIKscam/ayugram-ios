@@ -583,3 +583,6 @@
 
 
 - 2026-12-19 16:49 UTC: Swift model tests `50513239361` passed. Current-source Simulator run `50513239411` is still fetching pinned Telegram-iOS; no Bazel compile or IPA yet.
+
+
+- 2026-12-19 16:50 UTC: Latest-source simulator run `50513239411` has reached Bazel after successful setup and overlay; Swift model tests passed. App compile is still in progress and no IPA exists.
