@@ -3984,6 +3984,13 @@ def integrate_local_premium_rich_text_gate(source: str) -> str:
             raise SystemExit("Could not find unique ChatControllerNode custom-emoji Premium gate")
         source = source.replace(old_emoji, new_emoji, 1)
 
+    old_emoji_display = "file.isPremiumEmoji && !self.chatPresentationInterfaceState.isPremium && self.chatPresentationInterfaceState.chatLocation.peerId != self.context.account.peerId && !isPeerSpecific"
+    new_emoji_display = "file.isPremiumEmoji && !(self.chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium) && self.chatPresentationInterfaceState.chatLocation.peerId != self.context.account.peerId && !isPeerSpecific"
+    if new_emoji_display not in source:
+        if source.count(old_emoji_display) != 1:
+            raise SystemExit("Could not find unique ChatControllerNode premium emoji display gate")
+        source = source.replace(old_emoji_display, new_emoji_display, 1)
+
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:
@@ -4555,6 +4562,29 @@ def integrate_local_premium_chat_reaction_state(source: str) -> str:
             raise SystemExit("Could not find reaction state SettingsModel import point")
         source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
     return source
+
+
+def integrate_local_premium_todo_bubble(source: str, build: str) -> tuple[str, str]:
+    """Allow the todo bubble's local completion interaction for account-local Premium."""
+    old = "node.isPremium = context.isPremium"
+    new = "node.isPremium = context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find todo bubble Premium interaction state")
+        source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find todo bubble SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in build:
+        anchor = '        "//submodules/AccountContext",\n'
+        if build.count(anchor) != 1:
+            raise SystemExit("Could not find todo bubble SettingsModel BUILD dependency point")
+        build = build.replace(anchor, anchor + dependency, 1)
+    return source, build
 
 
 def integrate_local_premium_profile_settings_rows(source: str) -> str:
@@ -6699,6 +6729,14 @@ def main() -> int:
     chat_display_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift"
     chat_display_text = integrate_local_premium_chat_display_gates(chat_display_path.read_text(encoding="utf-8"))
     chat_display_path.write_text(chat_display_text, encoding="utf-8", newline="\n")
+    todo_bubble_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageTodoBubbleContentNode/Sources/ChatMessageTodoBubbleContentNode.swift"
+    todo_bubble_build_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageTodoBubbleContentNode/BUILD"
+    todo_bubble_text, todo_bubble_build = integrate_local_premium_todo_bubble(
+        todo_bubble_path.read_text(encoding="utf-8"),
+        todo_bubble_build_path.read_text(encoding="utf-8"),
+    )
+    todo_bubble_path.write_text(todo_bubble_text, encoding="utf-8", newline="\n")
+    todo_bubble_build_path.write_text(todo_bubble_build, encoding="utf-8", newline="\n")
     chat_list_controller_path = checkout / "submodules/ChatListUI/Sources/ChatListController.swift"
     chat_list_controller_text = integrate_local_premium_chat_list_filters(chat_list_controller_path.read_text(encoding="utf-8"))
     chat_list_controller_text = integrate_local_premium_chat_list_folder_add(chat_list_controller_text)

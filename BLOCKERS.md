@@ -554,6 +554,10 @@
 
 - 2026-12-19: Chat reaction inline layout and client Premium-limit guidance now use effective account Premium, with server count/RPC validation intact. Full Python suite passes (`174`), source overlay idempotency and Android audit pass. Swift compile, iPhone interaction and IPA remain outstanding.
 
+- 2026-12-19: Todo-bubble item interaction now honors account-local Premium, with the direct SettingsModel Bazel dependency declared. Source/idempotency and force/reapply checks plus 175 Python tests pass. No Swift compile, iPhone verification or IPA yet; broad port and other PARTIAL features continue.
+
+- 2026-12-19: Premium emoji rendering in the final ChatControllerNode composition/send path now observes active account-local Premium while preserving peer-specific and Secret Chat conditions. Overlay test suite passes (`175`), but Xcode compile, runtime verification and IPA remain outstanding.
+
 
 - 2026-12-19: V2 folder-tab lock checks теперь используют local Premium. Run `50510574003` уже проходит fetch, но собран с предыдущим commit и не проверяет этот последний diff. Нужен свежий Simulator compile после push; device IPA и полный parity остаются неподтверждёнными.
 

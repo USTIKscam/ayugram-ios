@@ -858,12 +858,14 @@ def test_local_premium_rich_text_gate_preserves_secret_chat_limit():
     source = '''import AccountContext
 if requiresRichContent && (isSecretChat || !self.context.isPremium) && !sendWithoutFormatting {
 if self.context.isPremium {
+if file.isPremiumEmoji && !self.chatPresentationInterfaceState.isPremium && self.chatPresentationInterfaceState.chatLocation.peerId != self.context.account.peerId && !isPeerSpecific {
 '''
     result = integrate_local_premium_rich_text_gate(source)
 
     assert "import SettingsModel\n" in result
     assert "(isSecretChat || !(self.context.isPremium || AyuGramLocalFilterStore" in result
     assert "if self.context.isPremium || AyuGramLocalFilterStore" in result
+    assert "file.isPremiumEmoji && !(self.chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore" in result
     assert integrate_local_premium_rich_text_gate(result) == result
 
 
@@ -1228,6 +1230,21 @@ def test_local_premium_reaction_layout_and_limit_guidance_follow_account_flag():
     assert "mappedUpdatedReactions.count > strongSelf.context.userLimits.maxReactionsPerMessage" in result
     assert "import SettingsModel\n" in result
     assert integrate_local_premium_chat_reaction_state(result) == result
+
+
+def test_local_premium_enables_todo_bubble_interaction_and_dependency():
+    from tools.apply_ios_overlay import integrate_local_premium_todo_bubble
+
+    source = _checkout_source("submodules/TelegramUI/Components/Chat/ChatMessageTodoBubbleContentNode/Sources/ChatMessageTodoBubbleContentNode.swift")
+    build = _checkout_source("submodules/TelegramUI/Components/Chat/ChatMessageTodoBubbleContentNode/BUILD")
+    result, updated_build = integrate_local_premium_todo_bubble(source, build)
+
+    assert "node.isPremium = context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium" in result
+    assert "import SettingsModel\n" in result
+    assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in updated_build
+    repeated, repeated_build = integrate_local_premium_todo_bubble(result, updated_build)
+    assert repeated == result
+    assert repeated_build == updated_build
 
 
 def test_local_premium_profile_settings_rows_use_local_flag_only_for_self():
