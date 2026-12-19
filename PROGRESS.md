@@ -552,3 +552,5 @@
 - 2026-12-19: Commit ad0a7e1 pushed; stale queued run 50497995576 canceled before start; latest Simulator run 50498240572 is queued behind active Bazel run 50487975590. This run covers GiftOptionsScreen local-Premium presentation.
 
 - 2026-12-19: Commit e6e9d68 pushed. Stale queued run 50498240572 canceled before start; latest Simulator run 50499722728 waits behind active Bazel run 50487975590 and covers the three new Story gates.
+
+- 2026-12-19: Добавлен account-local Premium в PeerSelectionController для выбора пересылки rich-text с сокрытием отправителя. Проверки после правки: 164 pytest, Android audit 33/33 настроек и 53 строки, overlay force/reapply и diff-check прошли. Изменение пока локальное. Simulator run 50499722728 ожидает слот, но собран с e6e9d68 и эту правку не включает; активный 50487975590 ещё старше и не даёт доступных логов Bazel. IPA и baseline пока не подтверждены.

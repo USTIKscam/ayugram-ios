@@ -1052,6 +1052,14 @@ def test_local_premium_rich_text_attachment_gates_and_secret_chat_limit():
     assert repeated_build == updated_build
 
 
+def test_local_premium_forward_selection_allows_rich_text_option():
+    from tools.apply_ios_overlay import integrate_local_premium_forward_selection
+    source = "if hasRichMessages && !context.isPremium {\n"
+    result = integrate_local_premium_forward_selection(source)
+    assert "!(context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64()))" in result
+    assert integrate_local_premium_forward_selection(result) == result
+
+
 def test_local_premium_ads_info_remove_ad_actions():
     source = '''import AccountContext
 if context.isPremium {

@@ -4138,6 +4138,17 @@ def integrate_local_premium_forward_rich_text(source: str) -> str:
     return source
 
 
+def integrate_local_premium_forward_selection(source: str) -> str:
+    """Use account-local Premium for selecting sender-hidden rich-text forwards."""
+    old = "if hasRichMessages && !context.isPremium {"
+    new = "if hasRichMessages && !(context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())) {"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique PeerSelectionController rich-forward Premium gate")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_no_ads_action(source: str) -> str:
     """Use account-local Premium for the existing Telegram no-ads presentation action."""
     old = "if self.context.isPremium {"
@@ -6347,6 +6358,9 @@ def main() -> int:
     message_action_options_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatMessageActionOptions.swift"
     message_action_options_text = integrate_local_premium_forward_rich_text(message_action_options_path.read_text(encoding="utf-8"))
     message_action_options_path.write_text(message_action_options_text, encoding="utf-8", newline="\n")
+    peer_selection_path = checkout / "submodules/TelegramUI/Components/PeerSelectionController/Sources/PeerSelectionControllerNode.swift"
+    peer_selection_text = integrate_local_premium_forward_selection(peer_selection_path.read_text(encoding="utf-8"))
+    peer_selection_path.write_text(peer_selection_text, encoding="utf-8", newline="\n")
     rich_text_attachment_path = checkout / "submodules/TelegramUI/Components/RichTextAttachmentScreen/Sources/RichTextAttachmentScreen.swift"
     rich_text_attachment_build_path = checkout / "submodules/TelegramUI/Components/RichTextAttachmentScreen/BUILD"
     rich_text_attachment_text, rich_text_attachment_build = integrate_local_premium_rich_text_attachment(
