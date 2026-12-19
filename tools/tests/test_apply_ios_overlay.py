@@ -2243,7 +2243,7 @@ def test_local_premium_applies_to_inline_emoji_search_gate():
                         |> distinctUntilChanged
 """
     result = integrate_local_premium_entity_keyboard(source)
-    assert "Self.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false)" in result
+    assert "ChatEntityKeyboardInputNode.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false)" in result
     assert integrate_local_premium_entity_keyboard(result) == result
 
 def test_local_premium_entity_keyboard_gate_is_account_scoped():
@@ -2258,7 +2258,7 @@ def test_local_premium_entity_keyboard_gate_is_account_scoped():
 def test_local_premium_covers_all_entity_keyboard_preview_gates():
     source = _checkout_source("submodules/TelegramUI/Components/ChatEntityKeyboardInputNode/Sources/ChatEntityKeyboardInputNode.swift")
     result = integrate_local_premium_entity_keyboard(source)
-    assert "Self.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false)" in result
+    assert "ChatEntityKeyboardInputNode.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false)" in result
     assert "if !file.isPremiumSticker || hasPremium {" in result
     assert "var hasPremium = false" not in result
     assert "return user.isPremium\n                        }" not in result

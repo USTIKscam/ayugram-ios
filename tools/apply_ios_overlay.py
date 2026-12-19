@@ -3450,7 +3450,7 @@ def integrate_local_premium_entity_keyboard(source: str) -> str:
                         return hasPremium
                     }
 '''
-    custom_emoji_new = '''                    return Self.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false)
+    custom_emoji_new = '''                    return ChatEntityKeyboardInputNode.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false)
 '''
     if custom_emoji_old in source:
         source = source.replace(custom_emoji_old, custom_emoji_new, 1)
@@ -3462,7 +3462,7 @@ def integrate_local_premium_entity_keyboard(source: str) -> str:
                             return hasPremium
                         },
 '''
-    sticker_new = '''                        Self.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false),
+    sticker_new = '''                        ChatEntityKeyboardInputNode.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false),
 '''
     if sticker_old in source:
         source = source.replace(sticker_old, sticker_new, 1)
@@ -3475,7 +3475,7 @@ def integrate_local_premium_entity_keyboard(source: str) -> str:
                         }
                         |> distinctUntilChanged
 '''
-    direct_new = '''                        let hasPremium = Self.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false)
+    direct_new = '''                        let hasPremium = ChatEntityKeyboardInputNode.hasPremium(context: context, chatPeerId: nil, premiumIfSavedMessages: false)
 '''
     if direct_old in source:
         source = source.replace(direct_old, direct_new, 1)
@@ -3502,12 +3502,16 @@ def integrate_local_premium_entity_keyboard(source: str) -> str:
             |> distinctUntilChanged
 '''
     if new in source:
-        return source
+        return source.replace("Self.hasPremium(context:", "ChatEntityKeyboardInputNode.hasPremium(context:")
     if old not in source and has_direct_gate:
-        return source
+        return source.replace("Self.hasPremium(context:", "ChatEntityKeyboardInputNode.hasPremium(context:")
     if source.count(old) != 1:
         raise SystemExit("Could not find unique ChatEntityKeyboardInputNode Premium signal")
-    return source.replace(old, new, 1)
+    source = source.replace(old, new, 1)
+    # This call also appears in a gesture-recognizer closure whose `Self`
+    # resolves to the closure's inferred type under the pinned Swift toolchain.
+    # Use the declaring type explicitly for every helper call in this source.
+    return source
 
 
 def integrate_local_premium_emoji_search(source: str) -> str:
