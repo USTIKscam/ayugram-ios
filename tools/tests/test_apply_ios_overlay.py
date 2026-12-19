@@ -489,6 +489,31 @@ def test_local_premium_updates_suggested_and_manual_folder_creation_gates():
     assert integrate_local_premium_folder_preset_creation(result) == result
 
 
+def test_local_premium_unlocks_folder_tags_and_reordering_presentation():
+    from tools.apply_ios_overlay import integrate_local_premium_folder_preset_settings
+
+    source = '''        context.engine.data.subscribe(
+            TelegramEngine.EngineData.Item.ChatList.FiltersDisplayTags()
+        )
+    )
+    |> map { presentationData, state, filtersWithCountsValue, preferences, updatedFilterOrderValue, suggestedFilters, peer, allLimits, displayTags -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        let isPremium = peer?.isPremium ?? false
+        let entries = chatListFilterPresetListControllerEntries(isPremium: isPremium)
+    controller.setReorderCompleted({ entries in
+        let _ = (combineLatest(
+            updatedFilterOrder.get() |> take(1),
+            context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
+        )
+        |> deliverOnMainQueue).start(next: { order, peer in
+            let isPremium = peer?.isPremium ?? false
+'''
+    result = integrate_local_premium_folder_preset_settings(source)
+    assert "displayTags, localPremium ->" in result
+    assert "let isPremium = (peer?.isPremium ?? false) || localPremium" in result
+    assert "order, peer, localPremium in" in result
+    assert integrate_local_premium_folder_preset_settings(result) == result
+
+
 def test_local_premium_updates_speech_to_text_settings_ui():
     source = '''                self.premiumDisposable = (component.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId))
                 |> map { peer -> Bool in

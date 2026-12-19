@@ -2790,6 +2790,66 @@ def integrate_local_premium_folder_preset_creation(source: str) -> str:
     return source
 
 
+def integrate_local_premium_folder_preset_settings(source: str) -> str:
+    """Apply local Premium to folder tag controls and folder-order gating."""
+    legacy_signal_tail = (
+        "        context.engine.data.subscribe(\n"
+        "            TelegramEngine.EngineData.Item.ChatList.FiltersDisplayTags()\n"
+        "        )\n"
+        "    )\n"
+        "    |> map { presentationData, state, filtersWithCountsValue, preferences, updatedFilterOrderValue, suggestedFilters, peer, allLimits, displayTags -> (ItemListControllerState, (ItemListNodeState, Any)) in\n"
+    )
+    updated_signal_tail = (
+        "        context.engine.data.subscribe(\n"
+        "            TelegramEngine.EngineData.Item.ChatList.FiltersDisplayTags()\n"
+        "        ),\n"
+        "        ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())\n"
+        "    )\n"
+        "    |> map { presentationData, state, filtersWithCountsValue, preferences, updatedFilterOrderValue, suggestedFilters, peer, allLimits, displayTags, localPremium -> (ItemListControllerState, (ItemListNodeState, Any)) in\n"
+    )
+    # Join the tuple fragments into the exact source sequence used by the pinned checkout.
+    updated_signal_tail = "".join(updated_signal_tail)
+    if updated_signal_tail not in source:
+        if source.count(legacy_signal_tail) != 1:
+            if "displayTags, localPremium ->" in source:
+                pass
+            else:
+                raise SystemExit("Could not find unique folder-settings premium state subscription")
+        else:
+            source = source.replace(legacy_signal_tail, updated_signal_tail, 1)
+    old_premium = "        let isPremium = peer?.isPremium ?? false\n"
+    new_premium = "        let isPremium = (peer?.isPremium ?? false) || localPremium\n"
+    if new_premium not in source:
+        if source.count(old_premium) < 1:
+            raise SystemExit("Could not find unique folder-settings account Premium state")
+        source = source.replace(old_premium, new_premium, 1)
+
+    legacy_reorder = (
+        "            updatedFilterOrder.get() |> take(1),\n"
+        "            context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))\n"
+        "        )\n"
+        "        |> deliverOnMainQueue).start(next: { order, peer in\n"
+        "            let isPremium = peer?.isPremium ?? false\n"
+    )
+    updated_reorder = (
+        "            updatedFilterOrder.get() |> take(1),\n"
+        "            context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),\n"
+        "            ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())\n"
+        "        )\n"
+        "        |> deliverOnMainQueue).start(next: { order, peer, localPremium in\n"
+        "            let isPremium = (peer?.isPremium ?? false) || localPremium\n"
+    )
+    if updated_reorder not in source:
+        if source.count(legacy_reorder) != 1:
+            if "order, peer, localPremium in" not in source:
+                raise SystemExit("Could not find unique folder-order Premium gate")
+        else:
+            source = source.replace(legacy_reorder, updated_reorder, 1)
+    if "displayTags, localPremium ->" not in source or "order, peer, localPremium in" not in source:
+        raise SystemExit("Folder settings local Premium integration is incomplete")
+    return source
+
+
 def integrate_local_premium_chat_translation_runtime(source: str) -> str:
     """Use local Premium when evaluating the per-chat translation state."""
     old = '''                    let isPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
@@ -5979,7 +6039,8 @@ def main() -> int:
     chat_list_controller_path.write_text(chat_list_controller_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into legacy chat-list folder tabs and member limits")
     filter_preset_list_path = checkout / "submodules/ChatListUI/Sources/ChatListFilterPresetListController.swift"
-    filter_preset_list_text = integrate_local_premium_folder_preset_creation(filter_preset_list_path.read_text(encoding="utf-8"))
+    filter_preset_list_text = integrate_local_premium_folder_preset_settings(filter_preset_list_path.read_text(encoding="utf-8"))
+    filter_preset_list_text = integrate_local_premium_folder_preset_creation(filter_preset_list_text)
     filter_preset_list_path.write_text(filter_preset_list_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into suggested and manual folder creation limits")
     chat_controller_node = checkout / "submodules/TelegramUI/Sources/ChatControllerNode.swift"
