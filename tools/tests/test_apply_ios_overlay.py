@@ -2001,6 +2001,7 @@ def test_read_state_gates_legacy_and_lean_sync_without_fake_success():
     assert "confirmSynchronized(postbox: postbox, peerId: peerId)" in guarded_legacy
     assert "return pushPeerReadState" in guarded_legacy
     assert "markDialogUnread" in guarded_legacy
+    assert "return confirmSynchronized(postbox: postbox, peerId: peerId)\n                        |> ignoreValues" in guarded_legacy
     assert "transaction.getPeerReadStates(peerId)" in guarded_legacy
     assert "fake" not in guarded_legacy.lower()
 
