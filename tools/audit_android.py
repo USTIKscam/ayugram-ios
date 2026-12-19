@@ -24,7 +24,32 @@ def main() -> int:
         found[match.group(2)] = (match.group(1), match.group(3).strip(), line)
 
     with LEDGER.open(encoding="utf-8-sig", newline="") as handle:
-        rows = list(csv.DictReader(handle))
+        reader = csv.DictReader(handle)
+        required_columns = {
+            "ID", "feature", "android_file", "symbol", "ui", "preference_key",
+            "default", "dependencies", "license", "risk", "source_status",
+            "iOS_target", "priority", "test_id", "implementation_status", "blocker",
+        }
+        if set(reader.fieldnames or ()) != required_columns:
+            print("FAIL feature matrix columns do not match the expected schema", file=sys.stderr)
+            return 1
+        rows = list(reader)
+
+    malformed = [row.get("ID", "<unknown>") for row in rows if None in row or any(value is None for value in row.values())]
+    if malformed:
+        print("FAIL malformed CSV rows: " + ", ".join(malformed), file=sys.stderr)
+        return 1
+    allowed_statuses = {
+        "IMPLEMENTED_UNVERIFIED", "PARTIAL", "NOT_IMPLEMENTED", "NOT_APPLICABLE", "PLATFORM_LIMIT",
+    }
+    invalid_statuses = sorted({row["implementation_status"] for row in rows} - allowed_statuses)
+    if invalid_statuses:
+        print("FAIL invalid implementation_status values: " + ", ".join(invalid_statuses), file=sys.stderr)
+        return 1
+    ids = [row["ID"] for row in rows]
+    if len(ids) != len(set(ids)):
+        print("FAIL duplicate feature IDs in matrix", file=sys.stderr)
+        return 1
     # README-level features can repeat a preference key, so validate the
     # literal AyuConfig ledger rows independently from the feature matrix.
     preference_rows = [row for row in rows if row["ID"].startswith("AyuKey-")]
