@@ -40,7 +40,11 @@ def main() -> int:
         print("FAIL malformed CSV rows: " + ", ".join(malformed), file=sys.stderr)
         return 1
     allowed_statuses = {
-        "IMPLEMENTED_UNVERIFIED", "PARTIAL", "NOT_IMPLEMENTED", "NOT_APPLICABLE", "PLATFORM_LIMIT",
+        # Current audit status vocabulary from the master specification.
+        "DISCOVERED", "VERIFIED_SOURCE", "IMPLEMENTED", "TESTED_SIM", "TESTED_DEVICE",
+        "SOURCE_GAP", "PLATFORM_LIMIT", "TERMS_LIMIT", "OUT_OF_SCOPE", "BLOCKED",
+        # Transitional implementation detail values retained for rows being normalized.
+        "IMPLEMENTED_UNVERIFIED", "PARTIAL", "NOT_IMPLEMENTED", "NOT_APPLICABLE",
     }
     invalid_statuses = sorted({row["implementation_status"] for row in rows} - allowed_statuses)
     if invalid_statuses:
@@ -49,6 +53,13 @@ def main() -> int:
     ids = [row["ID"] for row in rows]
     if len(ids) != len(set(ids)):
         print("FAIL duplicate feature IDs in matrix", file=sys.stderr)
+        return 1
+    required_readme_ids = {f"README-A{index:02d}" for index in range(1, 18)} | {"README-Localization"}
+    actual_readme_ids = {feature_id for feature_id in ids if feature_id.startswith("README-")}
+    if actual_readme_ids != required_readme_ids:
+        missing = sorted(required_readme_ids - actual_readme_ids)
+        extra = sorted(actual_readme_ids - required_readme_ids)
+        print(f"FAIL README/master feature ID mapping mismatch, missing={missing}, extra={extra}", file=sys.stderr)
         return 1
     # README-level features can repeat a preference key, so validate the
     # literal AyuConfig ledger rows independently from the feature matrix.
@@ -76,6 +87,7 @@ def main() -> int:
         print("\n".join(errors), file=sys.stderr)
         return 1
     print(f"PASS {len(found)} literal AyuConfig preference declarations match ledger at {sha}")
+    print(f"PASS feature matrix schema and {len(rows)} rows follow the master README ID map")
     return 0
 
 
