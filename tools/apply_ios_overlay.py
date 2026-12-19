@@ -880,6 +880,21 @@ def integrate_mark_all_chats_ghost_reads(source: str) -> str:
         and "ayuGramWaitForReadReceipts" not in source
     ):
         return source
+    # The pinned pristine source has direct RPC calls, while older local
+    # overlay checkouts may still have the receipt-queue wrapper. In both
+    # forms, the safe change is to gate the two optional peer conversions.
+    direct_guards = (
+        ("if let inputChannel = transaction.getPeer(peerId).flatMap(apiInputChannel) {",
+         "if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId), let inputChannel = transaction.getPeer(peerId).flatMap(apiInputChannel) {"),
+        ("if let inputPeer = transaction.getPeer(peerId).flatMap(apiInputPeer) {",
+         "if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId), let inputPeer = transaction.getPeer(peerId).flatMap(apiInputPeer) {"),
+    )
+    if all(new in source for _, new in direct_guards):
+        return source
+    if all(old in source for old, _ in direct_guards):
+        for old, new in direct_guards:
+            source = source.replace(old, new, 1)
+        return source
     replacements = (
         ('''                            if let inputChannel = transaction.getPeer(peerId).flatMap(apiInputChannel) {
                                 signals.append(ayuGramWaitForReadReceipts(accountPeerId: stateManager.accountPeerId)

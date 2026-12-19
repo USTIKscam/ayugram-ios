@@ -1968,6 +1968,25 @@ def test_mark_all_chats_read_accepts_already_integrated_upstream_checkout():
     assert integrate_mark_all_chats_ghost_reads(integrated) == integrated
 
 
+def test_mark_all_chats_read_gates_pristine_direct_rpc_source():
+    from tools.apply_ios_overlay import integrate_mark_all_chats_ghost_reads
+
+    source = '''if peerId.namespace == Namespaces.Peer.CloudChannel {
+    if let inputChannel = transaction.getPeer(peerId).flatMap(apiInputChannel) {
+        sendChannelRead(inputChannel)
+    }
+} else if peerId.namespace == Namespaces.Peer.CloudUser || peerId.namespace == Namespaces.Peer.CloudGroup {
+    if let inputPeer = transaction.getPeer(peerId).flatMap(apiInputPeer) {
+        sendPeerRead(inputPeer)
+    }
+}
+'''
+    result = integrate_mark_all_chats_ghost_reads(source)
+    assert "if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId), let inputChannel" in result
+    assert "if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId), let inputPeer" in result
+    assert integrate_mark_all_chats_ghost_reads(result) == result
+
+
 def test_read_state_gates_legacy_and_lean_sync_without_fake_success():
     from tools.apply_ios_overlay import integrate_ghost_read_state
 
