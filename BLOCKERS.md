@@ -534,3 +534,5 @@
 - 2026-12-19: Повторно проверен блокер formatting archive: media captions уже используют тот же message text/entity путь, что обычный текст, и передаются в archive viewer вместе с вложениями. Matrix note и регрессия уточнены; source confirms wiring, но Swift/Bazel compile и iPhone rendering ещё не выполнены.
 
 - 2026-12-19: Два Simulator run сейчас параллельно выполняют полный Bazel build на публичных стандартных macOS runner. Новейшая сборка 50509139533 включает актуальный overlay и проверку media-caption entities. Активные job logs пока недоступны (BlobNotFound), terminal result и IPA не получены. После успешного baseline нужен отдельный device IPA workflow.
+
+- 2026-12-19: Local-Premium parity audit confirms iOS must port Android's client UI/limit call sites while preserving owner-only user-status semantics and server authorization. The Android reference centralizes local state in `UserConfig.isPremium`, but iOS intentionally integrates individual scoped gates. Remaining direct gates and device behavior are not fully verified; see `docs/ANDROID_SOURCE_AUDIT.md`.
