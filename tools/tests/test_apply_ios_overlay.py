@@ -1651,6 +1651,7 @@ def test_deleted_message_archive_supports_multi_selection_and_select_all():
     assert "let groupingId: Int64?" in screen
     assert "groupingMediaCounts[groupingId, default: 0]" in screen
     assert "let authorTitle: String?" in screen
+    assert 'AyuGramArchivedMessageTextController(title: "\\(self.deletedMark) \\(record.peerTitle)\\(author)", text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths' in screen
     assert "localGroupingKey: localGroupingKey" in screen
     assert "keys[min(offset / 10, keys.count - 1)]" in screen
     assert "let messages = ayuGramEnqueueArchivedMessages(records: recordsToSend" in screen

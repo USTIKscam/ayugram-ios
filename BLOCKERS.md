@@ -530,3 +530,5 @@
 - 2026-12-19: Run `50501309646` уже собирает приложение после успешного overlay. До окончания Bazel шага пока нет доступного лога компилятора или артефакта; результат сборки остаётся неизвестным.
 
 - 2026-12-19: Текущий главный блокер — полный Bazel simulator build run [50507974258](https://github.com/USTIKscam/ayugram-ios/actions/runs/50507974258) всё ещё in_progress на Build simulator baseline; job logs API возвращает BlobNotFound, поэтому прогресс действий и compile diagnostics пока недоступны. После успеха требуется device IPA workflow и проверка артефакта/AltStore. Полный feature port также остаётся незавершённым: Android matrix содержит PARTIAL элементы для presentation-only Premium gates, local history parity, локализации и лицензий; см. docs/ANDROID_FEATURES.csv.
+
+- 2026-12-19: Повторно проверен блокер formatting archive: media captions уже используют тот же message text/entity путь, что обычный текст, и передаются в archive viewer вместе с вложениями. Matrix note и регрессия уточнены; source confirms wiring, но Swift/Bazel compile и iPhone rendering ещё не выполнены.
