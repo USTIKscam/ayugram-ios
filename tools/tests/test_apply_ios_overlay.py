@@ -1531,8 +1531,27 @@ def test_sponsored_visibility_settings_entry_has_identity_and_equality_cases():
 def test_camera_story_premium_gate_includes_local_account_state_and_is_idempotent():
     source = "                            let isPremium = peer?.isPremium ?? false\n"
     result = integrate_local_premium_camera_story_gate(source)
-    assert "(peer?.isPremium ?? false) || context.isPremium" in result
+    assert "(peer?.isPremium ?? false) || context.isPremium || ayuGramIsLocalPremium" in result
     assert integrate_local_premium_camera_story_gate(result) == result
+
+
+def test_chat_list_v2_story_stealth_uses_local_premium_for_icon_and_action():
+    from tools.apply_ios_overlay import integrate_local_premium_chat_list_v2_story_stealth
+    source = '''return generateTintedImage(image: UIImage(bundleImageName: self.context.isPremium ? "Chat/Context Menu/Eye" : "Chat/Context Menu/EyeLocked"), color: theme.contextMenu.primaryColor)
+if self.context.isPremium {
+'''
+    result = integrate_local_premium_chat_list_v2_story_stealth(source)
+    assert result.count("ayuGramIsLocalPremium(accountPeerId: self.context.account.peerId.toInt64())") == 2
+    assert integrate_local_premium_chat_list_v2_story_stealth(result) == result
+
+
+def test_story_caption_entities_allow_local_premium_for_own_account():
+    from tools.apply_ios_overlay import integrate_local_premium_story_caption_entities
+    source = "if !component.slice.effectivePeer.isService && !component.slice.effectivePeer.isPremium {\n"
+    result = integrate_local_premium_story_caption_entities(source)
+    assert "component.slice.effectivePeer.id == component.context.account.peerId" in result
+    assert "ayuGramIsLocalPremium(accountPeerId: component.context.account.peerId.toInt64())" in result
+    assert integrate_local_premium_story_caption_entities(result) == result
 
 
 def test_recommended_peers_premium_signal_includes_local_account_state_and_is_idempotent():

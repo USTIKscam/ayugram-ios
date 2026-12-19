@@ -3396,10 +3396,36 @@ def integrate_local_premium_media_editor_gates(source: str) -> str:
 def integrate_local_premium_camera_story_gate(source: str) -> str:
     """Keep CameraScreen's post-Premium story availability UI in sync with account-local Premium."""
     old = "                            let isPremium = peer?.isPremium ?? false\n"
-    new = "                            let isPremium = (peer?.isPremium ?? false) || context.isPremium\n"
+    previous = "                            let isPremium = (peer?.isPremium ?? false) || context.isPremium\n"
+    new = "                            let isPremium = (peer?.isPremium ?? false) || context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())\n"
+    if new not in source:
+        if source.count(previous) == 1:
+            source = source.replace(previous, new, 1)
+        elif source.count(old) == 1:
+            source = source.replace(old, new, 1)
+        else:
+            raise SystemExit("Could not find unique CameraScreen post-intro Premium check")
+    return source
+
+
+def integrate_local_premium_chat_list_v2_story_stealth(source: str) -> str:
+    """Use account-local Premium for the V2 chat-list's anonymous story-view action."""
+    old_expression = "self.context.isPremium"
+    new_expression = "self.context.isPremium || ayuGramIsLocalPremium(accountPeerId: self.context.account.peerId.toInt64())"
+    if source.count(old_expression) == 2 and new_expression not in source:
+        source = source.replace(old_expression, new_expression)
+    if source.count(new_expression) != 2 or "Chat/Context Menu/EyeLocked" not in source:
+        raise SystemExit("Could not integrate both V2 story stealth Premium checks")
+    return source
+
+
+def integrate_local_premium_story_caption_entities(source: str) -> str:
+    """Allow the account owner to retain Premium story-caption entities with local Premium."""
+    old = "if !component.slice.effectivePeer.isService && !component.slice.effectivePeer.isPremium {"
+    new = "if !component.slice.effectivePeer.isService && !(component.slice.effectivePeer.isPremium || (component.slice.effectivePeer.id == component.context.account.peerId && ayuGramIsLocalPremium(accountPeerId: component.context.account.peerId.toInt64()))) {"
     if new not in source:
         if source.count(old) != 1:
-            raise SystemExit("Could not find unique CameraScreen post-intro Premium check")
+            raise SystemExit("Could not find unique StoryItemSetContainerComponent Premium caption gate")
         source = source.replace(old, new, 1)
     return source
 
@@ -5678,6 +5704,9 @@ def main() -> int:
     chat_list_v2_interaction_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2PageInteractionHost.swift"
     chat_list_v2_interaction_text = integrate_local_premium_chat_list_v2_pin_limit(chat_list_v2_interaction_path.read_text(encoding="utf-8"))
     chat_list_v2_interaction_path.write_text(chat_list_v2_interaction_text, encoding="utf-8", newline="\n")
+    chat_list_v2_stories_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenStories.swift"
+    chat_list_v2_stories_text = integrate_local_premium_chat_list_v2_story_stealth(chat_list_v2_stories_path.read_text(encoding="utf-8"))
+    chat_list_v2_stories_path.write_text(chat_list_v2_stories_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into V2 folder and pin limits")
 
     chat_list_folders_path = checkout / "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift"
@@ -5731,6 +5760,7 @@ def main() -> int:
     story_context_menu_path = checkout / "submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerComponent.swift"
     story_context_menu_text = integrate_local_premium_story_context_menu(story_context_menu_path.read_text(encoding="utf-8"))
     story_context_menu_text = integrate_local_premium_story_viewers(story_context_menu_text)
+    story_context_menu_text = integrate_local_premium_story_caption_entities(story_context_menu_text)
     story_context_menu_path.write_text(story_context_menu_text, encoding="utf-8", newline="\n")
     chat_input_panels_path = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateInputPanels.swift"
     chat_input_panels_text = integrate_local_premium_contact_input_panel(chat_input_panels_path.read_text(encoding="utf-8"))
