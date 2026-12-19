@@ -3579,6 +3579,9 @@ def integrate_local_premium_entity_keyboard(source: str) -> str:
 '''
     if direct_old in source:
         source = source.replace(direct_old, direct_new, 1)
+    unused_account_peer_id = "                let accountPeerId = context.account.peerId\n                let chatPeerId = strongSelf.chatPeerId\n"
+    if unused_account_peer_id in source and direct_new in source:
+        source = source.replace(unused_account_peer_id, "                let chatPeerId = strongSelf.chatPeerId\n", 1)
     has_direct_gate = direct_new in source
     old = '''            hasPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
             |> map { peer -> Bool in
