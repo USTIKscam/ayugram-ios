@@ -2891,6 +2891,28 @@ def integrate_local_premium_folder_preset_editor(source: str) -> str:
         if source.count(old_premium) != 1:
             raise SystemExit("Could not find unique folder editor Premium presentation state")
         source = source.replace(old_premium, new_premium, 1)
+
+    legacy_include = (
+        "                stateWithPeers |> take(1),\n"
+        "                updatedCurrentPreset |> take(1)\n"
+        "            ).start(next: { result, state, currentPreset in\n"
+        "                let (accountPeer, limits, premiumLimits) = result\n"
+        "                let isPremium = accountPeer?.isPremium ?? false\n"
+    )
+    updated_include = (
+        "                stateWithPeers |> take(1),\n"
+        "                updatedCurrentPreset |> take(1),\n"
+        "                ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())\n"
+        "            ).start(next: { result, state, currentPreset, localPremium in\n"
+        "                let (accountPeer, limits, premiumLimits) = result\n"
+        "                let isPremium = (accountPeer?.isPremium ?? false) || localPremium\n"
+    )
+    if updated_include not in source:
+        if source.count(legacy_include) != 1:
+            if "currentPreset, localPremium in" not in source:
+                raise SystemExit("Could not find unique folder-editor add-members Premium gate")
+        else:
+            source = source.replace(legacy_include, updated_include, 1)
     return source
 
 

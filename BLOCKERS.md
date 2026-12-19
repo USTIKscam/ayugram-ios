@@ -482,3 +482,4 @@
 - 2026-12-19: Android source matrix обновлена по ChatListFilterPresetListController display-tags/reorder gates. После проверки pinned git refs никакой актуализации SHA не требуется. Build `50476042245` остаётся in_progress более часа; он использует предыдущий source commit. Нужен свежий workflow на актуальном main после освобождения concurrency group.
 - 2026-12-19: CI/QA/GitHub setup документы синхронизированы с фактическим публичным репозиторием и последними workflow status. Полный simulator build и IPA остаются открытыми.
 - 2026-12-19: Folder editor presentation gates теперь тоже используют локальный Premium. Изменение вошло в локальные проверки, но не в текущий active build `50476042245`; свежая simulator compilation на актуальном main потребуется.
+- 2026-12-19: Add Include Chats внутри редактора папки теперь учитывает account-local Premium. Это latest source change, отсутствующий в `50476042245`; свежая simulator compilation требуется после текущего run.

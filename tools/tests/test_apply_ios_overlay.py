@@ -529,10 +529,17 @@ def test_local_premium_updates_folder_editor_presentation_controls():
     |> map { presentationData, stateWithPeers, peerView, premiumLimits, sharedLinks, currentPreset -> (ItemListControllerState, (ItemListNodeState, Any)) in
         var presentationData = presentationData
         let isPremium = peerView.peers[peerView.peerId]?.isPremium ?? false
+                stateWithPeers |> take(1),
+                updatedCurrentPreset |> take(1)
+            ).start(next: { result, state, currentPreset in
+                let (accountPeer, limits, premiumLimits) = result
+                let isPremium = accountPeer?.isPremium ?? false
 '''
     result = integrate_local_premium_folder_preset_editor(source)
     assert "peerView, localPremium, premiumLimits" in result
     assert "(peerView.peers[peerView.peerId]?.isPremium ?? false) || localPremium" in result
+    assert "currentPreset, localPremium in" in result
+    assert "(accountPeer?.isPremium ?? false) || localPremium" in result
     assert integrate_local_premium_folder_preset_editor(result) == result
 
 
