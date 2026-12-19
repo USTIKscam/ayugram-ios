@@ -3179,6 +3179,31 @@ def integrate_local_premium_news_tab_signal(source: str) -> str:
     return source
 
 
+def integrate_local_premium_news_feed_views(chat_source: str, title_source: str, application_source: str) -> tuple[str, str, str]:
+    """Use account-local Premium for News-feed client presentation and initial root-tab state."""
+    old_initial = "self.showNewsTab = isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium)"
+    new_initial = "self.showNewsTab = isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64()))"
+    if new_initial not in application_source:
+        if application_source.count(old_initial) != 1:
+            raise SystemExit("Could not find initial News-tab Premium gate")
+        application_source = application_source.replace(old_initial, new_initial, 1)
+
+    old_chat = "featureEnabled: isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium)"
+    new_chat = "featureEnabled: isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64()))"
+    if new_chat not in chat_source:
+        if chat_source.count(old_chat) != 1:
+            raise SystemExit("Could not find unique chat News-feed Premium presentation gate")
+        chat_source = chat_source.replace(old_chat, new_chat, 1)
+
+    old_title = "isNewsFeedEnabled(appConfiguration: component.context.currentAppConfiguration.with { $0 }, isPremium: component.context.isPremium)"
+    new_title = "isNewsFeedEnabled(appConfiguration: component.context.currentAppConfiguration.with { $0 }, isPremium: component.context.isPremium || ayuGramIsLocalPremium(accountPeerId: component.context.account.peerId.toInt64()))"
+    if new_title not in title_source:
+        if title_source.count(old_title) != 1:
+            raise SystemExit("Could not find unique chat-title News-feed Premium presentation gate")
+        title_source = title_source.replace(old_title, new_title, 1)
+    return chat_source, title_source, application_source
+
+
 def integrate_logout_local_data_cleanup(source: str, logout_calls: tuple[tuple[str, str], ...]) -> str:
     """Clear account-scoped AyuGram data immediately before Telegram removes a local account."""
     for call, account_peer_expression in logout_calls:
@@ -5786,6 +5811,15 @@ def main() -> int:
 
     application_context_path = checkout / "submodules/TelegramUI/Sources/ApplicationContext.swift"
     application_context = integrate_local_premium_news_tab_signal(application_context_path.read_text(encoding="utf-8"))
+    news_chat_path = checkout / "submodules/TelegramUI/Components/Chat/ChatChannelSubscriberInputPanelNode/Sources/ChatChannelSubscriberInputPanelNode.swift"
+    news_title_path = checkout / "submodules/TelegramUI/Components/ChatTitleView/Sources/ChatTitleComponent.swift"
+    news_chat_text, news_title_text, application_context = integrate_local_premium_news_feed_views(
+        news_chat_path.read_text(encoding="utf-8"),
+        news_title_path.read_text(encoding="utf-8"),
+        application_context,
+    )
+    news_chat_path.write_text(news_chat_text, encoding="utf-8", newline="\n")
+    news_title_path.write_text(news_title_text, encoding="utf-8", newline="\n")
     application_context_path.write_text(application_context, encoding="utf-8", newline="\n")
     shared_account_context_path = checkout / "submodules/TelegramUI/Sources/SharedAccountContext.swift"
     shared_account_context = integrate_local_premium_initial_account_limits(shared_account_context_path.read_text(encoding="utf-8"))

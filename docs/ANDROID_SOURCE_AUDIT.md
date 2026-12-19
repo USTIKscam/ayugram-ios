@@ -97,3 +97,6 @@ The runtime speech-to-text gate and on-device transcription preference now also 
 
 
 Emoji-status selection had a Premium-only Star Gift wear-tip limit (`getStarGiftWearTips`): a Premium account skips the repeated preview after three tips. That client-side decision now recognizes the current account's local Premium state, while Telegram's `setStarGiftStatus` operation remains authoritative. The existing emoji-status integration and idempotency test cover the added gate.
+
+
+The News-feed tab's initial state, reactive account tab, chat membership panel, and channel-title presentation now share the account-local Premium gate. App configuration and the News API availability switch remain enforced, while Telegram `feed.*` operations continue through the server and may reject accounts without server Premium. The pinned checkout transform and source/idempotency test pass; build and device checks remain pending.

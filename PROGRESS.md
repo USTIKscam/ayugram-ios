@@ -605,3 +605,6 @@
 
 
 - 2026-12-19 16:34 UTC: Run `50511097160` on source `3a1f944` passed preflight, pinned Telegram fetch, overlay, build-config generation, and simulator provisioning hook; Bazel baseline is now in progress. Companion Swift model test run `50511097143` completed successfully. No Bazel terminal result or IPA yet.
+
+
+- 2026-12-19: Android local-Premium parity audit also found News-feed client checks in the initial root tab, channel join panel and chat title. Those three presentation paths now use the account-local value, aligning them with the already-reactive News tab/Settings state. Server app configuration and API availability checks remain intact; Telegram feed RPC remains authoritative. Pinned-source integration/idempotency test `2 passed`, Swift source transform verified. Full overlay/Bazel and device interaction still pending; current Bazel run `50511097160` remains active.

@@ -559,3 +559,6 @@
 
 
 - 2026-12-19 16:34 UTC: Latest-source simulator run `50511097160` has reached Bazel after all setup/overlay steps succeeded; `50511097143` Swift model tests passed. Full app compile remains in progress; device IPA awaits that gate.
+
+
+- 2026-12-19: News-feed local-Premium client gates are now consistent across root tab, channel membership UI, and chat title. App-config gate remains, and Telegram may reject server operations without actual Premium. Latest-source compile has not included this newest patch; full Bazel and device checks remain pending.

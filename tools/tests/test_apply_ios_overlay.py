@@ -669,6 +669,18 @@ def test_local_premium_updates_premium_news_tab_signal():
     assert integrate_local_premium_news_tab_signal(result) == result
 
 
+def test_local_premium_news_feed_views_and_initial_tab_state_are_consistent():
+    from tools.apply_ios_overlay import integrate_local_premium_news_feed_views
+    chat = '''featureEnabled: isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium)'''
+    title = '''isNewsFeedEnabled(appConfiguration: component.context.currentAppConfiguration.with { $0 }, isPremium: component.context.isPremium)'''
+    application = '''self.showNewsTab = isNewsFeedEnabled(appConfiguration: context.currentAppConfiguration.with { $0 }, isPremium: context.isPremium)'''
+    result = integrate_local_premium_news_feed_views(chat, title, application)
+    assert result[0].count("ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())") == 1
+    assert result[1].count("ayuGramIsLocalPremium(accountPeerId: component.context.account.peerId.toInt64())") == 1
+    assert result[2].count("ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())") == 1
+    assert integrate_local_premium_news_feed_views(*result) == result
+
+
 def test_local_premium_updates_profile_story_posting_gates():
     source = '''            let accountIsPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
             |> map { peer -> Bool in
