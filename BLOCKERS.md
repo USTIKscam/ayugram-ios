@@ -574,3 +574,6 @@
 
 
 - 2026-12-19 16:45 UTC: Latest-source Simulator run `50512866878` has passed runner preflight and is fetching upstream source. Model test run `50512866884` is queued. No current-revision Bazel terminal result or IPA exists.
+
+
+- 2026-12-19: Swift model tests `50512866884` passed for the latest source. Simulator run `50512866878` is still fetching pinned upstream; app compile and IPA remain unverified.
