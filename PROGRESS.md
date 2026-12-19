@@ -596,3 +596,6 @@
 
 
 - 2026-12-19: Нашёл ещё один пропуск в EmojiStatusSelectionComponent: накопительный лимит показа gift-wear подсказки проверял только серверный Premium. Локальный Premium текущего аккаунта теперь соблюдается в том же client-side решении; Telegram setStarGiftStatus/RPC не меняется. Адресный source/idempotency test `1 passed`, трансформация прошла на pinned source и повторно идемпотентна. Полный suite/Bazel и устройство ещё впереди.
+
+
+- GitHub Actions status at 2026-12-19 16:29 UTC: latest Simulator run [50511097160](https://github.com/USTIKscam/ayugram-ios/actions/runs/50511097160) for commit `3a1f944` is queued and includes the speech-to-text runtime, V2 folder-tab, and gift-wear local-Premium changes. Earlier runs `50510574003` and `50507974258` remain in the Bazel build step, so no successful compile result is available yet.

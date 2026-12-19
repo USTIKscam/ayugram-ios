@@ -550,3 +550,6 @@
 
 
 - 2026-12-19: Emoji-status gift-wear tip gate теперь учитывает локальный Premium. Изменение требует полного overlay и macOS Bazel compile; iPhone UI и Telegram RPC не проверены.
+
+
+- 2026-12-19 16:29 UTC: Latest full-source Simulator run `50511097160` is queued. Older Simulator builds `50510574003` and `50507974258` remain in progress at Bazel; their live logs are unavailable. The current source therefore still lacks compiler verification and no device IPA exists.
