@@ -502,3 +502,4 @@
 - 2026-12-19: Новый code commit `080e1f3` отправлен; Simulator run `50496948170` поставлен в очередь за in-progress run `50487975590`. Он должен проверить этот новый gate. Результатов macOS compile пока нет.
 
 - 2026-12-19: После нового source-аудита локальный Premium включён в оставшиеся найденные Story editor controls и GiftViewScreen owned-gift wear UI. Эти изменения ещё не отправлены в GitHub и не входят ни в один активный workflow; старый queued run `50496948170` проверит только V2 search fix и должен быть заменён актуальным commit/run. Полный Swift/Bazel compile остаётся незавершённым.
+- 2026-12-19: Story/gift изменения отправлены в commit `f167f04`. Stale queued run `50496948170` отменён до запуска; актуальный Simulator run `50497333317` ожидает concurrency slot за `50487975590`. Текущая Bazel-сборка не включает ни V2 search fix, ни Story/gift изменения; IPA и baseline gate ещё не достигнуты.
