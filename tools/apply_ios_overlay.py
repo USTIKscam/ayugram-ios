@@ -4064,6 +4064,33 @@ def integrate_local_premium_owned_gift_badge(source: str, build: str) -> tuple[s
     return source, build
 
 
+def integrate_local_premium_gift_options(source: str, build: str) -> tuple[str, str]:
+    """Use account-local Premium for premium-gift purchase presentation and limits."""
+    replacements = {
+        "if gift.flags.contains(.requiresPremium) && !component.context.isPremium && !((gift.availability?.resale ?? 0) > 0) {":
+            "if gift.flags.contains(.requiresPremium) && !(component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium) && !((gift.availability?.resale ?? 0) > 0) {",
+        "else if component.context.isPremium, let perUserLimit = gift.perUserLimit {":
+            "else if (component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium), let perUserLimit = gift.perUserLimit {",
+    }
+    for old, new in replacements.items():
+        if new not in source:
+            if source.count(old) != 1:
+                raise SystemExit(f"Could not uniquely find GiftOptionsScreen local Premium gate: {old}")
+            source = source.replace(old, new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find GiftOptionsScreen SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    if dependency not in build:
+        anchor = '        "//submodules/AccountContext",\n'
+        if build.count(anchor) != 1:
+            raise SystemExit("Could not find GiftOptionsScreen SettingsModel BUILD dependency point")
+        build = build.replace(anchor, anchor + dependency, 1)
+    return source, build
+
+
 def integrate_local_premium_forward_rich_text(source: str) -> str:
     """Use account-local Premium for the rich-text hide-senders option when forwarding."""
     replacements = {
@@ -5986,6 +6013,14 @@ def main() -> int:
     )
     owned_gift_path.write_text(owned_gift_text, encoding="utf-8", newline="\n")
     owned_gift_build_path.write_text(owned_gift_build, encoding="utf-8", newline="\n")
+    gift_options_path = checkout / "submodules/TelegramUI/Components/Gifts/GiftOptionsScreen/Sources/GiftOptionsScreen.swift"
+    gift_options_build_path = checkout / "submodules/TelegramUI/Components/Gifts/GiftOptionsScreen/BUILD"
+    gift_options_text, gift_options_build = integrate_local_premium_gift_options(
+        gift_options_path.read_text(encoding="utf-8"),
+        gift_options_build_path.read_text(encoding="utf-8"),
+    )
+    gift_options_path.write_text(gift_options_text, encoding="utf-8", newline="\n")
+    gift_options_build_path.write_text(gift_options_build, encoding="utf-8", newline="\n")
     qr_studio_path = checkout / "submodules/TelegramUI/Components/QrStudioScreen/Sources/QrStudioScreen.swift"
     qr_studio_build_path = checkout / "submodules/TelegramUI/Components/QrStudioScreen/BUILD"
     qr_studio_text, qr_studio_build = integrate_local_premium_qr_studio(

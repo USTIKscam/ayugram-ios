@@ -506,3 +506,4 @@
 - 2026-12-19: Дополнительно исправлены local-Premium checks saved-message search и TextProcessingScreen. Эти правки ещё не включены в активный/queued workflow; queued `50497333317` теперь тоже устарел и будет заменён. Local migration, duplicate cleanup, `160` tests и Android audit проходят; full-app compile остаётся главным blocker.
 
 - 2026-12-19: Code commit 80d0f99 включает local-Premium исправления V2 search, Story editor, GiftViewScreen, saved-message search и TextProcessingScreen. Run 50497333317 отменён как устаревший до старта; актуальный run 50497995576 pending за 50487975590. Никакой full-app compile или IPA ещё не подтверждён.
+- 2026-12-19: Добавлена account-local Premium презентация для GiftOptionsScreen, без изменения server purchase authorization. Новые правки ожидают commit и свежий workflow; run `50497995576` не содержит GiftOptions. Полный Swift/Bazel compile остаётся незавершённым.
