@@ -514,6 +514,28 @@ def test_local_premium_unlocks_folder_tags_and_reordering_presentation():
     assert integrate_local_premium_folder_preset_settings(result) == result
 
 
+def test_local_premium_updates_folder_editor_presentation_controls():
+    from tools.apply_ios_overlay import integrate_local_premium_folder_preset_editor
+
+    source = '''        stateWithPeers,
+        context.account.postbox.peerView(id: context.account.peerId),
+        context.engine.data.get(
+            TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)
+        ),
+        sharedLinks.get(),
+        updatedCurrentPreset
+    )
+    |> deliverOnMainQueue
+    |> map { presentationData, stateWithPeers, peerView, premiumLimits, sharedLinks, currentPreset -> (ItemListControllerState, (ItemListNodeState, Any)) in
+        var presentationData = presentationData
+        let isPremium = peerView.peers[peerView.peerId]?.isPremium ?? false
+'''
+    result = integrate_local_premium_folder_preset_editor(source)
+    assert "peerView, localPremium, premiumLimits" in result
+    assert "(peerView.peers[peerView.peerId]?.isPremium ?? false) || localPremium" in result
+    assert integrate_local_premium_folder_preset_editor(result) == result
+
+
 def test_local_premium_updates_speech_to_text_settings_ui():
     source = '''                self.premiumDisposable = (component.context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId))
                 |> map { peer -> Bool in

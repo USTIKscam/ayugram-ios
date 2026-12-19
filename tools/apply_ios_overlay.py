@@ -2850,6 +2850,50 @@ def integrate_local_premium_folder_preset_settings(source: str) -> str:
     return source
 
 
+def integrate_local_premium_folder_preset_editor(source: str) -> str:
+    """Use account-local Premium for folder editor presentation controls."""
+    legacy = (
+        "        stateWithPeers,\n"
+        "        context.account.postbox.peerView(id: context.account.peerId),\n"
+        "        context.engine.data.get(\n"
+        "            TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)\n"
+        "        ),\n"
+        "        sharedLinks.get(),\n"
+        "        updatedCurrentPreset\n"
+        "    )\n"
+        "    |> deliverOnMainQueue\n"
+        "    |> map { presentationData, stateWithPeers, peerView, premiumLimits, sharedLinks, currentPreset -> (ItemListControllerState, (ItemListNodeState, Any)) in\n"
+        "        var presentationData = presentationData\n"
+    )
+    updated = (
+        "        stateWithPeers,\n"
+        "        context.account.postbox.peerView(id: context.account.peerId),\n"
+        "        ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64()),\n"
+        "        context.engine.data.get(\n"
+        "            TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)\n"
+        "        ),\n"
+        "        sharedLinks.get(),\n"
+        "        updatedCurrentPreset\n"
+        "    )\n"
+        "    |> deliverOnMainQueue\n"
+        "    |> map { presentationData, stateWithPeers, peerView, localPremium, premiumLimits, sharedLinks, currentPreset -> (ItemListControllerState, (ItemListNodeState, Any)) in\n"
+        "        var presentationData = presentationData\n"
+    )
+    if updated not in source:
+        if source.count(legacy) != 1:
+            if "peerView, localPremium, premiumLimits" in source:
+                return source
+            raise SystemExit("Could not find unique folder editor Premium subscription")
+        source = source.replace(legacy, updated, 1)
+    old_premium = "        let isPremium = peerView.peers[peerView.peerId]?.isPremium ?? false\n"
+    new_premium = "        let isPremium = (peerView.peers[peerView.peerId]?.isPremium ?? false) || localPremium\n"
+    if new_premium not in source:
+        if source.count(old_premium) != 1:
+            raise SystemExit("Could not find unique folder editor Premium presentation state")
+        source = source.replace(old_premium, new_premium, 1)
+    return source
+
+
 def integrate_local_premium_chat_translation_runtime(source: str) -> str:
     """Use local Premium when evaluating the per-chat translation state."""
     old = '''                    let isPremium = context.engine.data.subscribe(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))
@@ -6043,6 +6087,10 @@ def main() -> int:
     filter_preset_list_text = integrate_local_premium_folder_preset_creation(filter_preset_list_text)
     filter_preset_list_path.write_text(filter_preset_list_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into suggested and manual folder creation limits")
+    filter_preset_editor_path = checkout / "submodules/ChatListUI/Sources/ChatListFilterPresetController.swift"
+    filter_preset_editor_text = integrate_local_premium_folder_preset_editor(filter_preset_editor_path.read_text(encoding="utf-8"))
+    filter_preset_editor_path.write_text(filter_preset_editor_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium into folder editor presentation controls")
     chat_controller_node = checkout / "submodules/TelegramUI/Sources/ChatControllerNode.swift"
     chat_controller_node_text = integrate_local_premium_rich_text_gate(chat_controller_node.read_text(encoding="utf-8"))
     chat_controller_node_text = integrate_local_premium_ad_close_action(chat_controller_node_text)
