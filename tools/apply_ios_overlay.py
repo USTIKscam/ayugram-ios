@@ -5558,6 +5558,12 @@ def integrate_local_premium_chat_list_folders(source: str) -> str:
             raise SystemExit("Could not find unique ChatListV2 folder premium limits subscription")
         source = source.replace(legacy, updated, 1)
     source = source.replace("if let isPremium, !isPremium && tabEntries.count > 0 {", "if !isPremium && tabEntries.count > 0 {")
+    old_lock_checks = "folders.isLocked(folderId, isPremium: self.context.isPremium)"
+    new_lock_checks = "folders.isLocked(folderId, isPremium: self.context.isPremium || ayuGramIsLocalPremium(accountPeerId: self.context.account.peerId.toInt64()))"
+    if new_lock_checks not in source:
+        if source.count(old_lock_checks) != 2:
+            raise SystemExit("Could not find both ChatListV2 folder tab lock checks")
+        source = source.replace(old_lock_checks, new_lock_checks)
     return source
 
 

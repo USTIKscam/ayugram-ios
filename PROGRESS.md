@@ -587,3 +587,6 @@
 
 
 - GitHub verification after commit `ad673936199df6da059670b5038ebd615b41cef9`: Simulator run [50510574003](https://github.com/USTIKscam/ayugram-ios/actions/runs/50510574003) was created and is queued. It includes the public-channel Premium gate change. Previous runs `50507974258` and `50509139533` are still on older revisions. Build result and IPA are pending.
+
+
+- 2026-12-19: Продолжил аудит local Premium и нашёл два пропущенных V2 folder-tab gate: открытие вкладки и её контекстное меню проверяли только `context.isPremium`, хотя list limits уже учитывали локальный флаг. Оба пути теперь читают account-scoped локальное значение. Overlay force/reapply на закреплённом checkout прошёл, преобразование идемпотентно; полный suite `165 passed`, Android audit 33 настройки/53 строки, Python compile и diff-check прошли. Simulator run `50510574003` теперь проходит pinned-source fetch и ещё не дошёл до Bazel. Этот run не содержит только что добавленное изменение, для которого после push потребуется новый run.

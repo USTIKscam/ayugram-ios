@@ -2463,6 +2463,7 @@ def test_local_premium_chatlist_folder_limits_include_local_setting():
     source = _checkout_source("submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift")
     result = integrate_local_premium_chat_list_folders(source)
     assert "accountPeer?.isPremium ?? false" in result and "localPremium" in result
+    assert result.count("ayuGramIsLocalPremium(accountPeerId: self.context.account.peerId.toInt64())") == 2
     assert integrate_local_premium_chat_list_folders(result) == result
 
 

@@ -541,3 +541,6 @@
 
 
 - Latest source revision `ad673936199df6da059670b5038ebd615b41cef9` has Simulator run `50510574003` queued. Older Bazel runs remain active, so the latest source has not yet been compiled. Device IPA still awaits a successful baseline.
+
+
+- 2026-12-19: V2 folder-tab lock checks теперь используют local Premium. Run `50510574003` уже проходит fetch, но собран с предыдущим commit и не проверяет этот последний diff. Нужен свежий Simulator compile после push; device IPA и полный parity остаются неподтверждёнными.
