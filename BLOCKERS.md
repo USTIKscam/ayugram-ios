@@ -580,3 +580,6 @@
 
 
 - 2026-12-19: Story-reply Premium placeholder now includes account-local Premium. The current active Bazel run predates this patch; no compile or on-device verification of this gate yet.
+
+
+- 2026-12-19 16:49 UTC: Swift model tests `50513239361` passed. Current-source Simulator run `50513239411` is still fetching pinned Telegram-iOS; no Bazel compile or IPA yet.

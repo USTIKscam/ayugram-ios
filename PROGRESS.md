@@ -626,3 +626,6 @@
 
 
 - 2026-12-19: Story-reply audit found `StoryItemSetContainerComponent` still showed a Premium-required placeholder for local-Premium accounts. Updated the gate and added migration from the earlier server-only overlay shape. Pinned-source transform/idempotency passed; overlay force/reapply, `167` tests, Android audit 33/53, py_compile and diff-check passed. Current Simulator Bazel run `50512866878` uses the prior source and does not include this Story reply patch; a fresh run is required.
+
+
+- GitHub Actions at 2026-12-19 16:49 UTC: latest commit `d6ac96c` has Simulator run [50513239411](https://github.com/USTIKscam/ayugram-ios/actions/runs/50513239411) running pinned-source fetch after successful preflight. Companion Swift model test run `50513239361` succeeded. The superseded `50512866878` run was cancelled before a terminal Bazel result.
