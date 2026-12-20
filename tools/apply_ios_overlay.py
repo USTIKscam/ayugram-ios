@@ -4803,7 +4803,8 @@ def integrate_local_premium_story_context_menu(source: str) -> str:
     if my_start >= 0 and other_start >= 0:
         my_segment = source[my_start:other_start]
         my_value = "                        let isAccountPremium = component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium\n"
-        my_anchor = "                    if case let .user(accountUser) = component.slice.effectivePeer, !isLiveStream {\n"
+        my_segment = my_segment.replace("                    if case let .user(accountUser) = component.slice.effectivePeer, !isLiveStream {\n", "                    if case .user = component.slice.effectivePeer, !isLiveStream {\n")
+        my_anchor = "                    if case .user = component.slice.effectivePeer, !isLiveStream {\n"
         if my_value not in my_segment:
             if my_segment.count(my_anchor) != 1:
                 raise SystemExit("Could not find unique performMyMoreAction Premium scope")

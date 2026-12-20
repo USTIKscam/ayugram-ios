@@ -2928,6 +2928,8 @@ def test_local_premium_story_context_menu_scopes_compile_variables_per_method():
     my_menu = result[my_start:other_start]
     other_menu = result[other_start:]
     assert my_menu.count("let isAccountPremium = component.context.isPremium || AyuGramLocalFilterStore") == 1
+    assert "if case .user = component.slice.effectivePeer, !isLiveStream" in my_menu
+    assert "if case let .user(accountUser) = component.slice.effectivePeer, !isLiveStream" not in my_menu
     assert "let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore" in other_menu
     assert integrate_local_premium_story_context_menu(result) == result
 
