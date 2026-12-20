@@ -1742,7 +1742,8 @@ def test_deleted_message_reactions_setting_is_exposed_and_archive_can_render_cou
     assert "case .saveReactions: return 19" in screen
     assert "$0.saveReactions = value" in screen
     assert 'case let .builtin(emoji): return "\\(emoji)\\(selected) \\(reaction.count)"' in screen
-    assert 'case let .custom(fileId): return "Custom reaction \\(fileId)' in screen
+    assert 'let label = ayuGramFilterString("Custom reaction", "Пользовательская реакция")' in screen
+    assert 'return "\\(label) \\(fileId)\\(selected) · \\(reaction.count)"' in screen
     assert 'case .stars: return "⭐️\\(selected) \\(reaction.count)"' in screen
     assert 'let selected = reaction.isSelected ? " ✓" : ""' in screen
 
@@ -1835,8 +1836,46 @@ def test_ayu_settings_localize_android_feature_labels_for_supported_languages():
         '"Media in public groups": [',
         '"Media in private groups": [',
         '"Add regular expression": [',
+        '"Saved deleted messages": [',
+        '"Up to 100 messages · 30 days": [',
+        '"Clear": [',
+        '"Select All": [',
+        '"Deselect All": [',
+        '"Export": [',
+        '"Send text": [',
+        '"Share archive": [',
+        '"Send archived text and cached files to a Telegram chat, or export them to other apps.": [',
+        '"Send selected messages to Telegram": [',
+        '"Export text and files": [',
+        '"Clear saved messages?": [',
+        '"Saved message text": [',
+        '"Custom reaction": [',
     ):
         assert english in screen
+
+
+def test_deleted_history_actions_have_be_es_pt_uk_translations():
+    screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    strings = (
+        "Saved deleted messages",
+        "Up to 100 messages · 30 days",
+        "Clear",
+        "Select All",
+        "Deselect All",
+        "Export",
+        "Send text",
+        "Share archive",
+        "Send archived text and cached files to a Telegram chat, or export them to other apps.",
+        "Send selected messages to Telegram",
+        "Export text and files",
+        "Clear saved messages?",
+        "Saved message text",
+        "Custom reaction",
+    )
+    for english in strings:
+        entry = screen.split(f'"{english}": [', 1)[1].split("\n    ],", 1)[0]
+        for language in ('"be":', '"es":', '"pt":', '"uk":'):
+            assert language in entry, f"Missing {language} translation for {english}"
 
 
 def test_archived_media_is_pruned_when_deleted_history_opens():
@@ -2045,7 +2084,7 @@ private struct AyuGramDisplayedMessageTextRevision: Codable {
 '''
     result = integrate_message_history_viewer(source)
     assert "let entities: [MessageTextEntity]?" in result
-    assert "AyuGramArchivedMessageTextController(title: \"Saved message text\"" in result
+    assert 'AyuGramArchivedMessageTextController(title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения")' in result
     assert "present(viewer, animated: true)" in result
     assert "UIAlertController(title: \"Saved message text\"" not in result
 

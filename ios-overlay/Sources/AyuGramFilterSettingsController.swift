@@ -183,6 +183,90 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
     "Enable message filters": [
         "be": "Фільтры паведамленняў",
         "uk": "Фільтри повідомлень"
+    ],
+    "Saved deleted messages": [
+        "be": "Захаваныя выдаленыя паведамленні",
+        "es": "Mensajes eliminados guardados",
+        "pt": "Mensagens excluídas salvas",
+        "uk": "Збережені видалені повідомлення"
+    ],
+    "Up to 100 messages · 30 days": [
+        "be": "Да 100 паведамленняў · 30 дзён",
+        "es": "Hasta 100 mensajes · 30 días",
+        "pt": "Até 100 mensagens · 30 dias",
+        "uk": "До 100 повідомлень · 30 днів"
+    ],
+    "Clear": [
+        "be": "Ачысціць",
+        "es": "Borrar",
+        "pt": "Limpar",
+        "uk": "Очистити"
+    ],
+    "Select All": [
+        "be": "Выбраць усё",
+        "es": "Seleccionar todo",
+        "pt": "Selecionar tudo",
+        "uk": "Вибрати все"
+    ],
+    "Deselect All": [
+        "be": "Зняць выбар",
+        "es": "Deseleccionar todo",
+        "pt": "Desmarcar tudo",
+        "uk": "Зняти вибір"
+    ],
+    "Export": [
+        "be": "Экспарт",
+        "es": "Exportar",
+        "pt": "Exportar",
+        "uk": "Експорт"
+    ],
+    "Send text": [
+        "be": "Адправіць тэкст",
+        "es": "Enviar texto",
+        "pt": "Enviar texto",
+        "uk": "Надіслати текст"
+    ],
+    "Share archive": [
+        "be": "Падзяліцца архівам",
+        "es": "Compartir archivo",
+        "pt": "Compartilhar arquivo",
+        "uk": "Поділитися архівом"
+    ],
+    "Send archived text and cached files to a Telegram chat, or export them to other apps.": [
+        "be": "Адпраўце архіваваны тэкст і кэшаваныя файлы ў чат Telegram або экспартуйце іх у іншыя праграмы.",
+        "es": "Envía el texto archivado y los archivos en caché a un chat de Telegram o expórtalos a otras aplicaciones.",
+        "pt": "Envie o texto arquivado e os arquivos em cache para um chat do Telegram ou exporte-os para outros apps.",
+        "uk": "Надішліть архівований текст і кешовані файли в чат Telegram або експортуйте їх до інших програм."
+    ],
+    "Send selected messages to Telegram": [
+        "be": "Адправіць выбраныя паведамленні ў Telegram",
+        "es": "Enviar mensajes seleccionados a Telegram",
+        "pt": "Enviar mensagens selecionadas ao Telegram",
+        "uk": "Надіслати вибрані повідомлення в Telegram"
+    ],
+    "Export text and files": [
+        "be": "Экспартаваць тэкст і файлы",
+        "es": "Exportar texto y archivos",
+        "pt": "Exportar texto e arquivos",
+        "uk": "Експортувати текст і файли"
+    ],
+    "Clear saved messages?": [
+        "be": "Ачысціць архіў?",
+        "es": "¿Borrar los mensajes guardados?",
+        "pt": "Limpar as mensagens salvas?",
+        "uk": "Очистити збережені повідомлення?"
+    ],
+    "Saved message text": [
+        "be": "Захаваны тэкст паведамлення",
+        "es": "Texto del mensaje guardado",
+        "pt": "Texto da mensagem salva",
+        "uk": "Збережений текст повідомлення"
+    ],
+    "Custom reaction": [
+        "be": "Карыстальніцкая рэакцыя",
+        "es": "Reacción personalizada",
+        "pt": "Reação personalizada",
+        "uk": "Власна реакція"
     ]
 ]
 
@@ -597,7 +681,9 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
             let selected = reaction.isSelected ? " ✓" : ""
             switch reaction.value {
             case let .builtin(emoji): return "\(emoji)\(selected) \(reaction.count)"
-            case let .custom(fileId): return "Custom reaction \(fileId)\(selected) · \(reaction.count)"
+            case let .custom(fileId):
+                let label = ayuGramFilterString("Custom reaction", "Пользовательская реакция")
+                return "\(label) \(fileId)\(selected) · \(reaction.count)"
             case .stars: return "⭐️\(selected) \(reaction.count)"
             }
         }.joined(separator: "   ")

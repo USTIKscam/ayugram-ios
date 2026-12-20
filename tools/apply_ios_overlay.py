@@ -1936,7 +1936,7 @@ def integrate_message_history_viewer(source: str) -> str:
                             formatter.dateStyle = .medium
                             formatter.timeStyle = .short
                             alert.addAction(UIAlertAction(title: formatter.string(from: date), style: .default, handler: { _ in
-                                let detail = AyuGramArchivedMessageTextController(title: "Saved message text", text: revision.text, entities: revision.entities ?? [])
+                                let detail = AyuGramArchivedMessageTextController(title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения"), text: revision.text, entities: revision.entities ?? [])
                                 let viewer = UINavigationController(rootViewController: detail)
                                 viewer.modalPresentationStyle = .pageSheet
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -1969,14 +1969,14 @@ def integrate_message_history_viewer(source: str) -> str:
                                 navigationController.topViewController?.present(detail, animated: true)
 '''
     updated_detail = '''                                let attachments = ayuGramArchivedMessageAttachmentPaths(accountPeerId: context.account.peerId.toInt64(), messageId: message.id.description)
-                                let detail = AyuGramArchivedMessageTextController(title: "Saved message text", text: revision.text, entities: revision.entities ?? [], attachmentPaths: attachments)
+                                let detail = AyuGramArchivedMessageTextController(title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения"), text: revision.text, entities: revision.entities ?? [], attachmentPaths: attachments)
                                 let viewer = UINavigationController(rootViewController: detail)
                                 viewer.modalPresentationStyle = .pageSheet
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                                     navigationController.topViewController?.present(viewer, animated: true)
                                 }
 '''
-    prior_controller_detail = '''                                let detail = AyuGramArchivedMessageTextController(title: "Saved message text", text: revision.text, entities: revision.entities ?? [])
+    prior_controller_detail = '''                                let detail = AyuGramArchivedMessageTextController(title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения"), text: revision.text, entities: revision.entities ?? [])
                                 let viewer = UINavigationController(rootViewController: detail)
                                 viewer.modalPresentationStyle = .pageSheet
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
