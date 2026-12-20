@@ -118,6 +118,8 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
     ],
     "Save bot message revisions": [
         "be": "Захоўваць паведамленні ботаў",
+        "es": "Guardar revisiones de mensajes de bots",
+        "pt": "Salvar revisões de mensagens de bots",
         "uk": "Зберегти в діалогах з ботами"
     ],
     "Save deleted message text": [
@@ -182,6 +184,8 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
     ],
     "Enable message filters": [
         "be": "Фільтры паведамленняў",
+        "es": "Filtros de mensajes",
+        "pt": "Filtros de mensagens",
         "uk": "Фільтри повідомлень"
     ],
     "Saved deleted messages": [
@@ -267,6 +271,168 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
         "es": "Reacción personalizada",
         "pt": "Reação personalizada",
         "uk": "Власна реакція"
+    ],
+    "About AyuGram": [
+        "be": "Пра AyuGram",
+        "es": "Acerca de AyuGram",
+        "pt": "Sobre AyuGram",
+        "uk": "Про AyuGram"
+    ],
+    "Add filter": [
+        "be": "Дадаць фільтр",
+        "es": "Añadir filtro",
+        "pt": "Adicionar filtro",
+        "uk": "Додати фільтр"
+    ],
+    "All regular-expression filters will be removed. Your edited-message label will be kept.": [
+        "be": "Усе фільтры рэгулярных выразаў будуць выдалены. Адзнака змененых паведамленняў застанецца.",
+        "es": "Se eliminarán todos los filtros de expresiones regulares. Se conservará la etiqueta de mensajes editados.",
+        "pt": "Todos os filtros de expressão regular serão removidos. A marca de mensagem editada será mantida.",
+        "uk": "Усі фільтри регулярних виразів буде видалено. Позначка зміненого повідомлення залишиться."
+    ],
+    "Cancel": [
+        "be": "Скасаваць",
+        "es": "Cancelar",
+        "pt": "Cancelar",
+        "uk": "Скасувати"
+    ],
+    "Clear all message filters": [
+        "be": "Ачысціць усе фільтры паведамленняў",
+        "es": "Borrar todos los filtros de mensajes",
+        "pt": "Limpar todos os filtros de mensagens",
+        "uk": "Очистити всі фільтри повідомлень"
+    ],
+    "Clear message filters?": [
+        "be": "Ачысціць фільтры паведамленняў?",
+        "es": "¿Borrar los filtros de mensajes?",
+        "pt": "Limpar os filtros de mensagens?",
+        "uk": "Очистити фільтри повідомлень?"
+    ],
+    "Close": [
+        "be": "Закрыць",
+        "es": "Cerrar",
+        "pt": "Fechar",
+        "uk": "Закрити"
+    ],
+    "Delete": [
+        "be": "Выдаліць",
+        "es": "Eliminar",
+        "pt": "Excluir",
+        "uk": "Видалити"
+    ],
+    "Edited": [
+        "be": "Зменена",
+        "es": "Editado",
+        "pt": "Editada",
+        "uk": "Змінено"
+    ],
+    "Enter a regular expression. Unsafe patterns are rejected.": [
+        "be": "Увядзіце рэгулярны выраз. Небяспечныя шаблоны адхіляюцца.",
+        "es": "Introduce una expresión regular. Se rechazan los patrones inseguros.",
+        "pt": "Insira uma expressão regular. Padrões inseguros são rejeitados.",
+        "uk": "Введіть регулярний вираз. Небезпечні шаблони відхиляються."
+    ],
+    "Filter not saved": [
+        "be": "Фільтр не захаваны",
+        "es": "Filtro no guardado",
+        "pt": "Filtro não salvo",
+        "uk": "Фільтр не збережено"
+    ],
+    "Label not saved": [
+        "be": "Адзнака не захавана",
+        "es": "Etiqueta no guardada",
+        "pt": "Marca não salva",
+        "uk": "Позначку не збережено"
+    ],
+    "Leave empty to use Telegram's localized label. The value is stored only on this device for this account.": [
+        "be": "Пакіньце поле пустым, каб выкарыстоўваць перакладзены тэкст Telegram. Значэнне захоўваецца толькі на гэтай прыладзе для гэтага акаўнта.",
+        "es": "Déjalo vacío para usar la etiqueta traducida de Telegram. El valor se guarda solo en este dispositivo y para esta cuenta.",
+        "pt": "Deixe vazio para usar o rótulo traduzido do Telegram. O valor fica salvo apenas neste dispositivo e nesta conta.",
+        "uk": "Залиште поле порожнім, щоб використовувати перекладений текст Telegram. Значення зберігається лише на цьому пристрої для цього облікового запису."
+    ],
+    "Local Premium changes interface limits on this device only. It does not grant Telegram Premium, billing benefits, or server authorization. Telegram may reject premium-only operations.": [
+        "be": "Лакальны Premium змяняе толькі абмежаванні інтэрфейсу на гэтай прыладзе. Ён не дае Telegram Premium, платных пераваг або серверных правоў. Telegram можа адхіляць Premium-аперацыі.",
+        "es": "El Premium local solo cambia los límites de la interfaz en este dispositivo. No concede Telegram Premium, ventajas de pago ni autorización del servidor. Telegram puede rechazar operaciones Premium.",
+        "pt": "O Premium local altera apenas os limites da interface neste dispositivo. Não concede Telegram Premium, benefícios pagos nem autorização do servidor. O Telegram pode rejeitar operações Premium.",
+        "uk": "Локальний Premium змінює лише обмеження інтерфейсу на цьому пристрої. Він не надає Telegram Premium, платних переваг або серверних прав. Telegram може відхиляти Premium-операції."
+    ],
+    "Mark not saved": [
+        "be": "Адзнака не захавана",
+        "es": "Marca no guardada",
+        "pt": "Marca não salva",
+        "uk": "Позначку не збережено"
+    ],
+    "No saved messages are available.": [
+        "be": "Захаваных паведамленняў няма.",
+        "es": "No hay mensajes guardados disponibles.",
+        "pt": "Não há mensagens salvas disponíveis.",
+        "uk": "Збережених повідомлень немає."
+    ],
+    "Regular expression": [
+        "be": "Рэгулярны выраз",
+        "es": "Expresión regular",
+        "pt": "Expressão regular",
+        "uk": "Регулярний вираз"
+    ],
+    "Save": [
+        "be": "Захаваць",
+        "es": "Guardar",
+        "pt": "Salvar",
+        "uk": "Зберегти"
+    ],
+    "Send archived messages": [
+        "be": "Адправіць архіваваныя паведамленні",
+        "es": "Enviar mensajes archivados",
+        "pt": "Enviar mensagens arquivadas",
+        "uk": "Надіслати архівовані повідомлення"
+    ],
+    "Share": [
+        "be": "Падзяліцца",
+        "es": "Compartir",
+        "pt": "Compartilhar",
+        "uk": "Поділитися"
+    ],
+    "Telegram default": [
+        "be": "Па змаўчанні Telegram",
+        "es": "Valor predeterminado de Telegram",
+        "pt": "Padrão do Telegram",
+        "uk": "За замовчуванням Telegram"
+    ],
+    "The label must be 32 characters or fewer.": [
+        "be": "Адзнака павінна змяшчаць не больш за 32 сімвалы.",
+        "es": "La etiqueta debe tener 32 caracteres o menos.",
+        "pt": "A marca deve ter no máximo 32 caracteres.",
+        "uk": "Позначка має містити не більше ніж 32 символи."
+    ],
+    "This expression is invalid, empty, or outside the supported safe subset.": [
+        "be": "Выраз памылковы, пусты або не ўваходзіць у падтрымліваемую бяспечную падмноства.",
+        "es": "La expresión es inválida, está vacía o queda fuera del subconjunto seguro admitido.",
+        "pt": "A expressão é inválida, está vazia ou fora do subconjunto seguro compatível.",
+        "uk": "Вираз неправильний, порожній або не входить до підтримуваної безпечної підмножини."
+    ],
+    "This local marker appears in the deleted-message archive. Leave empty to restore the default broom mark.": [
+        "be": "Гэтая лакальная адзнака паказваецца ў архіве выдаленых паведамленняў. Пакіньце поле пустым, каб вярнуць стандартную метку-венік.",
+        "es": "Esta marca local aparece en el archivo de mensajes eliminados. Déjala vacía para restaurar la escoba predeterminada.",
+        "pt": "Esta marca local aparece no arquivo de mensagens excluídas. Deixe vazia para restaurar a vassoura padrão.",
+        "uk": "Ця локальна позначка показується в архіві видалених повідомлень. Залиште поле порожнім, щоб відновити стандартну мітлу."
+    ],
+    "Use up to 8 characters on one line.": [
+        "be": "Выкарыстоўвайце да 8 сімвалаў у адным радку.",
+        "es": "Usa hasta 8 caracteres en una línea.",
+        "pt": "Use até 8 caracteres em uma linha.",
+        "uk": "Використовуйте до 8 символів в одному рядку."
+    ],
+    "Filter": [
+        "be": "Фільтр",
+        "es": "Filtro",
+        "pt": "Filtro",
+        "uk": "Фільтр"
+    ],
+    "These account-local settings control filtered messages, scheduled sending, online visibility, read receipts, typing indicators, sponsored-message visibility, and text revision history. History is local, limited to 20 text revisions per message and 30 days, and excludes Secret Chats, protected messages, and messages with TTL or ephemeral attributes. Hiding sponsored messages affects display on this device only. Paused read-state operations remain pending locally and resume when re-enabled. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds.": [
+        "be": "Гэтыя лакальныя налады кіруюць фільтрацыяй паведамленняў, адкладзенай адпраўкай, статусам анлайн, адзнакамі прачытання, індыкатарам набору, паказам спонсарскіх паведамленняў і гісторыяй правак. Гісторыя захоўваецца толькі на прыладзе, абмежавана 20 версіямі на паведамленне і 30 днямі; Secret Chats, абароненыя паведамленні і паведамленні з TTL або эфемернымі атрыбутамі выключаны. Схаванне спонсарскіх паведамленняў дзейнічае толькі на гэтай прыладзе. Прыпыненыя аперацыі прачытання застаюцца лакальна ў чарзе і працягваюцца пасля паўторнага ўключэння. Звычайныя паведамленні можна аўтаматычна адпраўляць праз запланаваную чаргу Telegram праз 11 секунд.",
+        "es": "Estos ajustes locales de la cuenta controlan el filtrado de mensajes, el envío programado, la visibilidad en línea, las confirmaciones de lectura, el indicador de escritura, los mensajes patrocinados y el historial de ediciones. El historial es local, admite hasta 20 versiones por mensaje y dura 30 días. Excluye chats secretos, mensajes protegidos y mensajes con TTL o atributos efímeros. Ocultar mensajes patrocinados solo afecta a este dispositivo. Las operaciones de lectura pausadas permanecen en la cola local y se reanudan al volver a activarlas. Los mensajes normales se envían automáticamente mediante la cola programada de Telegram tras 11 segundos.",
+        "pt": "Estas configurações locais da conta controlam a filtragem de mensagens, o envio agendado, a visibilidade online, as confirmações de leitura, o indicador de digitação, as mensagens patrocinadas e o histórico de edições. O histórico é local, limitado a 20 versões por mensagem e 30 dias. Chats Secretos, mensagens protegidas e mensagens com TTL ou atributos efêmeros são excluídos. Ocultar mensagens patrocinadas afeta apenas este dispositivo. Operações de leitura pausadas permanecem na fila local e são retomadas quando reativadas. Mensagens comuns são enviadas automaticamente pela fila agendada do Telegram após 11 segundos.",
+        "uk": "Ці локальні налаштування облікового запису керують фільтрацією повідомлень, відкладеним надсиланням, видимістю онлайн, сповіщеннями про прочитання, індикатором набору, спонсорованими повідомленнями та історією редагувань. Історія зберігається локально, містить до 20 версій повідомлення та зберігається 30 днів. Секретні чати, захищені повідомлення й повідомлення з TTL або тимчасовими атрибутами не включаються. Приховування спонсорованих повідомлень діє лише на цьому пристрої. Призупинені операції прочитання залишаються в локальній черзі та поновлюються після ввімкнення. Звичайні повідомлення автоматично надсилаються через чергу запланованих повідомлень Telegram через 11 секунд."
     ]
 ]
 
@@ -998,7 +1164,7 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
                 arguments.update { $0.localPremium = value }
             })
         case let .pattern(index, pattern):
-            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Filter \(index + 1)", "Фильтр \(index + 1)"), label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, title: "\(ayuGramFilterString("Filter", "Фильтр")) \(index + 1)", label: pattern, sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.editPattern(index)
             })
         case let .editedMessageLabel(value):

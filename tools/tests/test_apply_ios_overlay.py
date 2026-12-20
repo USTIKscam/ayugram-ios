@@ -1878,6 +1878,16 @@ def test_deleted_history_actions_have_be_es_pt_uk_translations():
             assert language in entry, f"Missing {language} translation for {english}"
 
 
+def test_all_ayu_filter_strings_have_be_es_pt_uk_translations():
+    screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    table = screen.split("private let ayuGramSettingsTranslations:", 1)[1].split("\n]\n", 1)[0]
+    keys = set(__import__("re").findall(r'ayuGramFilterString\("([^"\n]+)"', screen))
+    for english in keys:
+        entry = table.split(f'"{english}": [', 1)[1].split("\n    ],", 1)[0]
+        for language in ('"be":', '"es":', '"pt":', '"uk":'):
+            assert language in entry, f"Missing {language} translation for {english}"
+
+
 def test_archived_media_is_pruned_when_deleted_history_opens():
     screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
     clear_media = screen.split("func ayuGramClearArchivedMessageAttachments", 1)[1].split("func ayuGramPruneArchivedMessageAttachments", 1)[0]
