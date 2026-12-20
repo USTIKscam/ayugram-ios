@@ -634,3 +634,5 @@
 - 2026-12-20 04:45 MSK: Static source audit found exactly two `account.updateStatus` calls, both gated in `ManagedAccountPresence.updatePresence`, with account-scoped live settings refresh. Added a regression test. Runtime and compile verification pending.
 
 - 2026-12-20: Последний опубликованный simulator run `50513239411` завершился compile failure на старом commit до исправления Story Premium scopes. Текущие локальные правки после него не запускались. Исправлен source-level regression test для read-state/Ghost Mode; 180 Python tests и Android audit 33/53 проходят. `gh` в локальной среде отсутствует, поэтому новый Actions run отсюда не инициирован. Проверенного IPA текущего кода нет. В рабочем дереве сохранён пользовательский untracked `tools/ozon-cheapest.js`.
+
+- 2026-12-20: `Ayu-A18` теперь сохраняет авторскую атрибуцию при повторной отправке локального архива через отдельное сообщение с автором, исходным peer и timestamp. Оно не имитирует системный Telegram forward header. Source test и локальная suite проходят; Swift/Bazel compile и iPhone upload behavior не проверены.

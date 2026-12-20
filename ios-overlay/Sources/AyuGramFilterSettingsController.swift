@@ -236,8 +236,16 @@ private func ayuGramEnqueueArchivedMessages(records: [AyuGramDisplayedDeletedMes
     var groupingOffsets: [Int64: Int] = [:]
     for record in records {
         let paths = ayuGramArchivedMessageAttachmentPaths(accountPeerId: accountPeerId, messageId: record.messageId)
+        guard !record.text.isEmpty || !paths.isEmpty else { continue }
+        let timestamp = DateFormatter.localizedString(
+            from: Date(timeIntervalSince1970: TimeInterval(record.timestamp)),
+            dateStyle: .medium,
+            timeStyle: .short
+        )
+        let author = record.authorTitle.map { " · \($0)" } ?? ""
+        let sourceText = "\(ayuGramFilterString("Archived from", "Архивировано из")) \(record.peerTitle)\(author) · \(timestamp)"
+        messages.append(.message(text: sourceText, attributes: [], inlineStickers: [:], mediaReference: nil, threadId: threadId, replyToMessageId: nil, replyToStoryId: nil, localGroupingKey: nil, correlationId: nil, bubbleUpEmojiOrStickersets: []))
         if paths.isEmpty {
-            guard !record.text.isEmpty else { continue }
             var attributes: [MessageAttribute] = []
             if let entities = record.entities, !entities.isEmpty {
                 attributes.append(TextEntitiesMessageAttribute(entities: entities))

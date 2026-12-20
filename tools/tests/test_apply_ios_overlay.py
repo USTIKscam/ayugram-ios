@@ -1767,6 +1767,10 @@ def test_deleted_message_archive_supports_multi_selection_and_select_all():
     assert "makePeerSelectionController(PeerSelectionControllerParams" in screen
     assert "enqueueMessages(account: context.account, peerId: peer.id, messages: messages)" in screen
     assert "private func ayuGramEnqueueArchivedMessages(records:" in screen
+    enqueue = screen.split("private func ayuGramEnqueueArchivedMessages(records:", 1)[1].split("public final class AyuGramArchivedMessageTextController", 1)[0]
+    assert 'ayuGramFilterString("Archived from", "Архивировано из")' in enqueue
+    assert "record.peerTitle)\\(author) · \\(timestamp)" in enqueue
+    assert enqueue.index("messages.append(.message(text: sourceText") < enqueue.index("if paths.isEmpty")
     assert "LocalFileReferenceMediaResource(localFilePath: path, randomId: fileId)" in screen
     assert 'case "jpg", "jpeg": return "image/jpeg"' in screen
     assert 'case "mp4": return "video/mp4"' in screen
