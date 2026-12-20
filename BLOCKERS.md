@@ -630,3 +630,5 @@
 - 2026-12-20 01:37 UTC: Исправление двух Story scope errors проверено локально по исходному pinned Telegram source и idempotency-тестом. Предыдущий run всё ещё доказывает только старый compile failure; новый код пока не собран. Открыты device проверки и полноценная сборка.
 
 - 2026-12-20 04:40 MSK: `sendUploadProgress` call-path audit now covers both cloud `messages.setTyping` and Secret Chat `messages.setEncryptedTyping`; the only other direct call in `TypingDraftStop.swift` is the stop-draft action. Source test passes. Device/network behavior remains unverified.
+
+- 2026-12-20 04:45 MSK: Static source audit found exactly two `account.updateStatus` calls, both gated in `ManagedAccountPresence.updatePresence`, with account-scoped live settings refresh. Added a regression test. Runtime and compile verification pending.

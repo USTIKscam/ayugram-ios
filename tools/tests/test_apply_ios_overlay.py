@@ -2926,3 +2926,16 @@ def test_ghost_typing_gate_covers_cloud_and_secret_rpc_paths():
     stop_draft = _checkout_source("submodules/TelegramCore/Sources/State/TypingDraftStop.swift")
     assert "Api.functions.messages.setTyping" in stop_draft
     assert ".sendMessageStopDraftAction" in stop_draft
+
+def test_online_presence_gate_covers_the_account_status_rpc():
+    from tools.apply_ios_overlay import integrate_online_presence
+    source = _checkout_source("submodules/TelegramCore/Sources/State/ManagedAccountPresence.swift")
+    result = integrate_online_presence(source)
+    method = result[result.index("private func updatePresence(_ isOnline: Bool)") :]
+    gate = method.index("let shouldBeOnline = isOnline && ayuGramShouldSendOnlineStatus(accountPeerId: self.accountPeerId)")
+    online_rpc = method.index("Api.functions.account.updateStatus(offline: .boolFalse)")
+    offline_rpc = method.index("Api.functions.account.updateStatus(offline: .boolTrue)")
+    assert gate < online_rpc < offline_rpc
+    assert method.count("Api.functions.account.updateStatus(") == 2
+    assert "AyuGramLocalFilterConfigurationDidChange" in result
+    assert "self.updatePresence(self.currentShouldKeepOnlinePresence)" in result
