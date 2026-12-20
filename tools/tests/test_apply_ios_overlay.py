@@ -1616,7 +1616,7 @@ def test_postbox_allowlists_record_only_local_archive_files_and_are_idempotent()
     access = "# header\nsubmodules/TelegramUI/Sources/AppDelegate.swift\n"
     import_result, access_result = integrate_postbox_allowlists(importer, access)
     assert import_result.count("AyuGramFilterSettingsController.swift") == 1
-    assert import_result.count("ChatControllerAdminBanUsers.swift") == 1
+    assert "ChatControllerAdminBanUsers.swift" not in import_result
     assert import_result.count("ChatInterfaceStateContextMenus.swift") == 1
     assert access_result.count("AyuGramFilterSettingsController.swift") == 1
     assert access_result.count("ChatControllerAdminBanUsers.swift") == 1

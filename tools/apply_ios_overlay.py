@@ -5673,10 +5673,12 @@ def integrate_local_premium_settings_subscription(source: str) -> str:
 
 def integrate_postbox_allowlists(allowed_importers: str, allowed_access: str) -> tuple[str, str]:
     """Record the deliberate Postbox bridge needed by local message archive viewers/settings."""
-    archive_paths = (
+    importer_paths = (
         "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/AyuGramFilterSettingsController.swift",
-        "submodules/TelegramUI/Sources/ChatControllerAdminBanUsers.swift",
         "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift",
+    )
+    access_paths = importer_paths + (
+        "submodules/TelegramUI/Sources/ChatControllerAdminBanUsers.swift",
     )
 
     def add_sorted(source: str, paths: tuple[str, ...]) -> str:
@@ -5686,7 +5688,7 @@ def integrate_postbox_allowlists(allowed_importers: str, allowed_access: str) ->
         entries.update(paths)
         return "\n".join(comments + sorted(entries)) + "\n"
 
-    return add_sorted(allowed_importers, archive_paths), add_sorted(allowed_access, archive_paths)
+    return add_sorted(allowed_importers, importer_paths), add_sorted(allowed_access, access_paths)
 
 
 def integrate_postbox_client_visibility(build_file: str) -> str:
