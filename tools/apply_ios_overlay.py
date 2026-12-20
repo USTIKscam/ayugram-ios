@@ -5675,6 +5675,7 @@ def integrate_postbox_allowlists(allowed_importers: str, allowed_access: str) ->
     """Record the deliberate Postbox bridge needed by local message archive viewers/settings."""
     archive_paths = (
         "submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/AyuGramFilterSettingsController.swift",
+        "submodules/TelegramUI/Sources/ChatControllerAdminBanUsers.swift",
         "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift",
     )
 

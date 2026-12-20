@@ -638,3 +638,5 @@
 - 2026-12-20: `Ayu-A18` теперь сохраняет авторскую атрибуцию при повторной отправке локального архива через отдельное сообщение с автором, исходным peer и timestamp. Оно не имитирует системный Telegram forward header. Source test и локальная suite проходят; Swift/Bazel compile и iPhone upload behavior не проверены.
 
 - 2026-12-20: Локализация основных AyuGram-переключателей расширена на 12 записей для белорусского, испанского, португальского и украинского. Остальные строки и экранное переполнение на устройстве ещё не проверены. Swift/Bazel сборка не запускалась.
+
+- 2026-12-20 10:37 UTC: Simulator run `50614312132` reached Bazel but failed before compilation in PostboxImportCheck: `ChatControllerAdminBanUsers.swift` uses a transactional `account.postbox` bridge for the opt-in archive-before-delete flow and was missing from the explicit access allowlist. Overlay installer now registers that deliberate bridge and its idempotency test passes. Re-run pending on the corrected commit; no new IPA.
