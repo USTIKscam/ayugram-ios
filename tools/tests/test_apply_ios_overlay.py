@@ -2939,3 +2939,68 @@ def test_online_presence_gate_covers_the_account_status_rpc():
     assert method.count("Api.functions.account.updateStatus(") == 2
     assert "AyuGramLocalFilterConfigurationDidChange" in result
     assert "self.updatePresence(self.currentShouldKeepOnlinePresence)" in result
+
+
+def test_ghost_read_receipt_overlay_covers_all_registered_consumer_paths():
+    from tools.apply_ios_overlay import (
+        READ_CONSUMERS,
+        integrate_account_view_ghost_content_receipts,
+        integrate_ghost_content_receipt_consumers,
+        integrate_ghost_reaction_poll_receipts,
+        integrate_legacy_thread_read_gate,
+        integrate_mark_all_chats_ghost_reads,
+        integrate_mark_read_after_send,
+        integrate_read_consumer,
+        integrate_ghost_read_state,
+        integrate_ttl_secret_read_gate,
+    )
+    read_calls = {
+        READ_CONSUMERS[0][0]: (
+            "network.request(Api.functions.messages.readMessageContents(id: [id.id]))",
+            "network.request(Api.functions.channels.readMessageContents(channel: inputChannel, id: [id.id]))",
+        ),
+        READ_CONSUMERS[1][0]: (
+            "network.request(Api.functions.messages.readMessageContents(id: operation.messageIds.map { $0.id }))",
+            "network.request(Api.functions.channels.readMessageContents(channel: inputChannel, id: operation.messageIds.map { $0.id }))",
+        ),
+        READ_CONSUMERS[2][0]: (
+            "network.request(Api.functions.channels.readHistory(channel: inputChannel, maxId: Int32.max - 1))",
+            "network.request(Api.functions.messages.readHistory(peer: inputPeer, maxId: Int32.max - 1))",
+        ),
+    }
+    for path, account_expression in READ_CONSUMERS:
+        source = _checkout_source(str(path))
+        if path == READ_CONSUMERS[2][0]:
+            result = integrate_mark_all_chats_ghost_reads(source)
+            assert result.count("if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId)") >= 2
+        else:
+            result = integrate_read_consumer(source, account_expression, read_calls[path])
+            result = integrate_ghost_content_receipt_consumers(result, account_expression)
+            if path == READ_CONSUMERS[0][0]:
+                result = integrate_ghost_reaction_poll_receipts(result)
+                assert "if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId)" in result
+            assert "ayuGramReadReceiptRequest(accountPeerId:" in result
+
+    account_view = _checkout_source("submodules/TelegramCore/Sources/State/AccountViewTracker.swift")
+    guarded_account_view = integrate_account_view_ghost_content_receipts(account_view)
+    guard_index = guarded_account_view.index("if !ayuGramReadReceiptsEnabled(accountPeerId: account.peerId)")
+    assert guard_index < guarded_account_view.index("Api.functions.messages.readMessageContents")
+    assert guard_index < guarded_account_view.index("Api.functions.channels.readMessageContents")
+
+    legacy = integrate_ghost_read_state(_checkout_source("submodules/TelegramCore/Sources/State/SynchronizePeerReadState.swift"), core=False)
+    core = integrate_ghost_read_state(_checkout_source("submodules/TelegramCore/Sources/State/Core/SyncCoreReadStateExecutors.swift"), core=True)
+    assert "ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId)" in legacy
+    assert "markDialogUnread (Ghost Mode)" in legacy
+    assert "ayuGramReadReceiptsEnabled(accountPeerId: self.accountPeerId)" in core
+    assert "syncCoreLocalReadState(transaction: transaction, peerId: slot.peerId)" in core
+
+    thread_reads = integrate_legacy_thread_read_gate(_checkout_source("submodules/TelegramCore/Sources/State/PendingThreadReads.swift"))
+    assert "pushThreadReadEnabled" in thread_reads
+    assert "ayuGramReadReceiptsEnabled(accountPeerId: accountPeerId)" in thread_reads
+
+    pending = integrate_mark_read_after_send(_checkout_source("submodules/TelegramCore/Sources/State/PendingMessageManager.swift"))
+    assert "(settings.sendReadPackets ?? true) == false && (settings.markReadAfterSend ?? true)" in pending
+
+    consumed = integrate_ttl_secret_read_gate(_checkout_source("submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkMessageContentAsConsumedInteractively.swift"))
+    assert "ayuGramConsumeOneShotReadReceipt(accountPeerId: accountPeerId, messageId: messageId)" in consumed
+    assert "if allowSecretReadReceipt, let globallyUniqueId" in consumed

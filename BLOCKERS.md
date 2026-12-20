@@ -632,3 +632,5 @@
 - 2026-12-20 04:40 MSK: `sendUploadProgress` call-path audit now covers both cloud `messages.setTyping` and Secret Chat `messages.setEncryptedTyping`; the only other direct call in `TypingDraftStop.swift` is the stop-draft action. Source test passes. Device/network behavior remains unverified.
 
 - 2026-12-20 04:45 MSK: Static source audit found exactly two `account.updateStatus` calls, both gated in `ManagedAccountPresence.updatePresence`, with account-scoped live settings refresh. Added a regression test. Runtime and compile verification pending.
+
+- 2026-12-20: Последний опубликованный simulator run `50513239411` завершился compile failure на старом commit до исправления Story Premium scopes. Текущие локальные правки после него не запускались. Исправлен source-level regression test для read-state/Ghost Mode; 180 Python tests и Android audit 33/53 проходят. `gh` в локальной среде отсутствует, поэтому новый Actions run отсюда не инициирован. Проверенного IPA текущего кода нет. В рабочем дереве сохранён пользовательский untracked `tools/ozon-cheapest.js`.
