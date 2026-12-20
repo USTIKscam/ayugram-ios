@@ -1193,6 +1193,11 @@ private func ayuGramShouldMarkReadAfterSend(accountPeerId: PeerId) -> Bool {
 
 def integrate_message_text_history(source: str) -> str:
     """Store bounded prior text revisions for ordinary, non-expiring cloud messages."""
+    if "import SettingsModel\n" not in source:
+        if "import Postbox\n" in source:
+            source = source.replace("import Postbox\n", "import Postbox\nimport SettingsModel\n", 1)
+        else:
+            source = "import SettingsModel\n" + source
     source = source.replace(
         "(settings?.saveForBots == false && (message.author as? TelegramUser)?.botInfo != nil)",
         "(settings?.saveForBots == false && ayuGramDialogIsBot(message))",

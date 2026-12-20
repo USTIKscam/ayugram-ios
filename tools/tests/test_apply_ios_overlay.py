@@ -1889,6 +1889,7 @@ extension ReplayContext {
     assert "ayuGramDialogIsBot(message)" in result
     assert "message.peers[message.id.peerId] as? TelegramUser" in result
     assert "(message.author as? TelegramUser)?.botInfo != nil" not in result
+    assert "import SettingsModel\n" in result
     delete_function = result.split("func applyDeleteMessages(_ ids: [MessageId]) {", 1)[1].split("\n    func ", 1)[0]
     assert delete_function.index("ayuGramSaveDeletedMessageText(transaction: transaction") < delete_function.index("_internal_deleteMessages")
     assert "for id in transaction.messageIdsForGlobalIds(ids)" in result
