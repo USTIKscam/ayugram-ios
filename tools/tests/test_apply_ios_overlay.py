@@ -2930,6 +2930,7 @@ def test_local_premium_seeds_limits_for_new_account_contexts():
     source = _checkout_source("submodules/TelegramUI/Sources/SharedAccountContext.swift")
     result = integrate_local_premium_initial_account_limits(source)
     assert "account.peerId.toInt64()).load().localPremium" in result
+    assert "if user.isPremium || AyuGramLocalFilterStore(accountPeerId: primary.account.peerId.toInt64()).load().localPremium" in result
     assert integrate_local_premium_initial_account_limits(result) == result
 
 

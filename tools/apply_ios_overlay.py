@@ -3403,7 +3403,7 @@ def integrate_sponsored_ad_visibility(source: str) -> str:
 
 
 def integrate_local_premium_initial_account_limits(source: str) -> str:
-    """Seed newly added account contexts with their local Premium limits immediately."""
+    """Seed newly added account contexts and one-time account defaults with local Premium."""
     old = "                                    let isPremium = accountPeer?.isPremium ?? false\n"
     new = "                                    let isPremium = (accountPeer?.isPremium ?? false) || AyuGramLocalFilterStore(accountPeerId: account.peerId.toInt64()).load().localPremium\n"
     if new not in source:
@@ -3415,6 +3415,12 @@ def integrate_local_premium_initial_account_limits(source: str) -> str:
         if source.count(anchor) != 1:
             raise SystemExit("Could not find SharedAccountContext SettingsModel import point")
         source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+    old_default = "                if user.isPremium {\n                    let _ = updateMediaDownloadSettingsInteractively(accountManager: self.accountManager, { settings in\n"
+    new_default = "                if user.isPremium || AyuGramLocalFilterStore(accountPeerId: primary.account.peerId.toInt64()).load().localPremium {\n                    let _ = updateMediaDownloadSettingsInteractively(accountManager: self.accountManager, { settings in\n"
+    if new_default not in source:
+        if source.count(old_default) != 1:
+            raise SystemExit("Could not find unique one-time Premium media preference default")
+        source = source.replace(old_default, new_default, 1)
     return source
 
 
