@@ -1817,6 +1817,7 @@ def test_ayu_settings_localize_android_feature_labels_for_supported_languages():
         assert language in screen
     for english in (
         '"Ghost Mode": [',
+        '"Archived from": [',
         '"Automatically schedule messages": [',
         '"Case-insensitive matching": [',
         '"Filter messages in chats": [',

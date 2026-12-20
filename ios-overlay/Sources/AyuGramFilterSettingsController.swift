@@ -144,6 +144,12 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
         "pt": "Salvar mídia",
         "uk": "Зберігати медіа"
     ],
+    "Archived from": [
+        "be": "Архівавана з",
+        "es": "Archivado desde",
+        "pt": "Arquivado de",
+        "uk": "Заархівовано з"
+    ],
     "Local Premium limits": [
         "be": "Лакальны Telegram Premium",
         "es": "Telegram Premium local",
