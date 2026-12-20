@@ -1815,10 +1815,22 @@ def test_ayu_settings_localize_android_feature_labels_for_supported_languages():
         assert language in screen
     for english in (
         '"Ghost Mode": [',
+        '"Automatically schedule messages": [',
+        '"Case-insensitive matching": [',
+        '"Filter messages in chats": [',
+        '"Send read receipts": [',
+        '"Show online status": [',
+        '"Send typing status": [',
         '"Save message text revisions": [',
         '"Save bot message revisions": [',
         '"Save deleted message text": [',
+        '"Hide sponsored messages in chats": [',
         '"Local Premium limits": [',
+        '"Media in private chats": [',
+        '"Media in public channels": [',
+        '"Media in private channels": [',
+        '"Media in public groups": [',
+        '"Media in private groups": [',
         '"Add regular expression": [',
     ):
         assert english in screen

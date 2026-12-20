@@ -26,6 +26,78 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
         "pt": "Modo fantasma",
         "uk": "Режим привида"
     ],
+    "Automatically schedule messages": [
+        "be": "Аўтаматычна адкладаць паведамленні",
+        "es": "Programar mensajes automáticamente",
+        "pt": "Agendar mensagens automaticamente",
+        "uk": "Автоматично планувати повідомлення"
+    ],
+    "Case-insensitive matching": [
+        "be": "Не ўлічваць рэгістр",
+        "es": "Ignorar mayúsculas y minúsculas",
+        "pt": "Ignorar maiúsculas e minúsculas",
+        "uk": "Не враховувати регістр"
+    ],
+    "Filter messages in chats": [
+        "be": "Фільтраваць паведамленні ў чатах",
+        "es": "Filtrar mensajes en chats",
+        "pt": "Filtrar mensagens nos chats",
+        "uk": "Фільтрувати повідомлення в чатах"
+    ],
+    "Send read receipts": [
+        "be": "Адпраўляць адзнакі прачытання",
+        "es": "Enviar confirmaciones de lectura",
+        "pt": "Enviar confirmações de leitura",
+        "uk": "Надсилати сповіщення про прочитання"
+    ],
+    "Show online status": [
+        "be": "Паказваць статус анлайн",
+        "es": "Mostrar estado en línea",
+        "pt": "Mostrar status online",
+        "uk": "Показувати статус онлайн"
+    ],
+    "Send typing status": [
+        "be": "Адпраўляць статус набору",
+        "es": "Enviar estado de escritura",
+        "pt": "Enviar status de digitação",
+        "uk": "Надсилати статус набору тексту"
+    ],
+    "Hide sponsored messages in chats": [
+        "be": "Хаваць спонсарскія паведамленні ў чатах",
+        "es": "Ocultar mensajes patrocinados en chats",
+        "pt": "Ocultar mensagens patrocinadas nos chats",
+        "uk": "Приховувати спонсорські повідомлення в чатах"
+    ],
+    "Media in private chats": [
+        "be": "Медыя з прыватных чатаў",
+        "es": "Contenido multimedia de chats privados",
+        "pt": "Mídia de conversas privadas",
+        "uk": "Медіа з приватних чатів"
+    ],
+    "Media in public channels": [
+        "be": "Медыя з публічных каналаў",
+        "es": "Contenido multimedia de canales públicos",
+        "pt": "Mídia de canais públicos",
+        "uk": "Медіа з публічних каналів"
+    ],
+    "Media in private channels": [
+        "be": "Медыя з прыватных каналаў",
+        "es": "Contenido multimedia de canales privados",
+        "pt": "Mídia de canais privados",
+        "uk": "Медіа з приватних каналів"
+    ],
+    "Media in public groups": [
+        "be": "Медыя з публічных груп",
+        "es": "Contenido multimedia de grupos públicos",
+        "pt": "Mídia de grupos públicos",
+        "uk": "Медіа з публічних груп"
+    ],
+    "Media in private groups": [
+        "be": "Медыя з прыватных груп",
+        "es": "Contenido multimedia de grupos privados",
+        "pt": "Mídia de grupos privados",
+        "uk": "Медіа з приватних груп"
+    ],
     "Show Ghost Mode quick action (long-press Edit)": [
         "be": "Перамыкач рэжыму адлюстравання прывіда",
         "es": "Mostrar interruptor del modo fantasma",
