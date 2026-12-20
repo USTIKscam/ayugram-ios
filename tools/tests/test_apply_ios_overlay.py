@@ -2883,3 +2883,30 @@ def test_local_premium_unlocks_recurring_scheduled_messages():
     assert "isLocked: !(component.context.isPremium || self.ayuGramLocalPremium)" in result
     assert "if component.context.isPremium || self.ayuGramLocalPremium" in result
     assert integrate_local_premium_schedule_repeat(result) == result
+
+def test_delete_confirmation_archive_checkbox_is_opt_in_and_runs_before_delete():
+    from tools.apply_ios_overlay import integrate_delete_confirmation_archive_checkbox
+    source = _checkout_source("submodules/TelegramUI/Sources/ChatControllerAdminBanUsers.swift")
+    result = integrate_delete_confirmation_archive_checkbox(source)
+    assert "import SettingsModel\n" in result
+    assert "ayuGramArchiveCandidateIds == messageIds" in result
+    assert "!message.isCopyProtected()" in result
+    assert "AutoremoveTimeoutMessageAttribute" in result
+    assert 'id: "ayuGramArchiveMessages"' in result
+    assert "initialValue: false" in result
+    assert "deleteWithOptionalAyuGramArchive(true, ayuGramArchiveCheckState.value)" in result
+    assert "deleteWithOptionalAyuGramArchive(unsendPersonalMessagesState.value, ayuGramArchiveCheckState.value)" in result
+    assert result.index("ayuGramArchiveMessageForUserAction(transaction:") < result.index("}.start(next: { _ in finishDelete() })")
+    assert integrate_delete_confirmation_archive_checkbox(result) == result
+
+def test_local_premium_story_context_menu_scopes_compile_variables_per_method():
+    from tools.apply_ios_overlay import integrate_local_premium_story_context_menu
+    source = _checkout_source("submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerComponent.swift")
+    result = integrate_local_premium_story_context_menu(source)
+    my_start = result.index("private func performMyMoreAction")
+    other_start = result.index("private func performOtherMoreAction", my_start)
+    my_menu = result[my_start:other_start]
+    other_menu = result[other_start:]
+    assert my_menu.count("let isAccountPremium = component.context.isPremium || AyuGramLocalFilterStore") == 1
+    assert "let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore" in other_menu
+    assert integrate_local_premium_story_context_menu(result) == result

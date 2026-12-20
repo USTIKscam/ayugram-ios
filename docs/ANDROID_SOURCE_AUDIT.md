@@ -69,7 +69,7 @@ A source sweep beyond the README found `AyuForwarder`, called from Android `Send
 
 ## Additional Android call path: explicit local archive before deletion
 
-`AlertsCreator` adds the `DeleteKeepLocally` choice to Android's delete confirmation and calls `AyuMessagesController.onMessageDeleted` before removing selected records. The iOS adaptation adds a context-menu action for eligible ordinary cloud messages. It writes the archive record and already-cached attachments through the same bounded archive implementation, after which the normal delete action remains available. This is an archive-first menu action rather than an inline deletion checkbox. Secret, TTL, ephemeral, and copy-protected content remains excluded. Swift/Bazel and device interaction are not yet verified.
+`AlertsCreator` adds the `DeleteKeepLocally` choice to Android's delete confirmation and calls `AyuMessagesController.onMessageDeleted` before removing selected records. iOS retains its direct archive-and-delete context-menu action and now adds an opt-in checkbox to Telegram's native delete confirmation when every selected message is eligible ordinary cloud content. The checked path writes archive records and already-cached attachments transactionally before continuing Telegram's normal deletion flow. Secret, TTL, ephemeral, and copy-protected messages are excluded, and mixed eligible/ineligible selections do not expose the checkbox. Swift/Bazel and device interaction are not yet verified.
 
 ## Additional local Premium call sites
 

@@ -2107,6 +2107,95 @@ def integrate_manual_message_archive_action(source: str) -> str:
     return source.replace(anchor, action + anchor, 1)
 
 
+
+def integrate_delete_confirmation_archive_checkbox(source: str) -> str:
+    """Offer opt-in local archiving in Telegram's native delete confirmation."""
+    if "import SettingsModel\n" not in source:
+        anchor = "import AlertCheckComponent\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique delete-confirmation SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
+
+    marker = "            var displayUnsendPersonalMessagesCheck = false\n"
+    injected = "\n".join([
+        "            var displayUnsendPersonalMessagesCheck = false",
+        "            let ayuGramArchiveCheckState = AlertCheckComponent.ExternalState()",
+        "            let ayuGramArchiveCandidateIds = Set(messages.values.compactMap { $0 }.filter { message in",
+        "                message.id.namespace == Namespaces.Message.Cloud &&",
+        "                (message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel) &&",
+        "                !self.chatPresentationInterfaceState.copyProtectionEnabled && !message.isCopyProtected() &&",
+        "                !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute })",
+        "            }.map(\\.id))",
+        "            let ayuGramArchiveCheckEnabled = AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().saveDeletedMessages && !messageIds.isEmpty && ayuGramArchiveCandidateIds == messageIds",
+        "            let deleteWithOptionalAyuGramArchive: (Bool, Bool) -> Void = { [weak self] deleteGlobally, archiveLocally in",
+        "                guard let self else { return }",
+        "                let finishDelete = {",
+        "                    self.updateChatPresentationInterfaceState(animated: true, interactive: true, { $0.updatedInterfaceState { $0.withoutSelectionState() } })",
+        "                    self.beginDeleteMessagesWithUndo(messageIds: messageIds, type: deleteGlobally ? .forEveryone : .forLocalPeer)",
+        "                }",
+        "                if archiveLocally && ayuGramArchiveCheckEnabled {",
+        "                    let _ = self.context.account.postbox.transaction { transaction in",
+        "                        for messageId in ayuGramArchiveCandidateIds {",
+        "                            ayuGramArchiveMessageForUserAction(transaction: transaction, mediaBox: self.context.account.postbox.mediaBox, accountPeerId: self.context.account.peerId, messageId: messageId)",
+        "                        }",
+        "                    }.start(next: { _ in finishDelete() })",
+        "                } else { finishDelete() }",
+        "            }",
+        ""
+    ])
+    if "ayuGramArchiveCheckEnabled" not in source:
+        if source.count(marker) != 1:
+            raise SystemExit("Could not find unique delete-confirmation archive checkbox insertion point")
+        source = source.replace(marker, injected, 1)
+
+    global_start = source.find("                alertActions.append(AlertScreen.Action(title: globalTitle")
+    local_start = source.find("                alertActions.append(AlertScreen.Action(title: localOptionText")
+    if global_start < 0 or local_start < 0:
+        raise SystemExit("Could not find delete confirmation alert actions")
+    global_end = source.find("\n                }))", global_start)
+    local_end = source.find("\n                }))", local_start)
+    if global_end < 0 or local_end < 0:
+        raise SystemExit("Could not find end of delete confirmation alert actions")
+    global_block = source[global_start:global_end]
+    local_block = source[local_start:local_end]
+    global_call = "strongSelf.beginDeleteMessagesWithUndo(messageIds: messageIds, type: .forEveryone)"
+    local_call = "strongSelf.beginDeleteMessagesWithUndo(messageIds: messageIds, type: unsendPersonalMessagesState.value ? .forEveryone : .forLocalPeer)"
+    if global_call in global_block:
+        source = source[:global_start] + global_block.replace(global_call, "deleteWithOptionalAyuGramArchive(true, ayuGramArchiveCheckState.value)", 1) + source[global_end:]
+    if local_call in local_block:
+        # Recompute after the first replacement shifted source indices.
+        local_start = source.find("                alertActions.append(AlertScreen.Action(title: localOptionText")
+        local_end = source.find("\n                }))", local_start)
+        local_block = source[local_start:local_end]
+        source = source[:local_start] + local_block.replace(local_call, "deleteWithOptionalAyuGramArchive(unsendPersonalMessagesState.value, ayuGramArchiveCheckState.value)", 1) + source[local_end:]
+
+    checkbox_anchor = """                if displayUnsendPersonalMessagesCheck {
+                    alertContent.append(AnyComponentWithIdentity(
+"""
+    checkbox = """                if ayuGramArchiveCheckEnabled {
+                    let archiveTitle: String
+                    switch Locale.preferredLanguages.first?.split(separator: "-").first.map(String.init) {
+                    case "ru": archiveTitle = "Сохранить удаляемые сообщения в истории AyuGram"
+                    case "be": archiveTitle = "Захоўваць выдаленыя паведамленні ў гісторыі AyuGram"
+                    case "es": archiveTitle = "Guardar mensajes eliminados en el historial de AyuGram"
+                    case "pt": archiveTitle = "Salvar mensagens excluídas no histórico do AyuGram"
+                    case "uk": archiveTitle = "Зберігати видалені повідомлення в історії AyuGram"
+                    default: archiveTitle = "Save deleted messages in AyuGram history"
+                    }
+                    alertContent.append(AnyComponentWithIdentity(
+                        id: "ayuGramArchiveMessages",
+                        component: AnyComponent(
+                            AlertCheckComponent(title: archiveTitle, initialValue: false, externalState: ayuGramArchiveCheckState)
+                        )
+                    ))
+                }
+"""
+    if 'id: "ayuGramArchiveMessages"' not in source:
+        if source.count(checkbox_anchor) != 1:
+            raise SystemExit("Could not find unique delete-confirmation checkbox render point")
+        source = source.replace(checkbox_anchor, checkbox + checkbox_anchor, 1)
+    return source
+
 def integrate_peer_info_settings_dependencies(source: str) -> str:
     """Keep direct Bazel dependencies aligned with AyuGram settings imports."""
     dependencies = (
@@ -4692,26 +4781,58 @@ def integrate_local_premium_qr_emoji_tab(source: str) -> str:
 
 
 def integrate_local_premium_story_context_menu(source: str) -> str:
-    """Use viewer account-local Premium for story stealth, HD, and save context actions."""
-    anchor = "                guard case let .user(accountUser) = accountPeer else {\n                    return\n                }\n"
-    local_value = "                let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium\n"
-    if local_value not in source:
-        if source.count("accountUser.isPremium") != 8:
+    """Use the viewing account's Premium state in each story context-menu scope."""
+    previous = "isAccountPremium = user.isPremium || (user.id == context.account.peerId && (context.isPremium || localPremium))"
+    if "accountUser.isPremium" in source:
+        count = source.count("accountUser.isPremium")
+        if count == 8:
+            source = source.replace("accountUser.isPremium", "isAccountPremium")
+        elif not (count == 1 and "let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore" in source):
             raise SystemExit("Could not find all eight story context-menu account Premium uses")
-        source = source.replace("accountUser.isPremium", "isAccountPremium")
-        if source.count(anchor) != 1:
-            raise SystemExit("Could not find StoryItemSetContainerComponent account-peer Premium insertion point")
-        source = source.replace(anchor, anchor + local_value, 1)
-    elif source.count("isAccountPremium") < 9:
-        raise SystemExit("Story context-menu account Premium integration was incomplete")
-    old_messaging_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging {"
-    previous_messaging_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging && !component.context.isPremium {"
-    local_messaging_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging && !(component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium) {"
-    if local_messaging_gate not in source:
-        if source.count(previous_messaging_gate) == 1:
-            source = source.replace(previous_messaging_gate, local_messaging_gate, 1)
-        elif source.count(old_messaging_gate) == 1:
-            source = source.replace(old_messaging_gate, local_messaging_gate, 1)
+
+    if source.count("isAccountPremium") < 8 and previous not in source:
+        raise SystemExit("Story context-menu Premium integration was incomplete")
+
+    my_start = source.find("private func performMyMoreAction")
+    other_start = source.find("private func performOtherMoreAction", my_start if my_start >= 0 else 0)
+    if my_start >= 0 and other_start >= 0:
+        my_segment = source[my_start:other_start]
+        my_value = "                        let isAccountPremium = component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium\n"
+        my_anchor = "                    if case let .user(accountUser) = component.slice.effectivePeer, !isLiveStream {\n"
+        if my_value not in my_segment:
+            if my_segment.count(my_anchor) != 1:
+                raise SystemExit("Could not find unique performMyMoreAction Premium scope")
+            my_segment = my_segment.replace(my_anchor, my_anchor + my_value, 1)
+        source = source[:my_start] + my_segment + source[other_start:]
+
+        other_start = source.find("private func performOtherMoreAction", my_start)
+        other_segment = source[other_start:]
+        other_value = "                let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium\n"
+        other_anchor = "                guard case let .user(accountUser) = accountPeer else {\n                    return\n                }\n"
+        if other_value not in other_segment:
+            if other_segment.count(other_anchor) != 1:
+                raise SystemExit("Could not find unique performOtherMoreAction Premium scope")
+            other_segment = other_segment.replace(other_anchor, other_anchor + other_value, 1)
+        source = source[:other_start] + other_segment
+    elif my_start < 0 and other_start < 0:
+        # Keep small focused fixtures and older overlay migrations testable.
+        legacy_value = "                let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium\n"
+        legacy_anchor = "                guard case let .user(accountUser) = accountPeer else {\n                    return\n                }\n"
+        if legacy_value not in source and source.count(legacy_anchor) == 1:
+            source = source.replace(legacy_anchor, legacy_anchor + legacy_value, 1)
+    else:
+        raise SystemExit("Could not identify both story context-menu Premium scopes")
+    if source.count("isAccountPremium") < 9 and previous not in source:
+        raise SystemExit("Story context-menu Premium integration was incomplete")
+
+    messaging_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging && !(component.context.isPremium || AyuGramLocalFilterStore(accountPeerId: component.context.account.peerId.toInt64()).load().localPremium) {"
+    previous_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging && !component.context.isPremium {"
+    old_gate = "} else if component.slice.additionalPeerData.isPremiumRequiredForMessaging {"
+    if messaging_gate not in source:
+        if source.count(previous_gate) == 1:
+            source = source.replace(previous_gate, messaging_gate, 1)
+        elif source.count(old_gate) == 1:
+            source = source.replace(old_gate, messaging_gate, 1)
         else:
             raise SystemExit("Could not find unique story Premium-required messaging placeholder gate")
     if "import SettingsModel\n" not in source:
@@ -6822,6 +6943,9 @@ def main() -> int:
     context_menu_text = integrate_local_premium_chat_ui_gates(context_menu_text)
     context_menu_text = integrate_local_premium_message_action_limits(context_menu_text)
     context_menu_path.write_text(context_menu_text, encoding="utf-8", newline="\n")
+    delete_confirmation_path = checkout / "submodules/TelegramUI/Sources/ChatControllerAdminBanUsers.swift"
+    delete_confirmation_text = integrate_delete_confirmation_archive_checkbox(delete_confirmation_path.read_text(encoding="utf-8"))
+    delete_confirmation_path.write_text(delete_confirmation_text, encoding="utf-8", newline="\n")
     reaction_context_menu_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift"
     reaction_context_menu_text = integrate_local_premium_reaction_context_menu(reaction_context_menu_path.read_text(encoding="utf-8"))
     reaction_context_menu_path.write_text(reaction_context_menu_text, encoding="utf-8", newline="\n")

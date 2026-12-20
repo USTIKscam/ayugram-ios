@@ -620,3 +620,11 @@
 - 2026-12-19: Пinned-source audit подтвердил optional `Int64` размер ресурса; ноль теперь допускается как неизвестная предварительная оценка, итоговые нулевые или чрезмерно большие данные всё ещё отклоняются. 169 tests and source overlay checks pass. Bazel workflow остаётся in progress; device build и IPA отсутствуют.
 
 - 2026-12-19 17:09 UTC: Исправлено покрытие `saveMedia` для cached preview image/file внутри `TelegramMediaWebpage`; раньше учитывались только прямые TelegramMediaImage/File. Сетевой fetch не добавлялся; существующие scope, TTL/Secret/protected exclusions и byte limits сохранены. 169 tests, overlay/idempotency and audit checks pass; build/device verification remain pending.
+
+- 2026-12-19 17:31 UTC: Активный simulator run `50513239411` всё ещё выполняет Bazel job `155861976315`; API шагов показывает прогресс только до `Build simulator baseline`, а запрос логов возвращает `BlobNotFound`. Текущие локальные тесты проходят (175), но они не доказывают Swift/Bazel сборку. Проверенный IPA отсутствует. Device IPA workflow ещё не стартовал.
+
+- 2026-12-19 17:36 UTC: `Ayu-A19` расширен checkbox-адаптацией в штатном iOS подтверждении удаления. Изменение пока source-tested, но не собрано и не проверено на iPhone. Предыдущий simulator run `50513239411` всё ещё выполняет Bazel job `155861976315`; его логи недоступны (`BlobNotFound`), а run не включает новый checkbox-код.
+
+- 2026-12-20 01:36 UTC: Первый полный simulator Bazel run `50513239411` завершился failure после 14,290/14,792 действий с двумя одинаковыми scope errors `isAccountPremium` в Story контекстном меню. Исправление внесено в source overlay и локально source-tested (177 tests, Android audit 33/53, force-reapply и diff-check pass). Нужен следующий сборочный проход после окончания портирования. IPA отсутствует.
+
+- 2026-12-20 01:37 UTC: Исправление двух Story scope errors проверено локально по исходному pinned Telegram source и idempotency-тестом. Предыдущий run всё ещё доказывает только старый compile failure; новый код пока не собран. Открыты device проверки и полноценная сборка.
