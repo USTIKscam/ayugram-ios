@@ -651,3 +651,5 @@
 - 2026-12-20 10:50 UTC: Latest simulator run `50615399497` is actively building the release simulator target after all overlay/Postbox checks passed. Model workflow `50615399483` succeeded. Bazel compile has not reached a terminal result; wait for its logs before diagnosing. No device build or IPA yet.
 
 - 2026-12-20 11:58 UTC: Live job API still reports run `50615399497` in progress. Latest downloadable Bazel tail (11:51 UTC) shows 8,274/14,792 actions, no visible error, then no newer published logs for about seven minutes. Not classified as terminal while GitHub still reports `in_progress`; check same run again for newer output or terminal conclusion.
+
+- 2026-12-20: Повторная проверка: simulator run `50640393558` всё ещё выполняет Bazel job `156259051359`; подготовительные шаги успешны, логи возвращают `BlobNotFound`, артефактов пока нет. Через авторизованный GitHub браузер запрошен device run `50641829456` на ветке `main`; GitHub показал `Workflow run was successfully requested`, run в очереди. `xcode-27` подтверждён как стандартный M1 macOS runner, бесплатный для публичного репозитория. До завершения device workflow проверенного IPA нет.
