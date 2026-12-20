@@ -642,3 +642,5 @@
 - 2026-12-20 10:37 UTC: Simulator run `50614312132` reached Bazel but failed before compilation in PostboxImportCheck: `ChatControllerAdminBanUsers.swift` uses a transactional `account.postbox` bridge for the opt-in archive-before-delete flow and was missing from the explicit access allowlist. Overlay installer now registers that deliberate bridge and its idempotency test passes. Re-run pending on the corrected commit; no new IPA.
 
 - 2026-12-20 10:46 UTC: Run `50614893935` failed one stage later than the previous run. `ChatControllerAdminBanUsers.swift` requires a deliberate Postbox access exception, but must not be listed as a Postbox importer because its imports do not include Postbox. Overlay generation and test now distinguish the lists. Third run pending.
+
+- 2026-12-20 10:50 UTC: Latest simulator run `50615399497` is actively building the release simulator target after all overlay/Postbox checks passed. Model workflow `50615399483` succeeded. Bazel compile has not reached a terminal result; wait for its logs before diagnosing. No device build or IPA yet.
