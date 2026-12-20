@@ -2910,3 +2910,19 @@ def test_local_premium_story_context_menu_scopes_compile_variables_per_method():
     assert my_menu.count("let isAccountPremium = component.context.isPremium || AyuGramLocalFilterStore") == 1
     assert "let isAccountPremium = accountUser.isPremium || AyuGramLocalFilterStore" in other_menu
     assert integrate_local_premium_story_context_menu(result) == result
+
+def test_ghost_typing_gate_covers_cloud_and_secret_rpc_paths():
+    from tools.apply_ios_overlay import integrate_ghost_typing
+    source = _checkout_source("submodules/TelegramCore/Sources/State/ManagedLocalInputActivities.swift")
+    result = integrate_ghost_typing(source)
+    request_start = result.index("private func requestActivity(")
+    request = result[request_start:]
+    gate = request.index("guard ayuGramShouldSendTyping(accountPeerId: accountPeerId) else {")
+    cloud_rpc = request.index("Api.functions.messages.setTyping(")
+    encrypted_rpc = request.index("Api.functions.messages.setEncryptedTyping(")
+    assert gate < cloud_rpc and gate < encrypted_rpc
+    assert request.count("Api.functions.messages.setTyping(") == 1
+    assert request.count("Api.functions.messages.setEncryptedTyping(") == 1
+    stop_draft = _checkout_source("submodules/TelegramCore/Sources/State/TypingDraftStop.swift")
+    assert "Api.functions.messages.setTyping" in stop_draft
+    assert ".sendMessageStopDraftAction" in stop_draft

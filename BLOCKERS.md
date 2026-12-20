@@ -628,3 +628,5 @@
 - 2026-12-20 01:36 UTC: Первый полный simulator Bazel run `50513239411` завершился failure после 14,290/14,792 действий с двумя одинаковыми scope errors `isAccountPremium` в Story контекстном меню. Исправление внесено в source overlay и локально source-tested (177 tests, Android audit 33/53, force-reapply и diff-check pass). Нужен следующий сборочный проход после окончания портирования. IPA отсутствует.
 
 - 2026-12-20 01:37 UTC: Исправление двух Story scope errors проверено локально по исходному pinned Telegram source и idempotency-тестом. Предыдущий run всё ещё доказывает только старый compile failure; новый код пока не собран. Открыты device проверки и полноценная сборка.
+
+- 2026-12-20 04:40 MSK: `sendUploadProgress` call-path audit now covers both cloud `messages.setTyping` and Secret Chat `messages.setEncryptedTyping`; the only other direct call in `TypingDraftStop.swift` is the stop-draft action. Source test passes. Device/network behavior remains unverified.
