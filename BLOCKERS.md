@@ -700,3 +700,5 @@
 - 2026-12-22 22:58 UTC: Two Simulator runs remain in progress. Old run #62 occupies a named hosted runner; its last available Bazel line was 11,537/14,792 at 22:14 UTC. Current #66 has a stale visible tail at 3,690/14,792 and its job-log API returns 404. Device #14 and model tests are queued. Runner capacity pressure is likely, but not confirmed by the API. No artifacts; no workflow was cancelled.
 
 - 2026-12-22: AyuSync теперь PARTIAL: доступен только зашифрованный ручной snapshot import/export для cloud read states. Backend/автоматическая REST-WebSocket синхронизация по-прежнему недоступна и не проверялась. Код требует Swift/Bazel compile и ручного теста на двух устройствах.
+
+- 2026-12-21 23:09 UTC: Device workflow #15 (00b3f0) стартовал после завершения устаревшего #14. Runner preflight passed, checkout upstream in progress. IPA build/encryption/upload pending; job-log endpoint пока 404. Simulator #67 active, model tests #108 passed.
