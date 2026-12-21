@@ -1327,10 +1327,13 @@ def test_local_premium_story_context_menu_stealth_hq_and_save():
 
 def test_local_premium_bypasses_contact_restriction_composer_panel():
     from tools.apply_ios_overlay import integrate_local_premium_contact_input_panel
-    source = "if chatPresentationInterfaceState.isPremiumRequiredForMessaging {\n"
+    source = "import AccountContext\nif chatPresentationInterfaceState.isPremiumRequiredForMessaging {\n"
     result = integrate_local_premium_contact_input_panel(source)
-    assert "isPremiumRequiredForMessaging && !chatPresentationInterfaceState.isPremium" in result
+    assert "import SettingsModel\n" in result
+    assert "isPremiumRequiredForMessaging && !(chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium)" in result
     assert integrate_local_premium_contact_input_panel(result) == result
+    previous_source = source.replace("if chatPresentationInterfaceState.isPremiumRequiredForMessaging {", "if chatPresentationInterfaceState.isPremiumRequiredForMessaging && !chatPresentationInterfaceState.isPremium {")
+    assert integrate_local_premium_contact_input_panel(previous_source) == result
 
 
 def test_local_premium_similar_channels_expansion():

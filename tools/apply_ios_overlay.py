@@ -5134,11 +5134,18 @@ def integrate_local_premium_story_context_menu(source: str) -> str:
 def integrate_local_premium_contact_input_panel(source: str) -> str:
     """Hide Telegram's Premium-required composer panel for account-local Premium."""
     old = "if chatPresentationInterfaceState.isPremiumRequiredForMessaging {"
-    new = "if chatPresentationInterfaceState.isPremiumRequiredForMessaging && !chatPresentationInterfaceState.isPremium {"
+    old_server_gate = "if chatPresentationInterfaceState.isPremiumRequiredForMessaging && !chatPresentationInterfaceState.isPremium {"
+    new = "if chatPresentationInterfaceState.isPremiumRequiredForMessaging && !(chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium) {"
     if new not in source:
-        if source.count(old) != 1:
+        legacy = [candidate for candidate in (old, old_server_gate) if source.count(candidate) == 1]
+        if len(legacy) != 1 or any(source.count(candidate) > 1 for candidate in (old, old_server_gate)):
             raise SystemExit("Could not find unique Premium-required chat input panel gate")
-        source = source.replace(old, new, 1)
+        source = source.replace(legacy[0], new, 1)
+    if "import SettingsModel\n" not in source:
+        anchor = "import AccountContext\n"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find chat input panel SettingsModel import point")
+        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
     return source
 
 
