@@ -667,3 +667,17 @@
 - 2026-12-20: Последние локальные исправления и переводы опубликованы в `main` (`dc65a4d`). Активная сборка `50641829456` использует предыдущий SHA `1fd41d8`, поэтому её IPA, если сборка пройдёт, будет устаревшей относительно текущей ветки. После завершения потребуется новая device build на текущем HEAD, затем AltStore install/launch verification.
 - 2026-12-20: В локальном Premium найден ещё один presentation-only путь `SharedAccountContext.performAccountSettingsImportIfNecessary`, который по серверному `user.isPremium` выставлял Premium default loopEmoji и игнорировал localPremium. Исправлен в source overlay; серверное право на отправку/платные RPC не меняется. Остались другие Premium UI consumers в матрице, полная компиляция и проверка на устройстве.
 - 2026-12-20: Device run `50641829456` завершился после 7,193 секунд. Ошибка точная: Swift `expected pattern` в `ChatListV2ScreenFolderMenus.swift:112`, вызвана malformed `combineLatest` в local Premium patcher. Исправление проверено полным suite (182), audit 33/53, py_compile и diff-check. Нужен свежий device workflow на текущем HEAD и анализ следующих compile diagnostics.
+
+## 2026-12-21 — актуальный device build
+
+- GitHub Actions принял новый device/AltStore workflow на main (`ace8085b4ba4638362557897f9fa25393305071e`). Run выполняется.
+- Проверенный IPA пока отсутствует. Прошлая сборка завершилась Swift compile failure в ChatListV2ScreenFolderMenus.swift:112; overlay исправлен и опубликован, теперь нужна проверка новой сборкой.
+- Срок заранее неизвестен. Недавние полные device builds занимали около 2–3 часов.
+
+- Текущий blocker — незавершённый Bazel device compile run #13. На момент последней проверки run в статусе In progress, Bazel анализирует target `//Telegram:Telegram`; завершённого IPA/artifact ещё нет. Локальные 182 tests и Android audit зелёные, но они не заменяют Swift compile/device verification.
+- На 2026-12-22 device job #13 остаётся активным и продвигается (`1,854 / 14,882` Bazel actions). Это не failure, но до полного `Build arm64 device IPA`, проверки артефакта и AltStore installation gate нельзя утверждать, что IPA готова.
+- Последняя проверка device job #13 — `2,629 / 14,882` Bazel actions, in progress. Видимые предупреждения относятся к upstream Metal/libpng; compile failure пока нет.
+- Device job #13 находится на `3,173 / 14,882`; видимые compile warnings upstream, ошибок пока нет. Портированные AyuGram targets в live tail ещё не достигнуты.
+- Полный DOM tail исправил впечатление о застое: job #13 достиг `5,340 / 14,882` actions и активен. Последний tail содержит продвижение Rust/MessageWidget/BoringSSL/FlatBuffers, compile error не виден; требуется продолжать build до terminal result.
+- 2026-12-22: Device job #13 всё ещё `in_progress`, но GitHub job-log API пока не отдаёт записи новее 7,240/14,882 actions (последняя запись 21:32:24 UTC, live status проверен в 21:42 UTC). IPA/artifacts отсутствуют, verify/encrypt/upload ещё не начались. Это не terminal failure; прежний 5,340 progress entry superseded свежим доступным логом, требуется poll того же job.
+- 2026-12-22: Новая client-side local Premium messaging-panel интеграция source-tested, но Swift/Bazel compile и iPhone behavior не подтверждены. Device run #13 всё ещё `in_progress`, а latest logs stale на 7,240/14,882 actions с 21:32:24 UTC; проверка и загрузка IPA pending, artifact list пуст.

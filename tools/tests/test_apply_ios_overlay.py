@@ -2903,6 +2903,24 @@ def test_local_premium_chat_state_updates_limit_signal():
     assert integrate_local_premium_chat_state(result) == result
 
 
+def test_local_premium_unlocks_client_premium_required_messaging_panel():
+    from tools.apply_ios_overlay import integrate_local_premium_required_messaging_panel
+    source = """import Foundation
+import UIKit
+import AccountContext
+
+func inputPanel(context: AccountContext, chatPresentationInterfaceState: ChatPresentationInterfaceState) {
+    if chatPresentationInterfaceState.isPremiumRequiredForMessaging {
+        presentPremiumRequiredPanel()
+    }
+}
+"""
+    result = integrate_local_premium_required_messaging_panel(source)
+    assert "import SettingsModel\n" in result
+    assert "chatPresentationInterfaceState.isPremiumRequiredForMessaging && !(chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium)" in result
+    assert integrate_local_premium_required_messaging_panel(result) == result
+
+
 def test_local_premium_self_emoji_status_action_is_exposed():
     from tools.apply_ios_overlay import integrate_local_premium_self_emoji_status_action
     source = _checkout_source("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift")

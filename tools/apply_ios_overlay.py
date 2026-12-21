@@ -2920,6 +2920,28 @@ def integrate_local_premium_chat_state(source: str) -> str:
     return source.replace(legacy, updated, 1)
 
 
+def integrate_local_premium_required_messaging_panel(source: str) -> str:
+    """Use account-local Premium for the client-side Premium-required chat panel."""
+    import_line = "import AccountContext\n"
+    settings_import = "import SettingsModel\n"
+    if settings_import not in source:
+        if source.count(import_line) != 1:
+            raise SystemExit("Could not find unique AccountContext import for local Premium messaging panel")
+        source = source.replace(import_line, import_line + settings_import, 1)
+
+    legacy_variants = (
+        "    if chatPresentationInterfaceState.isPremiumRequiredForMessaging && !chatPresentationInterfaceState.isPremium {",
+        "    if chatPresentationInterfaceState.isPremiumRequiredForMessaging {",
+    )
+    updated = "    if chatPresentationInterfaceState.isPremiumRequiredForMessaging && !(chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium) {"
+    if updated in source:
+        return source
+    matches = [legacy for legacy in legacy_variants if source.count(legacy) == 1]
+    if len(matches) != 1 or any(source.count(legacy) > 1 for legacy in legacy_variants):
+        raise SystemExit("Could not find unique Premium-required messaging panel gate")
+    return source.replace(matches[0], updated, 1)
+
+
 def integrate_local_premium_chat_list_filters(source: str) -> str:
     """Apply account-local Premium to chat-folder tab limits and ordering."""
     legacy = (
@@ -6887,6 +6909,10 @@ def main() -> int:
     chat_controller_text = integrate_local_premium_no_ads_action(chat_controller_text)
     chat_controller_text = integrate_local_premium_chat_reaction_state(chat_controller_text)
     chat_controller.write_text(chat_controller_text, encoding="utf-8", newline="\n")
+
+    input_panels = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateInputPanels.swift"
+    input_panels_text = integrate_local_premium_required_messaging_panel(input_panels.read_text(encoding="utf-8"))
+    input_panels.write_text(input_panels_text, encoding="utf-8", newline="\n")
     chat_display_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift"
     chat_display_text = integrate_local_premium_chat_display_gates(chat_display_path.read_text(encoding="utf-8"))
     chat_display_path.write_text(chat_display_text, encoding="utf-8", newline="\n")
