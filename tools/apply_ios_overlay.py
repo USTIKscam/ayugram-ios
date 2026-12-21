@@ -1983,12 +1983,22 @@ def integrate_message_history_viewer(source: str) -> str:
                                     navigationController.topViewController?.present(viewer, animated: true)
                                 }
 '''
+    current_controller_detail = '''                                let attachments = ayuGramArchivedMessageAttachmentPaths(accountPeerId: context.account.peerId.toInt64(), messageId: message.id.description)
+                                let detail = AyuGramArchivedMessageTextController(title: "Saved message text", text: revision.text, entities: revision.entities ?? [], attachmentPaths: attachments)
+                                let viewer = UINavigationController(rootViewController: detail)
+                                viewer.modalPresentationStyle = .pageSheet
+                                DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
+                                    navigationController.topViewController?.present(viewer, animated: true)
+                                }
+'''
     if legacy_detail in source:
         source = source.replace(legacy_detail, updated_detail, 1)
     elif actual_legacy_detail in source:
         source = source.replace(actual_legacy_detail, updated_detail, 1)
     elif prior_controller_detail in source:
         source = source.replace(prior_controller_detail, updated_detail, 1)
+    elif current_controller_detail in source:
+        source = source.replace(current_controller_detail, updated_detail, 1)
     elif updated_detail not in source:
         raise SystemExit("Could not verify rich message history viewer")
     return source
@@ -5975,9 +5985,17 @@ def integrate_local_premium_folder_member_limit(source: str) -> str:
                                     self.context.engine.peers.currentChatListFilters()"""
     updated_subscription = """TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)
                                     ),
+                                    self.context.engine.peers.currentChatListFilters(),
+                                    ayuGramLocalPremiumSignal(accountPeerId: self.context.account.peerId.toInt64())"""
+    previous_malformed_subscription = """TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)
+                                    ),
                                     ayuGramLocalPremiumSignal(accountPeerId: self.context.account.peerId.toInt64())
                                 ),
                                     self.context.engine.peers.currentChatListFilters()"""
+    previous_malformed_callback = ").startStandalone(next: { [weak self] result, localPremium, presetList in"
+    if previous_malformed_subscription in source and previous_malformed_callback in source:
+        source = source.replace(previous_malformed_subscription, updated_subscription, 1)
+        source = source.replace(previous_malformed_callback, ").startStandalone(next: { [weak self] result, presetList, localPremium in", 1)
     if updated_subscription not in source:
         if source.count(legacy_subscription) != 1:
             raise SystemExit("Could not find unique ChatListV2 folder member-limit subscription")
@@ -5987,7 +6005,7 @@ def integrate_local_premium_folder_member_limit(source: str) -> str:
         callback_index = source.find(callback, start)
         if callback_index < 0 or source.find(callback, callback_index + len(callback)) >= 0:
             raise SystemExit("Could not find unique ChatListV2 folder member-limit callback")
-        source = source[:callback_index] + source[callback_index:].replace(callback, ").startStandalone(next: { [weak self] result, localPremium, presetList in", 1)
+        source = source[:callback_index] + source[callback_index:].replace(callback, ").startStandalone(next: { [weak self] result, presetList, localPremium in", 1)
 
     old_premium = "let isPremium = accountPeer?.isPremium ?? false"
     new_premium = "let isPremium = (accountPeer?.isPremium ?? false) || localPremium"

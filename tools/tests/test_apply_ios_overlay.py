@@ -2688,6 +2688,8 @@ def test_local_premium_folder_member_limit_in_menu_is_live():
     from tools.apply_ios_overlay import integrate_local_premium_folder_member_limit
     source = _checkout_source("submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolderMenus.swift")
     result = integrate_local_premium_folder_member_limit(source)
+    assert "self.context.engine.peers.currentChatListFilters(),\n                                    ayuGramLocalPremiumSignal" in result
+    assert ").startStandalone(next: { [weak self] result, presetList, localPremium in" in result
     assert "ayuGramLocalPremiumSignal" in result and "localPremium" in result
     assert integrate_local_premium_folder_member_limit(result) == result
 
