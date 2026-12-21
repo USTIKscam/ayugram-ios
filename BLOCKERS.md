@@ -702,3 +702,5 @@
 - 2026-12-22: AyuSync теперь PARTIAL: доступен только зашифрованный ручной snapshot import/export для cloud read states. Backend/автоматическая REST-WebSocket синхронизация по-прежнему недоступна и не проверялась. Код требует Swift/Bazel compile и ручного теста на двух устройствах.
 
 - 2026-12-21 23:09 UTC: Device workflow #15 (00b3f0) стартовал после завершения устаревшего #14. Runner preflight passed, checkout upstream in progress. IPA build/encryption/upload pending; job-log endpoint пока 404. Simulator #67 active, model tests #108 passed.
+
+- 2026-12-21 23:11 UTC: Device #15 достиг arm64 IPA build, но compiler output endpoint отвечает BlobNotFound/404. Пока невозможно подтвердить Swift/Bazel compile или определить ошибку из лога. Artifact отсутствует до завершения verify/encrypt/upload.
