@@ -708,3 +708,5 @@
 - 2026-12-21 23:24 UTC: Device #15 live Bazel tail достиг 4,172/14,882. Ошибок пока не видно, но AyuGram settings source ещё не компилировался. Продолжить наблюдение того же run.
 
 - 2026-12-21 23:26 UTC: В device log есть upstream TD warning sysctl: command not found, однако CMake продолжил работу. Это пока не terminal error. AyuGram target ещё не дошёл до compile.
+
+- 2026-12-21 23:29 UTC: Device #15 продвинулся до 5,267/14,882 и продолжает. Swift errors не обнаружены в доступной части live log, AyuGram settings compilation ещё впереди.

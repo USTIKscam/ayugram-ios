@@ -775,3 +775,5 @@
 - 2026-12-21 23:24 UTC: Через live Actions UI прочитан Bazel tail device #15. Сборка продвинулась до 4,172 / 14,882 actions и компилирует TelegramApi. В текущем логе rror: отсутствует; AyuGramFilterSettingsController ещё не появился в tail. Device workflow остаётся in progress, IPA verify/encrypt/upload pending.
 
 - 2026-12-21 23:26 UTC: Live tail device #15 достиг 4,289 / 14,882 Bazel actions и продолжает компилировать TelegramApi; в tail нет Swift rror:. Видны upstream subcodec integer-conversion warnings и sysctl: command not found в TD generation script, после этой строки cmake продолжил выполнение. IPA steps ещё pending.
+
+- 2026-12-21 23:29 UTC: Live device job UI после reload показывает 5,267 / 14,882 Bazel actions. Появились Swift targets TelegramUI ChatInputDictationEngine и Rust proc macro; в tail нет compiler diagnostic, совпадения rror: оказались строками исходного кода ar error: NSError?. AyuGramFilterSettingsController пока не виден; IPA packaging pending.
