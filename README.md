@@ -18,3 +18,9 @@ The app build workflows use GitHub-hosted `xcode-27` runners. The small model te
 ## Configuration
 
 The workflows require repository secrets `TG_API_ID` and `TG_API_HASH`, plus repository variables `APP_BUNDLE_ID` and `APP_URL_SCHEME`. Device IPA also requires the owner's `APPLE_TEAM_ID` and a protected signing bundle. Never commit generated build configuration, signing material, API credentials, login codes, or provisioning data.
+
+## License and upstream credits
+
+Port-specific source and project changes in this repository are distributed under GPL-2.0-only. The full license text is in [LICENSE](LICENSE). The iOS client is based on [Telegram-iOS](https://github.com/TelegramMessenger/Telegram-iOS), with AyuGram behavior audited against [AyuGram4A](https://github.com/AyuGram/AyuGram4A). The Android reference describes AyuGram4A as a fork of [exteraGram](https://github.com/exteraSquad/exteraGram) with patches from [Telegraher](https://github.com/nikitasius/Telegraher).
+
+Upstream source checkouts and their licenses are pinned in `UPSTREAM_LOCK.json` and fetched separately. Notices shipped with Telegram-iOS, Android reference code, and third-party dependencies remain applicable. Review those notices before redistributing a built app. This project is unofficial and is not endorsed by Telegram or the upstream projects.
