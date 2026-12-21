@@ -1904,6 +1904,18 @@ def test_archived_media_is_pruned_when_deleted_history_opens():
     assert "ayuGramPruneArchivedMessageAttachments(accountPeerId: context.account.peerId.toInt64())" in open_history
 
 
+def test_ayusync_read_state_transfer_is_encrypted_and_local_only():
+    screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert "CCKeyDerivationPBKDF" in screen and "600_000" in screen
+    assert "AES.GCM.seal" in screen and "AES.GCM.open" in screen
+    assert "snapshot.accountPeerId == context.account.peerId" in screen
+    assert "record.namespace == Namespaces.Message.Cloud" in screen
+    assert "transaction.resetIncomingReadStates([record.peerId: [record.namespace: updatedState]])" in screen
+    apply_state = screen.split("private func ayuGramApplyReadStateTransfer", 1)[1].split("private var ayuGramReadStateTransferPickerKey", 1)[0]
+    assert "setNeedsIncomingReadStatePush" not in apply_state
+    assert "localUnreadCount > record.unreadCount" in apply_state
+
+
 def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():
     source = """import Postbox
 extension ReplayContext {

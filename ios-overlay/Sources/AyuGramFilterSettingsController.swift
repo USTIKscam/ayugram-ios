@@ -1,5 +1,9 @@
 import Foundation
 import UIKit
+import CryptoKit
+import UniformTypeIdentifiers
+import ObjectiveC
+import CommonCrypto
 import Display
 import SwiftSignalKit
 import TelegramCore
@@ -12,6 +16,135 @@ import PeerSelectionController
 
 private let ayuGramTelegramSourceSHA = "AYUGRAM_TELEGRAM_SHA_PLACEHOLDER"
 private let ayuGramAndroidSourceSHA = "AYUGRAM_ANDROID_SHA_PLACEHOLDER"
+
+private struct AyuGramReadStateTransferRecord: Codable {
+    let peerId: PeerId
+    let namespace: Int32
+    let maxIncomingReadId: Int32
+    let maxKnownId: Int32
+    let unreadCount: Int32
+}
+
+private struct AyuGramReadStateTransferSnapshot: Codable {
+    let version: Int
+    let accountPeerId: PeerId
+    let createdAt: Int64
+    let records: [AyuGramReadStateTransferRecord]
+}
+
+private struct AyuGramReadStateTransferEnvelope: Codable {
+    let version: Int
+    let salt: Data
+    let sealed: Data
+}
+
+private func ayuGramReadStateTransferKey(passphrase: String, salt: Data) throws -> SymmetricKey {
+    let password = Data(passphrase.utf8)
+    var key = Data(count: 32)
+    let status = password.withUnsafeBytes { passwordBytes in
+        salt.withUnsafeBytes { saltBytes in
+            key.withUnsafeMutableBytes { keyBytes in
+                CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), passwordBytes.baseAddress!.assumingMemoryBound(to: Int8.self), password.count,
+                                    saltBytes.baseAddress!.assumingMemoryBound(to: UInt8.self), salt.count,
+                                    CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), 600_000,
+                                    keyBytes.baseAddress!.assumingMemoryBound(to: UInt8.self), key.count)
+            }
+        }
+    }
+    guard status == kCCSuccess else {
+        throw NSError(domain: "AyuGramReadStateTransfer", code: 5)
+    }
+    return SymmetricKey(data: key)
+}
+
+private func ayuGramSealReadStateTransfer(_ snapshot: AyuGramReadStateTransferSnapshot, passphrase: String) throws -> Data {
+    let salt = Data((0..<16).map { _ in UInt8.random(in: .min ... .max) })
+    let key = try ayuGramReadStateTransferKey(passphrase: passphrase, salt: salt)
+    let cleartext = try JSONEncoder().encode(snapshot)
+    guard let sealed = try AES.GCM.seal(cleartext, using: key).combined else {
+        throw NSError(domain: "AyuGramReadStateTransfer", code: 4)
+    }
+    return try JSONEncoder().encode(AyuGramReadStateTransferEnvelope(version: 1, salt: salt, sealed: sealed))
+}
+
+private func ayuGramOpenReadStateTransfer(_ data: Data, passphrase: String) throws -> AyuGramReadStateTransferSnapshot {
+    let envelope = try JSONDecoder().decode(AyuGramReadStateTransferEnvelope.self, from: data)
+    guard envelope.version == 1 else {
+        throw NSError(domain: "AyuGramReadStateTransfer", code: 1)
+    }
+    let key = try ayuGramReadStateTransferKey(passphrase: passphrase, salt: envelope.salt)
+    let box = try AES.GCM.SealedBox(combined: envelope.sealed)
+    let cleartext = try AES.GCM.open(box, using: key)
+    let snapshot = try JSONDecoder().decode(AyuGramReadStateTransferSnapshot.self, from: cleartext)
+    guard snapshot.version == 1 else {
+        throw NSError(domain: "AyuGramReadStateTransfer", code: 2)
+    }
+    return snapshot
+}
+
+private func ayuGramReadStateTransferSnapshot(context: AccountContext) -> Signal<AyuGramReadStateTransferSnapshot, NoError> {
+    return context.account.postbox.transaction { transaction -> AyuGramReadStateTransferSnapshot in
+        var records: [AyuGramReadStateTransferRecord] = []
+        for peerId in transaction.chatListGetAllPeerIds() {
+            guard let states = transaction.getPeerReadStates(peerId) else {
+                continue
+            }
+            for (namespace, state) in states where namespace == Namespaces.Message.Cloud {
+                if case let .idBased(maxIncomingReadId, _, maxKnownId, unreadCount, _) = state {
+                    records.append(AyuGramReadStateTransferRecord(peerId: peerId, namespace: namespace, maxIncomingReadId: maxIncomingReadId, maxKnownId: maxKnownId, unreadCount: unreadCount))
+                }
+            }
+        }
+        return AyuGramReadStateTransferSnapshot(version: 1, accountPeerId: context.account.peerId, createdAt: Int64(Date().timeIntervalSince1970), records: records)
+    }
+}
+
+private func ayuGramApplyReadStateTransfer(_ snapshot: AyuGramReadStateTransferSnapshot, context: AccountContext) -> Signal<Int, NoError> {
+    guard snapshot.accountPeerId == context.account.peerId else {
+        return .single(-1)
+    }
+    return context.account.postbox.transaction { transaction -> Int in
+        var updatedCount = 0
+        for record in snapshot.records where record.namespace == Namespaces.Message.Cloud {
+            guard let states = transaction.getPeerReadStates(record.peerId),
+                  let matchingState = states.first(where: { $0.0 == record.namespace }) else {
+                continue
+            }
+            guard case let .idBased(localIncomingReadId, localOutgoingReadId, localKnownId, localUnreadCount, _) = matchingState.1,
+                  localUnreadCount > record.unreadCount else {
+                continue
+            }
+            let updatedState = PeerReadState.idBased(
+                maxIncomingReadId: max(localIncomingReadId, record.maxIncomingReadId),
+                maxOutgoingReadId: localOutgoingReadId,
+                maxKnownId: max(localKnownId, record.maxKnownId),
+                count: record.unreadCount,
+                markedUnread: false
+            )
+            transaction.resetIncomingReadStates([record.peerId: [record.namespace: updatedState]])
+            updatedCount += 1
+        }
+        return updatedCount
+    }
+}
+
+private var ayuGramReadStateTransferPickerKey: UInt8 = 0
+
+private final class AyuGramReadStateTransferPickerDelegate: NSObject, UIDocumentPickerDelegate {
+    private let completion: (URL?) -> Void
+
+    init(completion: @escaping (URL?) -> Void) {
+        self.completion = completion
+    }
+
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        completion(urls.first)
+    }
+
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        completion(nil)
+    }
+}
 
 private let ayuGramSettingsTranslations: [String: [String: String]] = [
     "Offline-after-online Ghost Mode flag": [
@@ -224,6 +357,26 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
         "pt": "Exportar",
         "uk": "Експорт"
     ],
+    "Export encrypted read-state file": ["be": "Экспартаваць зашыфраваны файл стану прачытання", "es": "Exportar archivo cifrado del estado de lectura", "pt": "Exportar arquivo criptografado do estado de leitura", "uk": "Експортувати зашифрований файл стану прочитання"],
+    "Export AyuSync read-state file": ["be": "Экспартаваць файл стану прачытання AyuSync", "es": "Exportar archivo de lectura de AyuSync", "pt": "Exportar arquivo de leitura do AyuSync", "uk": "Експортувати файл стану прочитання AyuSync"],
+    "Import AyuSync read-state file": ["be": "Імпартаваць файл стану прачытання AyuSync", "es": "Importar archivo de lectura de AyuSync", "pt": "Importar arquivo de leitura do AyuSync", "uk": "Імпортувати файл стану прочитання AyuSync"],
+    "Choose a passphrase of at least 8 characters. Use the same passphrase when importing on your other device.": ["be": "Задайце пароль не карацейшы за 8 сімвалаў. Увядзіце яго ж пры імпарце на іншай прыладзе.", "es": "Elige una contraseña de al menos 8 caracteres. Usa la misma al importar en el otro dispositivo.", "pt": "Escolha uma senha com pelo menos 8 caracteres. Use a mesma ao importar no outro dispositivo.", "uk": "Задайте пароль завдовжки від 8 символів. Використайте його під час імпорту на іншому пристрої."],
+    "Passphrase": ["be": "Пароль", "es": "Contraseña", "pt": "Senha", "uk": "Пароль"],
+    "Passphrase too short": ["be": "Пароль занадта кароткі", "es": "Contraseña demasiado corta", "pt": "Senha muito curta", "uk": "Пароль закороткий"],
+    "Use at least 8 characters.": ["be": "Выкарыстайце не менш за 8 сімвалаў.", "es": "Usa al menos 8 caracteres.", "pt": "Use pelo menos 8 caracteres.", "uk": "Використайте щонайменше 8 символів."],
+    "Export failed": ["be": "Не ўдалося экспартаваць", "es": "Error al exportar", "pt": "Falha na exportação", "uk": "Не вдалося експортувати"],
+    "Import encrypted read-state file": ["be": "Імпартаваць зашыфраваны файл стану прачытання", "es": "Importar archivo cifrado del estado de lectura", "pt": "Importar arquivo criptografado do estado de leitura", "uk": "Імпортувати зашифрований файл стану прочитання"],
+    "Enter the passphrase used when exporting this file.": ["be": "Увядзіце пароль, зададзены пры экспарце файла.", "es": "Introduce la contraseña usada al exportar este archivo.", "pt": "Digite a senha usada ao exportar este arquivo.", "uk": "Введіть пароль, указаний під час експорту цього файлу."],
+    "Continue": ["be": "Працягнуць", "es": "Continuar", "pt": "Continuar", "uk": "Продовжити"],
+    "Apply read state locally?": ["be": "Ужыць стан прачытання лакальна?", "es": "¿Aplicar localmente el estado de lectura?", "pt": "Aplicar o estado de leitura localmente?", "uk": "Застосувати стан прочитання локально?"],
+    "Only cloud chats with fewer unread messages in this file will change. No Telegram read receipts will be sent.": ["be": "Зменяцца толькі воблачныя чаты, дзе ў файле менш непрачытаных паведамленняў. Telegram не атрымае адзнак прачытання.", "es": "Solo cambiarán los chats en la nube con menos mensajes sin leer en el archivo. No se enviarán confirmaciones a Telegram.", "pt": "Só mudarão chats na nuvem com menos mensagens não lidas no arquivo. Nenhuma confirmação será enviada ao Telegram.", "uk": "Зміняться лише хмарні чати, де у файлі менше непрочитаних повідомлень. Telegram не отримає відміток прочитання."],
+    "Apply": ["be": "Ужыць", "es": "Aplicar", "pt": "Aplicar", "uk": "Застосувати"],
+    "This file belongs to a different Telegram account.": ["be": "Файл належыць іншаму акаўнту Telegram.", "es": "Este archivo pertenece a otra cuenta de Telegram.", "pt": "Este arquivo pertence a outra conta do Telegram.", "uk": "Цей файл належить іншому обліковому запису Telegram."],
+    "Updated \(updatedCount) cloud chat read states locally. No read receipts were sent.": ["be": "Лакальна абноўлена станаў прачытання воблачных чатаў: \(updatedCount). Адзнакі не адпраўляліся.", "es": "Estados de lectura actualizados localmente: \(updatedCount). No se enviaron confirmaciones.", "pt": "Estados de leitura atualizados localmente: \(updatedCount). Nenhuma confirmação foi enviada.", "uk": "Локально оновлено станів прочитання хмарних чатів: \(updatedCount). Відмітки не надсилалися."],
+    "AyuSync import": ["be": "Імпарт AyuSync", "es": "Importación de AyuSync", "pt": "Importação do AyuSync", "uk": "Імпорт AyuSync"],
+    "Could not open AyuSync file": ["be": "Не ўдалося адкрыць файл AyuSync", "es": "No se pudo abrir el archivo AyuSync", "pt": "Não foi possível abrir o arquivo AyuSync", "uk": "Не вдалося відкрити файл AyuSync"],
+    "The passphrase may be wrong or the file may be invalid.": ["be": "Пароль няправільны або файл пашкоджаны.", "es": "La contraseña puede ser incorrecta o el archivo no es válido.", "pt": "A senha pode estar incorreta ou o arquivo pode ser inválido.", "uk": "Пароль неправильний або файл пошкоджений."],
+    "These account-local settings control filtered messages, scheduled sending, online visibility, read receipts, typing indicators, sponsored-message visibility, and text revision history. History is local, limited to 20 text revisions per message and 30 days, and excludes Secret Chats, protected messages, and messages with TTL or ephemeral attributes. Hiding sponsored messages affects display on this device only. Paused read-state operations remain pending locally and resume when re-enabled. Read-state files are manually encrypted and transferred between your devices. Import updates local cloud-chat read states only when the imported snapshot has fewer unread messages. It does not send Telegram read receipts. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds.": ["be": "Гэтыя лакальныя налады кіруюць фільтрацыяй паведамленняў, адкладзенай адпраўкай, бачнасцю анлайн, адзнакамі прачытання, індыкатарамі набору, спонсарскімі паведамленнямі і гісторыяй правак. Гісторыя захоўваецца лакальна, да 20 правак на паведамленне і 30 дзён, без сакрэтных чатаў, абароненых паведамленняў і паведамленняў з TTL. Схаванне спонсарскіх паведамленняў дзейнічае толькі на гэтай прыладзе. Прыпыненыя аперацыі прачытання застаюцца лакальна і аднаўляюцца пасля ўключэння. Файлы стану прачытання шыфруюцца і перадаюцца ўручную паміж вашымі прыладамі. Імпарт абнаўляе лакальны стан хмарных чатаў толькі калі ў здымку менш непрачытаных паведамленняў. Telegram не атрымлівае адзнак прачытання. Адкладзеная адпраўка ставіць звычайныя паведамленні ў чаргу Telegram праз 11 секунд.", "es": "Estos ajustes locales controlan los filtros, el envío programado, la visibilidad en línea, las confirmaciones de lectura, los indicadores de escritura, los mensajes patrocinados y el historial de ediciones. El historial es local, limitado a 20 revisiones por mensaje y 30 días, y excluye chats secretos, mensajes protegidos y mensajes con TTL. Ocultar mensajes patrocinados solo afecta a este dispositivo. Las operaciones de lectura pausadas permanecen localmente y se reanudan al activarlas. Los archivos de estado de lectura se cifran y se transfieren manualmente entre tus dispositivos. La importación solo actualiza chats en la nube si la copia tiene menos mensajes sin leer. No envía confirmaciones a Telegram. La programación envía mensajes normales a la cola de Telegram tras 11 segundos.", "pt": "Estas configurações locais controlam filtros, envio agendado, visibilidade online, confirmações de leitura, indicadores de digitação, mensagens patrocinadas e histórico de edição. O histórico é local, limitado a 20 revisões por mensagem e 30 dias, e exclui chats secretos, mensagens protegidas e mensagens com TTL. Ocultar mensagens patrocinadas afeta apenas este dispositivo. Operações de leitura pausadas permanecem locais e são retomadas quando reativadas. Arquivos de estado de leitura são criptografados e transferidos manualmente entre seus dispositivos. A importação só atualiza chats na nuvem se a cópia tiver menos mensagens não lidas. Nenhuma confirmação é enviada ao Telegram. O agendamento envia mensagens comuns à fila do Telegram após 11 segundos.", "uk": "Ці локальні налаштування керують фільтрами повідомлень, відкладеним надсиланням, видимістю онлайн, відмітками прочитання, індикаторами набору, спонсорськими повідомленнями та історією редагувань. Історія зберігається локально, до 20 редакцій на повідомлення і 30 днів, без секретних чатів, захищених повідомлень і повідомлень із TTL. Приховування спонсорських повідомлень діє лише на цьому пристрої. Призупинені операції прочитання залишаються локально та відновлюються після ввімкнення. Файли стану прочитання шифруються і передаються вручну між вашими пристроями. Імпорт оновлює локальний стан хмарних чатів лише якщо у знімку менше непрочитаних повідомлень. Telegram не отримує відміток прочитання. Відкладене надсилання ставить звичайні повідомлення в чергу Telegram через 11 секунд."],
     "Send text": [
         "be": "Адправіць тэкст",
         "es": "Enviar texto",
@@ -949,8 +1102,10 @@ private final class AyuGramFilterSettingsArguments {
     let clearFilters: () -> Void
     let showAbout: () -> Void
     let showDeletedHistory: () -> Void
+    let exportReadState: () -> Void
+    let importReadState: () -> Void
 
-    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, editDeletedMessageMark: @escaping () -> Void, clearFilters: @escaping () -> Void, showAbout: @escaping () -> Void, showDeletedHistory: @escaping () -> Void) {
+    init(update: @escaping ((inout AyuGramLocalFilterConfiguration) -> Void) -> Void, editPattern: @escaping (Int?) -> Void, editEditedMessageLabel: @escaping () -> Void, editDeletedMessageMark: @escaping () -> Void, clearFilters: @escaping () -> Void, showAbout: @escaping () -> Void, showDeletedHistory: @escaping () -> Void, exportReadState: @escaping () -> Void, importReadState: @escaping () -> Void) {
         self.update = update
         self.editPattern = editPattern
         self.editEditedMessageLabel = editEditedMessageLabel
@@ -958,6 +1113,8 @@ private final class AyuGramFilterSettingsArguments {
         self.clearFilters = clearFilters
         self.showAbout = showAbout
         self.showDeletedHistory = showDeletedHistory
+        self.exportReadState = exportReadState
+        self.importReadState = importReadState
     }
 }
 
@@ -994,6 +1151,8 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
     case clear
     case explanation(String)
     case localPremiumExplanation
+    case exportReadState
+    case importReadState
     case about
 
     var section: ItemListSectionId { 0 }
@@ -1032,6 +1191,8 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case .clear: return 1001
         case .explanation: return 1002
         case .localPremiumExplanation: return 1004
+        case .exportReadState: return 1005
+        case .importReadState: return 1006
         case .about: return 1003
         }
     }
@@ -1051,6 +1212,8 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
         case let (.explanation(a), .explanation(b)): return a == b
         case (.about, .about): return true
         case (.localPremiumExplanation, .localPremiumExplanation): return true
+        case (.exportReadState, .exportReadState): return true
+        case (.importReadState, .importReadState): return true
         case (.deletedHistory, .deletedHistory): return true
         default: return false
         }
@@ -1137,6 +1300,14 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
             return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Saved deleted messages", "Архив удалённых сообщений"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.showDeletedHistory()
             })
+        case .exportReadState:
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Export AyuSync read-state file", "Экспортировать файл AyuSync"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+                arguments.exportReadState()
+            })
+        case .importReadState:
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Import AyuSync read-state file", "Импортировать файл AyuSync"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+                arguments.importReadState()
+            })
         case let .saveFormatting(value):
             return ItemListSwitchItem(presentationData: presentationData, systemStyle: .glass, title: ayuGramFilterString("Preserve text formatting in history", "Сохранять форматирование в истории"), value: value, sectionId: self.section, style: .blocks, updated: { value in
                 arguments.update { $0.saveFormatting = value }
@@ -1216,6 +1387,8 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     entries.append(.saveForBots(configuration.saveForBots))
     entries.append(.saveDeletedMessages(configuration.saveDeletedMessages))
     entries.append(.deletedHistory)
+    entries.append(.exportReadState)
+    entries.append(.importReadState)
     entries.append(.saveFormatting(configuration.saveFormatting))
     entries.append(.saveReactions(configuration.saveReactions))
     entries.append(.saveMedia(configuration.saveMedia))
@@ -1234,7 +1407,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
     if !configuration.patterns.isEmpty || configuration.isEnabled || configuration.filterChatMessages {
         entries.append(.clear)
     }
-    entries.append(.explanation(ayuGramFilterString("These account-local settings control filtered messages, scheduled sending, online visibility, read receipts, typing indicators, sponsored-message visibility, and text revision history. History is local, limited to 20 text revisions per message and 30 days, and excludes Secret Chats, protected messages, and messages with TTL or ephemeral attributes. Hiding sponsored messages affects display on this device only. Paused read-state operations remain pending locally and resume when re-enabled. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds.", "Эти настройки аккаунта управляют фильтрами, отложенной отправкой, статусом в сети, отметками прочтения, индикатором набора текста, рекламой и историей текста сообщений. История хранится локально, ограничена 20 версиями на сообщение и 30 днями; Secret Chats, защищённые сообщения, TTL и ephemeral-сообщения исключены. Скрытие рекламы действует только на этом устройстве. Отложенные операции read-state хранятся локально и продолжаются после повторного включения. Обычные сообщения можно отправлять через очередь запланированных сообщений Telegram через 11 секунд.")))
+    entries.append(.explanation(ayuGramFilterString("These account-local settings control filtered messages, scheduled sending, online visibility, read receipts, typing indicators, sponsored-message visibility, and text revision history. History is local, limited to 20 text revisions per message and 30 days, and excludes Secret Chats, protected messages, and messages with TTL or ephemeral attributes. Hiding sponsored messages affects display on this device only. Paused read-state operations remain pending locally and resume when re-enabled. Read-state files are manually encrypted and transferred between your devices. Import updates local cloud-chat read states only when the imported snapshot has fewer unread messages. It does not send Telegram read receipts. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds.", "Эти настройки аккаунта управляют фильтрами, отложенной отправкой, статусом в сети, отметками прочтения, индикатором набора текста, рекламой и историей текста сообщений. История хранится локально, ограничена 20 версиями на сообщение и 30 днями; Secret Chats, защищённые сообщения, TTL и ephemeral-сообщения исключены. Скрытие рекламы действует только на этом устройстве. Отложенные операции read-state хранятся локально и продолжаются после повторного включения. Файл синхронизации прочтения шифруется вручную и переносится между вашими устройствами. Импорт изменяет только локальные состояния облачных чатов, где в снимке меньше непрочитанных сообщений. Telegram не получает статусы прочтения. Обычные сообщения можно отправлять через очередь запланированных сообщений Telegram через 11 секунд.")))
     entries.append(.localPremiumExplanation)
     entries.append(.about)
     return entries
@@ -1255,6 +1428,8 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
     var clearFiltersImpl: (() -> Void)?
     var showAboutImpl: (() -> Void)?
     var showDeletedHistoryImpl: (() -> Void)?
+    var exportReadStateImpl: (() -> Void)?
+    var importReadStateImpl: (() -> Void)?
     let arguments = AyuGramFilterSettingsArguments(update: { update in
         updateState { state in
             var state = state
@@ -1274,6 +1449,10 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         showAboutImpl?()
     }, showDeletedHistory: {
         showDeletedHistoryImpl?()
+    }, exportReadState: {
+        exportReadStateImpl?()
+    }, importReadState: {
+        importReadStateImpl?()
     })
 
     let signal = combineLatest(context.sharedContext.presentationData, statePromise.get())
@@ -1284,6 +1463,93 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         return (controllerState, (listState, arguments))
     }
     let controller = ItemListController(context: context, state: signal)
+    exportReadStateImpl = { [weak controller] in
+        guard let controller else { return }
+        let alert = UIAlertController(title: ayuGramFilterString("Export encrypted read-state file", "Экспорт зашифрованного файла прочтения"), message: ayuGramFilterString("Choose a passphrase of at least 8 characters. Use the same passphrase when importing on your other device.", "Задайте пароль длиной не менее 8 символов. Используйте тот же пароль при импорте на другом устройстве."), preferredStyle: .alert)
+        alert.addTextField { field in
+            field.isSecureTextEntry = true
+            field.placeholder = ayuGramFilterString("Passphrase", "Пароль")
+        }
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+        alert.addAction(UIAlertAction(title: ayuGramFilterString("Export", "Экспорт"), style: .default, handler: { [weak controller] _ in
+            guard let controller, let passphrase = alert.textFields?.first?.text else {
+                return
+            }
+            guard passphrase.count >= 8 else {
+                let failure = UIAlertController(title: ayuGramFilterString("Passphrase too short", "Пароль слишком короткий"), message: ayuGramFilterString("Use at least 8 characters.", "Используйте не менее 8 символов."), preferredStyle: .alert)
+                failure.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .default))
+                controller.present(failure, animated: true)
+                return
+            }
+            let _ = ayuGramReadStateTransferSnapshot(context: context).start(next: { snapshot in
+                do {
+                    let data = try ayuGramSealReadStateTransfer(snapshot, passphrase: passphrase)
+                    let fileName = "AyuGram-Read-State-\(snapshot.createdAt).ayusync"
+                    let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
+                    try data.write(to: fileURL, options: .atomic)
+                    let shareController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
+                    shareController.completionWithItemsHandler = { _, _, _, _ in
+                        try? FileManager.default.removeItem(at: fileURL)
+                    }
+                    if let popover = shareController.popoverPresentationController {
+                        popover.sourceView = controller.view
+                        popover.sourceRect = CGRect(x: controller.view.bounds.midX, y: controller.view.bounds.midY, width: 1, height: 1)
+                    }
+                    controller.present(shareController, animated: true)
+                } catch {
+                    let failure = UIAlertController(title: ayuGramFilterString("Export failed", "Не удалось экспортировать"), message: error.localizedDescription, preferredStyle: .alert)
+                    failure.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .default))
+                    controller.present(failure, animated: true)
+                }
+            })
+        }))
+        controller.present(alert, animated: true)
+    }
+    importReadStateImpl = { [weak controller] in
+        guard let controller else { return }
+        let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
+        let pickerDelegate = AyuGramReadStateTransferPickerDelegate { [weak controller] url in
+            guard let controller, let url else { return }
+            let passwordAlert = UIAlertController(title: ayuGramFilterString("Import encrypted read-state file", "Импорт зашифрованного файла прочтения"), message: ayuGramFilterString("Enter the passphrase used when exporting this file.", "Введите пароль, который использовался при экспорте файла."), preferredStyle: .alert)
+            passwordAlert.addTextField { field in
+                field.isSecureTextEntry = true
+                field.placeholder = ayuGramFilterString("Passphrase", "Пароль")
+            }
+            passwordAlert.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+            passwordAlert.addAction(UIAlertAction(title: ayuGramFilterString("Continue", "Продолжить"), style: .default, handler: { [weak controller] _ in
+                guard let controller, let passphrase = passwordAlert.textFields?.first?.text else { return }
+                do {
+                    let hasAccess = url.startAccessingSecurityScopedResource()
+                    defer { if hasAccess { url.stopAccessingSecurityScopedResource() } }
+                    let snapshot = try ayuGramOpenReadStateTransfer(Data(contentsOf: url), passphrase: passphrase)
+                    guard snapshot.accountPeerId == context.account.peerId else {
+                        throw NSError(domain: "AyuGramReadStateTransfer", code: 3)
+                    }
+                    let confirmation = UIAlertController(title: ayuGramFilterString("Apply read state locally?", "Применить состояние прочтения локально?"), message: ayuGramFilterString("Only cloud chats with fewer unread messages in this file will change. No Telegram read receipts will be sent.", "Изменятся только облачные чаты, где в файле меньше непрочитанных сообщений. Telegram не получит статусы прочтения."), preferredStyle: .alert)
+                    confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
+                    confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Apply", "Применить"), style: .default, handler: { _ in
+                        let _ = ayuGramApplyReadStateTransfer(snapshot, context: context).start(next: { updatedCount in
+                            let message = updatedCount < 0
+                                ? ayuGramFilterString("This file belongs to a different Telegram account.", "Файл относится к другому аккаунту Telegram.")
+                                : ayuGramFilterString("Updated \(updatedCount) cloud chat read states locally. No read receipts were sent.", "Локально обновлено состояний прочтения чатов: \(updatedCount). Статусы прочтения не отправлялись.")
+                            let result = UIAlertController(title: ayuGramFilterString("AyuSync import", "Импорт AyuSync"), message: message, preferredStyle: .alert)
+                            result.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .default))
+                            controller.present(result, animated: true)
+                        })
+                    }))
+                    controller.present(confirmation, animated: true)
+                } catch {
+                    let failure = UIAlertController(title: ayuGramFilterString("Could not open AyuSync file", "Не удалось открыть файл AyuSync"), message: ayuGramFilterString("The passphrase may be wrong or the file may be invalid.", "Пароль может быть неверным или файл повреждён."), preferredStyle: .alert)
+                    failure.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .default))
+                    controller.present(failure, animated: true)
+                }
+            }))
+            controller.present(passwordAlert, animated: true)
+        }
+        objc_setAssociatedObject(picker, &ayuGramReadStateTransferPickerKey, pickerDelegate, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
+        picker.delegate = pickerDelegate
+        controller.present(picker, animated: true)
+    }
     clearFiltersImpl = { [weak controller] in
         guard let controller else { return }
         let confirmation = UIAlertController(title: ayuGramFilterString("Clear message filters?", "Сбросить фильтры сообщений?"), message: ayuGramFilterString("All regular-expression filters will be removed. Your edited-message label will be kept.", "Все регулярные выражения будут удалены. Метка изменённого сообщения сохранится."), preferredStyle: .alert)
