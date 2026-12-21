@@ -718,3 +718,5 @@
 - 2026-12-22: Новая source regression подтверждает local Premium → V2 folder state → Story posting gate, локальные 187 tests зелёные. Полная Swift/Bazel проверка ещё не получена. Device run #15 всё ещё строится, IPA/artifact отсутствуют.
 
 - 2026-12-21 23:45 UTC: Device #15 active on FFmpeg compilation; latest UI lacks Bazel summary, last reliable count 8,368/14,882. Workflow log API returns BlobNotFound. Verify/encrypt/upload pending and no artifact. Premium source audit confirmed V2 Story posting and CreateBot merged local/server client state, with local source regression in commit e441d76.
+
+- 2026-12-22: Device #15 (`50921908864`, source `e00b3f0`) повторно проверен в GitHub UI после предыдущей записи. Через ~37 минут job остаётся в arm64 Bazel build, без перехода к IPA verification/encryption/upload. Доступный log DOM не показывает новый action count; последний надёжный count остаётся 8,368/14,882. Не считать run зависшим или успешным без терминального состояния. IPA/artifacts отсутствуют.
