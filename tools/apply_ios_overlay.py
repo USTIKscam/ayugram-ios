@@ -3010,6 +3010,138 @@ def integrate_deleted_message_mark_toast(source: str) -> str:
     return source
 
 
+def integrate_secret_chat_screenshot_capture(source: str) -> str:
+    """Keep screenshot notifications for stills while matching AyuGram's silent recording behavior."""
+    old_init = "    public init(check: @escaping () -> Bool) {"
+    new_init = "    public init(check: @escaping () -> Bool, checkVideo: (() -> Bool)? = nil) {"
+    if new_init not in source:
+        if source.count(old_init) != 1:
+            raise SystemExit("Could not find unique screen-capture manager initializer")
+        source = source.replace(old_init, new_init, 1)
+
+    old_timer = """                            if check() {
+                                strongSelf.screenRecordingCheckTimer?.invalidate()
+                                strongSelf.screenRecordingCheckTimer = nil
+                            }
+"""
+    new_timer = """                            if (checkVideo?() ?? check()) {
+                                strongSelf.screenRecordingCheckTimer?.invalidate()
+                                strongSelf.screenRecordingCheckTimer = nil
+                            }
+"""
+    if new_timer not in source:
+        if source.count(old_timer) != 1:
+            raise SystemExit("Could not find unique screen-recording polling callback")
+        source = source.replace(old_timer, new_timer, 1)
+    return source
+
+
+def integrate_still_screenshot_only(source: str) -> str:
+    """Avoid treating screen recording as an Android-style screenshot event."""
+    pattern = re.compile(r"(?P<indent>[ \t]*)\.start\(next: \{ \[weak self\] _ in\n(?P<body>[ \t]*)if let strongSelf = self, strongSelf\.traceVisibility\(\) \{")
+    if "guard case .still = event else {" not in source:
+        matches = list(pattern.finditer(source))
+        if len(matches) != 1:
+            raise SystemExit("Could not find unique still-screenshot event callback")
+        match = matches[0]
+        body = match.group("body")
+        replacement = ".start(next: { [weak self] event in\n" + body + "guard case .still = event else {\n" + body + "    return\n" + body + "}\n" + body + "if let strongSelf = self, strongSelf.traceVisibility() {"
+        source = source[:match.start()] + replacement + source[match.end():]
+    return source
+
+
+def integrate_secret_chat_video_capture_suppression(source: str) -> str:
+    """Do not send Telegram's screenshot notification when iOS only observes screen recording."""
+    old = '''                    } else {
+                        return false
+                    }
+                })
+            } else if peerId.isTelegramNotifications {
+'''
+    new = '''                    } else {
+                        return false
+                    }
+                }, checkVideo: {
+                    // Android AyuGram allows screen recording but its screenshot observer only reports saved still images.
+                    return true
+                })
+            } else if peerId.isTelegramNotifications {
+'''
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique Secret Chat capture-manager call")
+        source = source.replace(old, new, 1)
+    if "checkVideo:" not in source:
+        raise SystemExit("Could not verify Secret Chat recording suppression")
+    return source
+
+
+def integrate_secret_chat_capture_ui(source: str, kind: str) -> str:
+    """Remove iOS secure-layer screenshot suppression from Secret Chats, preserving other protected chats."""
+    replacements = {
+        "chat_node": (
+            "self.historyNodeContainer = HistoryNodeContainer(isSecret: chatLocation.peerId?.namespace == Namespaces.Peer.SecretChat)",
+            "self.historyNodeContainer = HistoryNodeContainer(isSecret: (chatPresentationInterfaceState.copyProtectionEnabled || chatLocation.peerId?.isVerificationCodes == true) && chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat)",
+            "let isSecret = self.chatPresentationInterfaceState.copyProtectionEnabled || self.chatLocation.peerId?.namespace == Namespaces.Peer.SecretChat || self.chatLocation.peerId?.isVerificationCodes == true",
+            "let isSecret = (self.chatPresentationInterfaceState.copyProtectionEnabled || self.chatLocation.peerId?.isVerificationCodes == true) && self.chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat",
+        ),
+        "chat_controller": (
+            "let isSecret = strongSelf.presentationInterfaceState.copyProtectionEnabled || strongSelf.chatLocation.peerId?.namespace == Namespaces.Peer.SecretChat",
+            "let isSecret = strongSelf.presentationInterfaceState.copyProtectionEnabled && strongSelf.chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat",
+        ),
+        "message_menu": (
+            "disableScreenshots: isSecret, hideReactionPanelTail: hideReactionPanelTail",
+            "disableScreenshots: isSecret && self.chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat, hideReactionPanelTail: hideReactionPanelTail",
+        ),
+        "gallery_footer": (
+            "setLayerDisableScreenshots(videoFramePreviewNode.layer, isSecret)",
+            "setLayerDisableScreenshots(videoFramePreviewNode.layer, false)",
+        ),
+        "message_media": (
+            "captureProtected: associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia || message.paidContent != nil || message.containsSecretMedia || message.minAutoremoveOrClearTimeout == viewOnceTimeout,",
+            "captureProtected: message.id.peerId.namespace != Namespaces.Peer.SecretChat && (associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia || message.paidContent != nil || message.containsSecretMedia || message.minAutoremoveOrClearTimeout == viewOnceTimeout),",
+        ),
+    }
+    if kind not in replacements:
+        raise SystemExit(f"Unknown Secret Chat capture UI target: {kind}")
+    fragments = replacements[kind]
+    if kind == "chat_node":
+        old_a, new_a, old_b, new_b = fragments
+        if new_a not in source:
+            if source.count(old_a) != 1:
+                raise SystemExit("Could not find Secret Chat screenshot layer initialization")
+            source = source.replace(old_a, new_a, 1)
+        if new_b not in source:
+            if source.count(old_b) != 1:
+                raise SystemExit("Could not find Secret Chat screenshot layer update")
+            source = source.replace(old_b, new_b, 1)
+    elif kind == "message_media":
+        old, new = fragments
+        if new not in source:
+            if source.count(old) != 1:
+                raise SystemExit("Could not find Secret Chat HLS capture protection")
+            source = source.replace(old, new, 1)
+        old_native = "captureProtected: associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia,"
+        new_native = "captureProtected: message.id.peerId.namespace != Namespaces.Peer.SecretChat && (associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia),"
+        if new_native not in source:
+            if source.count(old_native) != 1:
+                raise SystemExit("Could not find Secret Chat native video capture protection")
+            source = source.replace(old_native, new_native, 1)
+        old_image = "strongSelf.imageNode.captureProtected = associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia"
+        new_image = "strongSelf.imageNode.captureProtected = message.id.peerId.namespace != Namespaces.Peer.SecretChat && (associatedData.isCopyProtectionEnabled || message.isCopyProtected() || isExtendedMedia)"
+        if new_image not in source:
+            if source.count(old_image) != 1:
+                raise SystemExit("Could not find Secret Chat image capture protection")
+            source = source.replace(old_image, new_image, 1)
+    else:
+        old, new = fragments
+        if new not in source:
+            if source.count(old) != 1:
+                raise SystemExit(f"Could not find unique Secret Chat capture UI point: {kind}")
+            source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_chat_state(source: str) -> str:
     """Apply local Premium to the account-level premium state used by chat UI gates."""
     legacy = '''        self.accountPeerDisposable = (context.account.postbox.peerView(id: context.account.peerId)
@@ -7017,11 +7149,36 @@ def main() -> int:
     chat_controller = checkout / "submodules/TelegramUI/Sources/ChatController.swift"
     chat_controller_text = integrate_auto_scheduling(chat_controller.read_text(encoding="utf-8"))
     chat_controller_text = integrate_deleted_message_mark_toast(chat_controller_text)
+    chat_controller_text = integrate_secret_chat_video_capture_suppression(chat_controller_text)
+    chat_controller_text = integrate_secret_chat_capture_ui(chat_controller_text, "chat_controller")
     chat_controller_text = integrate_local_premium_chat_state(chat_controller_text)
     chat_controller_text = integrate_local_premium_todo_send_gate(chat_controller_text)
     chat_controller_text = integrate_local_premium_no_ads_action(chat_controller_text)
     chat_controller_text = integrate_local_premium_chat_reaction_state(chat_controller_text)
     chat_controller.write_text(chat_controller_text, encoding="utf-8", newline="\n")
+
+    screen_capture_path = checkout / "submodules/ScreenCaptureDetection/Sources/ScreenCaptureDetection.swift"
+    screen_capture_text = integrate_secret_chat_screenshot_capture(screen_capture_path.read_text(encoding="utf-8"))
+    screen_capture_path.write_text(screen_capture_text, encoding="utf-8", newline="\n")
+
+    gallery_path = checkout / "submodules/GalleryUI/Sources/GalleryController.swift"
+    gallery_text = integrate_still_screenshot_only(gallery_path.read_text(encoding="utf-8"))
+    gallery_path.write_text(gallery_text, encoding="utf-8", newline="\n")
+    secret_media_preview_path = checkout / "submodules/GalleryUI/Sources/SecretMediaPreviewController.swift"
+    secret_media_preview_text = integrate_still_screenshot_only(secret_media_preview_path.read_text(encoding="utf-8"))
+    secret_media_preview_path.write_text(secret_media_preview_text, encoding="utf-8", newline="\n")
+    chat_capture_node_path = checkout / "submodules/TelegramUI/Sources/ChatControllerNode.swift"
+    chat_capture_node_text = integrate_secret_chat_capture_ui(chat_capture_node_path.read_text(encoding="utf-8"), "chat_node")
+    chat_capture_node_path.write_text(chat_capture_node_text, encoding="utf-8", newline="\n")
+    message_menu_capture_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift"
+    message_menu_capture_text = integrate_secret_chat_capture_ui(message_menu_capture_path.read_text(encoding="utf-8"), "message_menu")
+    message_menu_capture_path.write_text(message_menu_capture_text, encoding="utf-8", newline="\n")
+    gallery_footer_capture_path = checkout / "submodules/GalleryUI/Sources/ChatItemGalleryFooterContentNode.swift"
+    gallery_footer_capture_text = integrate_secret_chat_capture_ui(gallery_footer_capture_path.read_text(encoding="utf-8"), "gallery_footer")
+    gallery_footer_capture_path.write_text(gallery_footer_capture_text, encoding="utf-8", newline="\n")
+    message_media_capture_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageInteractiveMediaNode/Sources/ChatMessageInteractiveMediaNode.swift"
+    message_media_capture_text = integrate_secret_chat_capture_ui(message_media_capture_path.read_text(encoding="utf-8"), "message_media")
+    message_media_capture_path.write_text(message_media_capture_text, encoding="utf-8", newline="\n")
 
     input_panels = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateInputPanels.swift"
     input_panels_text = integrate_local_premium_required_messaging_panel(input_panels.read_text(encoding="utf-8"))
@@ -7120,6 +7277,7 @@ def main() -> int:
     delete_confirmation_path.write_text(delete_confirmation_text, encoding="utf-8", newline="\n")
     reaction_context_menu_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift"
     reaction_context_menu_text = integrate_local_premium_reaction_context_menu(reaction_context_menu_path.read_text(encoding="utf-8"))
+    reaction_context_menu_text = integrate_secret_chat_capture_ui(reaction_context_menu_text, "message_menu")
     reaction_context_menu_path.write_text(reaction_context_menu_text, encoding="utf-8", newline="\n")
     reaction_tagging_path = checkout / "submodules/TelegramUI/Sources/ChatController.swift"
     reaction_tagging_text = integrate_local_premium_reaction_tagging(reaction_tagging_path.read_text(encoding="utf-8"))

@@ -1,5 +1,5 @@
 import pytest
-from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad, integrate_local_premium_speech_to_text_runtime, integrate_deleted_message_mark_toast
+from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad, integrate_local_premium_speech_to_text_runtime, integrate_deleted_message_mark_toast, integrate_secret_chat_screenshot_capture, integrate_still_screenshot_only, integrate_secret_chat_video_capture_suppression, integrate_secret_chat_capture_ui
 
 
 def test_saved_message_search_tags_use_account_local_premium():
@@ -2915,6 +2915,47 @@ def test_deleted_message_mark_uses_postbox_archive_and_transient_chat_notice():
     assert "settings.deletedMessageMark" in result
     assert "UndoOverlayController" in result
     assert integrate_deleted_message_mark_toast(result) == result
+
+
+def test_secret_chat_capture_matches_android_still_screenshot_behavior():
+    manager = integrate_secret_chat_screenshot_capture(_checkout_source("submodules/ScreenCaptureDetection/Sources/ScreenCaptureDetection.swift"))
+    assert "checkVideo: (() -> Bool)? = nil" in manager
+    assert "checkVideo?() ?? check()" in manager
+    assert integrate_secret_chat_screenshot_capture(manager) == manager
+
+    chat = integrate_secret_chat_video_capture_suppression(_checkout_source("submodules/TelegramUI/Sources/ChatController.swift"))
+    assert "addSecretChatMessageScreenshot(peerId: peerId)" in chat
+    assert "checkVideo: {" in chat and "return true" in chat
+    assert integrate_secret_chat_video_capture_suppression(chat) == chat
+
+    for path in (
+        "submodules/GalleryUI/Sources/GalleryController.swift",
+        "submodules/GalleryUI/Sources/SecretMediaPreviewController.swift",
+    ):
+        source = integrate_still_screenshot_only(_checkout_source(path))
+        assert "guard case .still = event else {" in source
+        assert "addSecretChatMessageScreenshot" in source
+        assert integrate_still_screenshot_only(source) == source
+
+    ui_targets = (
+        ("submodules/TelegramUI/Sources/ChatControllerNode.swift", "chat_node"),
+        ("submodules/TelegramUI/Sources/ChatController.swift", "chat_controller"),
+        ("submodules/TelegramUI/Sources/Chat/ChatControllerOpenMessageContextMenu.swift", "message_menu"),
+        ("submodules/GalleryUI/Sources/ChatItemGalleryFooterContentNode.swift", "gallery_footer"),
+        ("submodules/TelegramUI/Components/Chat/ChatMessageInteractiveMediaNode/Sources/ChatMessageInteractiveMediaNode.swift", "message_media"),
+    )
+    for path, kind in ui_targets:
+        source = integrate_secret_chat_capture_ui(_checkout_source(path), kind)
+        assert "Namespaces.Peer.SecretChat" in source
+        if kind == "chat_node":
+            assert "HistoryNodeContainer(isSecret: (chatPresentationInterfaceState.copyProtectionEnabled" in source
+        if kind == "chat_controller":
+            assert "let isSecret = strongSelf.presentationInterfaceState.copyProtectionEnabled && strongSelf.chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat" in source
+        if kind == "message_menu":
+            assert "disableScreenshots: isSecret && self.chatLocation.peerId?.namespace != Namespaces.Peer.SecretChat" in source
+        if kind == "message_media":
+            assert "captureProtected: message.id.peerId.namespace != Namespaces.Peer.SecretChat &&" in source
+        assert integrate_secret_chat_capture_ui(source, kind) == source
 
 
 def test_local_premium_unlocks_client_premium_required_messaging_panel():
