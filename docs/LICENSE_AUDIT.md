@@ -14,7 +14,7 @@ Release blocker: exhaustive license inventory and distribution review remain inc
 
 ## iOS inventory update — 2026-12-19
 
-The pinned Telegram-iOS checkout at SHA `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` and its 14 locked submodules were scanned for files named `LICENSE*`, `NOTICE*`, and `COPYING*`. The resulting 60 paths are listed in `ios_license_inventory.csv`. `license_hint` is a text-pattern/SPDX hint only, not a legal classification. Every row remains `PENDING_MANUAL_COMPATIBILITY_REVIEW`. This filename inventory does not include all source-level notices, generated binaries, or prove which packages are linked into the final app. Release compatibility review remains open.
+The pinned Telegram-iOS checkout at SHA `4334a025cfdfcbf10ed5d98d5f07914797e7c19f` and its 14 locked submodules were scanned for files named `LICENSE*`, `NOTICE*`, and `COPYING*`. All 60 recorded paths exist in the pinned checkout. `ios_license_inventory.csv` now classifies the visible notice text, including the Tomorrow Open Source Technology License 1.0 trademark variation, BoringSSL's mixed OpenSSL/ISC and third-party notices, FFmpeg's separate LGPL/GPL texts, and special or source-specific terms. `TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED` means the file text was inspected and categorized, while package use and final-binary linkage remain unknown. Four mixed/source-specific rows retain explicit manual-review hints. This filename inventory does not include all source-level notices, generated binaries, or prove which packages are linked into the final app. Release compatibility review remains open.
 
 ## WebRTC G.722 build-scope check — 2026-12-19
 
