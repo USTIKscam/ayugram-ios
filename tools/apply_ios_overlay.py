@@ -2898,6 +2898,118 @@ def integrate_local_premium_archive_settings(source: str) -> str:
     return source
 
 
+def integrate_deleted_message_mark_toast(source: str) -> str:
+    """Show a short local deleted-message mark after an eligible cloud message leaves Postbox."""
+    if "private struct AyuGramDeletedMarkToastRecord" not in source:
+        anchor = "public final class ChatControllerImpl: TelegramBaseController, ChatController, GalleryHiddenMediaTarget, UIDropInteractionDelegate, NotificationOpenHeldChat {"
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique ChatControllerImpl declaration for deleted mark toast")
+        declaration = '''private struct AyuGramDeletedMarkToastRecord: Decodable {
+    let messageId: String
+    let text: String
+}
+
+'''
+        source = source.replace(anchor, declaration + anchor, 1)
+
+    disposable_anchor = "    let sentMessageEventsDisposable = MetaDisposable()\n"
+    disposable_line = "    let ayuGramDeletedMessageMarkDisposable = MetaDisposable()\n"
+    if disposable_line not in source:
+        if source.count(disposable_anchor) != 1:
+            raise SystemExit("Could not find unique ChatController disposable insertion point")
+        source = source.replace(disposable_anchor, disposable_anchor + disposable_line, 1)
+
+    load_anchor = "        self.loadDisplayNodeImpl()\n"
+    if "ayuGramDeletedMessageMarkDisposable.set(" not in source:
+        if source.count(load_anchor) != 1:
+            raise SystemExit("Could not find unique ChatController display-node setup point")
+        setup = '''        self.ayuGramDeletedMessageMarkDisposable.set((self.context.account.stateManager.deletedMessages
+        |> deliverOnMainQueue).start(next: { [weak self] deletedIds in
+            guard let self,
+                  self.traceVisibility(),
+                  let peerId = self.chatLocation.peerId else {
+                return
+            }
+            let settings = AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load()
+            guard settings.saveDeletedMessages else {
+                return
+            }
+            let messageIdDescriptions = deletedIds.compactMap { deletedId -> String? in
+                switch deletedId {
+                case let .messageId(messageId) where messageId.peerId == peerId:
+                    return messageId.description
+                case let .global(id) where peerId.namespace == Namespaces.Peer.CloudUser || peerId.namespace == Namespaces.Peer.CloudGroup:
+                    return "\\(peerId):\\(Namespaces.Message.Cloud)_\\(id)"
+                default:
+                    return nil
+                }
+            }
+            guard !messageIdDescriptions.isEmpty else {
+                return
+            }
+            let key = NoticeEntryKey(namespace: ValueBoxKey("ayugram.deletedText.v1"), key: ValueBoxKey("records"))
+            let _ = self.context.account.postbox.transaction { transaction -> [AyuGramDeletedMarkToastRecord] in
+                let records = transaction.getNoticeEntry(key: key)?.get([AyuGramDeletedMarkToastRecord].self) ?? []
+                let ids = Set(messageIdDescriptions)
+                return records.filter { ids.contains($0.messageId) }
+            }
+            |> deliverOnMainQueue
+            |> take(1)
+            |> start(next: { [weak self] records in
+                guard let self, let record = records.first else {
+                    return
+                }
+                let preview = String(record.text.prefix(180))
+                let text = preview.isEmpty ? settings.deletedMessageMark : "\\(settings.deletedMessageMark) \\(preview)"
+                self.present(UndoOverlayController(presentationData: self.presentationData, content: .info(title: nil, text: text, timeout: 5.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
+            })
+        }))
+'''
+        source = source.replace(load_anchor, load_anchor + setup, 1)
+
+    legacy_message_id_filter = '''            let messageIds = deletedIds.compactMap { deletedId -> MessageId? in
+                if case let .messageId(messageId) = deletedId, messageId.peerId == peerId {
+                    return messageId
+                }
+                return nil
+            }
+            guard !messageIds.isEmpty else {
+                return
+            }
+'''
+    migrated_message_id_filter = '''            let messageIdDescriptions = deletedIds.compactMap { deletedId -> String? in
+                switch deletedId {
+                case let .messageId(messageId) where messageId.peerId == peerId:
+                    return messageId.description
+                case let .global(id) where peerId.namespace == Namespaces.Peer.CloudUser || peerId.namespace == Namespaces.Peer.CloudGroup:
+                    return "\\(peerId):\\(Namespaces.Message.Cloud)_\\(id)"
+                default:
+                    return nil
+                }
+            }
+            guard !messageIdDescriptions.isEmpty else {
+                return
+            }
+'''
+    if legacy_message_id_filter in source:
+        source = source.replace(legacy_message_id_filter, migrated_message_id_filter, 1)
+    if "let ids = Set(messageIds.map(\\.description))" in source:
+        source = source.replace("let ids = Set(messageIds.map(\\.description))", "let ids = Set(messageIdDescriptions)", 1)
+
+    required = [
+        "AyuGramDeletedMarkToastRecord",
+        "stateManager.deletedMessages",
+        "settings.saveDeletedMessages",
+        "case let .global(id)",
+        'ValueBoxKey("ayugram.deletedText.v1")',
+        "settings.deletedMessageMark",
+        "UndoOverlayController",
+    ]
+    if any(fragment not in source for fragment in required):
+        raise SystemExit("Could not verify local deleted-message mark toast")
+    return source
+
+
 def integrate_local_premium_chat_state(source: str) -> str:
     """Apply local Premium to the account-level premium state used by chat UI gates."""
     legacy = '''        self.accountPeerDisposable = (context.account.postbox.peerView(id: context.account.peerId)
@@ -6904,6 +7016,7 @@ def main() -> int:
 
     chat_controller = checkout / "submodules/TelegramUI/Sources/ChatController.swift"
     chat_controller_text = integrate_auto_scheduling(chat_controller.read_text(encoding="utf-8"))
+    chat_controller_text = integrate_deleted_message_mark_toast(chat_controller_text)
     chat_controller_text = integrate_local_premium_chat_state(chat_controller_text)
     chat_controller_text = integrate_local_premium_todo_send_gate(chat_controller_text)
     chat_controller_text = integrate_local_premium_no_ads_action(chat_controller_text)

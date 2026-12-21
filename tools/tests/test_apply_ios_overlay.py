@@ -1,5 +1,5 @@
 import pytest
-from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad, integrate_local_premium_speech_to_text_runtime
+from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad, integrate_local_premium_speech_to_text_runtime, integrate_deleted_message_mark_toast
 
 
 def test_saved_message_search_tags_use_account_local_premium():
@@ -2901,6 +2901,20 @@ def test_local_premium_chat_state_updates_limit_signal():
     result = integrate_local_premium_chat_state(source)
     assert "localPremium" in result and "peerView.peers" in result
     assert integrate_local_premium_chat_state(result) == result
+
+
+def test_deleted_message_mark_uses_postbox_archive_and_transient_chat_notice():
+    source = _checkout_source("submodules/TelegramUI/Sources/ChatController.swift")
+    result = integrate_deleted_message_mark_toast(source)
+    assert "stateManager.deletedMessages" in result
+    assert "messageId.peerId == peerId" in result
+    assert "case let .global(id)" in result
+    assert '"\\(peerId):\\(Namespaces.Message.Cloud)_\\(id)"' in result
+    assert 'ValueBoxKey("ayugram.deletedText.v1")' in result
+    assert "settings.saveDeletedMessages" in result
+    assert "settings.deletedMessageMark" in result
+    assert "UndoOverlayController" in result
+    assert integrate_deleted_message_mark_toast(result) == result
 
 
 def test_local_premium_unlocks_client_premium_required_messaging_panel():
