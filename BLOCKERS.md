@@ -714,3 +714,5 @@
 - 2026-12-22: AyuSync UI wording now accurately describes encrypted manual file transfer. Local regression checks pass (186 tests, Android audit 33 preferences / 53 features, py_compile, diff-check). This copy/test change is not included in run #15 and has no macOS Swift/Bazel validation yet.
 
 - 2026-12-22 23:38 UTC: Device #15 remains active in arm64 build. Live-log API storage 404 and UI pagination prevent a fresh exact Bazel count; last reliable count is 7,324/14,882. No IPA/artifact yet. Simulator #67 is also building with no artifact. Do not claim baseline gate or ETA.
+
+- 2026-12-22: Новая source regression подтверждает local Premium → V2 folder state → Story posting gate, локальные 187 tests зелёные. Полная Swift/Bazel проверка ещё не получена. Device run #15 всё ещё строится, IPA/artifact отсутствуют.

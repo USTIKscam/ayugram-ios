@@ -3014,6 +3014,21 @@ def test_local_premium_story_high_quality_prefetch_in_v2_list_is_live():
     assert integrate_local_premium_chat_ui_gates(result) == result
 
 
+def test_local_premium_v2_story_posting_uses_reactive_folder_entitlement():
+    from tools.apply_ios_overlay import integrate_local_premium_chat_ui_gates
+    folders = _checkout_source("submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift")
+    folders = integrate_local_premium_chat_ui_gates(folders)
+    stories = _checkout_source("submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenStories.swift")
+
+    assert "ayuGramLocalPremiumSignal(accountPeerId: accountPeerId.toInt64())" in folders
+    assert "(accountPeer?.isPremium ?? false) || localPremium" in folders
+    assert "self.isPremium = isPremium" in folders
+    camera = stories.split("func openStoryCamera", 1)[1].split("func displayContinueLiveStream", 1)[0]
+    assert "case .premium:" in camera
+    assert "if !self.isPremium" in camera
+    assert integrate_local_premium_chat_ui_gates(folders) == folders
+
+
 def test_local_premium_account_context_includes_server_and_local_status():
     from tools.apply_ios_overlay import integrate_local_premium_context
     source = _checkout_source("submodules/TelegramUI/Sources/AccountContext.swift")
