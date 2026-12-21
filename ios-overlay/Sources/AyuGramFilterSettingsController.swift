@@ -358,8 +358,6 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
         "uk": "Експорт"
     ],
     "Export encrypted read-state file": ["be": "Экспартаваць зашыфраваны файл стану прачытання", "es": "Exportar archivo cifrado del estado de lectura", "pt": "Exportar arquivo criptografado do estado de leitura", "uk": "Експортувати зашифрований файл стану прочитання"],
-    "Export AyuSync read-state file": ["be": "Экспартаваць файл стану прачытання AyuSync", "es": "Exportar archivo de lectura de AyuSync", "pt": "Exportar arquivo de leitura do AyuSync", "uk": "Експортувати файл стану прочитання AyuSync"],
-    "Import AyuSync read-state file": ["be": "Імпартаваць файл стану прачытання AyuSync", "es": "Importar archivo de lectura de AyuSync", "pt": "Importar arquivo de leitura do AyuSync", "uk": "Імпортувати файл стану прочитання AyuSync"],
     "Choose a passphrase of at least 8 characters. Use the same passphrase when importing on your other device.": ["be": "Задайце пароль не карацейшы за 8 сімвалаў. Увядзіце яго ж пры імпарце на іншай прыладзе.", "es": "Elige una contraseña de al menos 8 caracteres. Usa la misma al importar en el otro dispositivo.", "pt": "Escolha uma senha com pelo menos 8 caracteres. Use a mesma ao importar no outro dispositivo.", "uk": "Задайте пароль завдовжки від 8 символів. Використайте його під час імпорту на іншому пристрої."],
     "Passphrase": ["be": "Пароль", "es": "Contraseña", "pt": "Senha", "uk": "Пароль"],
     "Passphrase too short": ["be": "Пароль занадта кароткі", "es": "Contraseña demasiado corta", "pt": "Senha muito curta", "uk": "Пароль закороткий"],
@@ -1301,11 +1299,11 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
                 arguments.showDeletedHistory()
             })
         case .exportReadState:
-            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Export AyuSync read-state file", "Экспортировать файл AyuSync"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Export encrypted read-state file", "Экспорт зашифрованного файла прочтения"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.exportReadState()
             })
         case .importReadState:
-            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Import AyuSync read-state file", "Импортировать файл AyuSync"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Import encrypted read-state file", "Импорт зашифрованного файла прочтения"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.importReadState()
             })
         case let .saveFormatting(value):

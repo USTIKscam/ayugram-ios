@@ -1914,6 +1914,13 @@ def test_ayusync_read_state_transfer_is_encrypted_and_local_only():
     apply_state = screen.split("private func ayuGramApplyReadStateTransfer", 1)[1].split("private var ayuGramReadStateTransferPickerKey", 1)[0]
     assert "setNeedsIncomingReadStatePush" not in apply_state
     assert "localUnreadCount > record.unreadCount" in apply_state
+    assert 'title: ayuGramFilterString("Export encrypted read-state file"' in screen
+    assert 'title: ayuGramFilterString("Import encrypted read-state file"' in screen
+    assert "Export AyuSync read-state file" not in screen
+    assert "Import AyuSync read-state file" not in screen
+    explanation = screen.split('entries.append(.explanation(ayuGramFilterString("These account-local settings', 1)[1].split('entries.append(.localPremiumExplanation)', 1)[0]
+    assert "Read-state files are manually encrypted and transferred between your devices." in explanation
+    assert "It does not send Telegram read receipts." in explanation
 
 
 def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():
