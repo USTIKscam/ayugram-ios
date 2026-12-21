@@ -773,3 +773,5 @@
 - 2026-12-21 23:11 UTC: Device run #15 50921908864 успешно завершил upstream checkout закреплённого SHA, применение overlay, временные AltStore signing profiles и private config; шаг Build arm64 device IPA начался на commit 00b3f0. Simulator #67 также прошёл checkout/overlay и выполняет Bazel build. Логи обоих job недоступны через Actions job-log API (BlobNotFound 404), поэтому Swift compiler diagnostics пока неизвестны. IPA verification/encryption/upload pending.
 
 - 2026-12-21 23:24 UTC: Через live Actions UI прочитан Bazel tail device #15. Сборка продвинулась до 4,172 / 14,882 actions и компилирует TelegramApi. В текущем логе rror: отсутствует; AyuGramFilterSettingsController ещё не появился в tail. Device workflow остаётся in progress, IPA verify/encrypt/upload pending.
+
+- 2026-12-21 23:26 UTC: Live tail device #15 достиг 4,289 / 14,882 Bazel actions и продолжает компилировать TelegramApi; в tail нет Swift rror:. Видны upstream subcodec integer-conversion warnings и sysctl: command not found в TD generation script, после этой строки cmake продолжил выполнение. IPA steps ещё pending.

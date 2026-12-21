@@ -706,3 +706,5 @@
 - 2026-12-21 23:11 UTC: Device #15 достиг arm64 IPA build, но compiler output endpoint отвечает BlobNotFound/404. Пока невозможно подтвердить Swift/Bazel compile или определить ошибку из лога. Artifact отсутствует до завершения verify/encrypt/upload.
 
 - 2026-12-21 23:24 UTC: Device #15 live Bazel tail достиг 4,172/14,882. Ошибок пока не видно, но AyuGram settings source ещё не компилировался. Продолжить наблюдение того же run.
+
+- 2026-12-21 23:26 UTC: В device log есть upstream TD warning sysctl: command not found, однако CMake продолжил работу. Это пока не terminal error. AyuGram target ещё не дошёл до compile.
