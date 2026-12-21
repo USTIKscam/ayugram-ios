@@ -2998,6 +2998,24 @@ func inputPanel(context: AccountContext, chatPresentationInterfaceState: ChatPre
     assert integrate_local_premium_required_messaging_panel(result) == result
 
 
+def test_local_premium_bypasses_empty_chat_gate_and_declares_settings_dependency():
+    from tools.apply_ios_overlay import integrate_local_premium_empty_chat_gate
+
+    source = """import Foundation
+import AccountContext
+if peerIsUser {
+                } else if interfaceState.isPremiumRequiredForMessaging {
+                    contentType = .premiumRequired
+                }
+"""
+    build = 'deps = [\n        "//submodules/AccountContext",\n    ],\n'
+    result, updated_build = integrate_local_premium_empty_chat_gate(source, build)
+    assert "import SettingsModel\n" in result
+    assert "interfaceState.isPremiumRequiredForMessaging && !(interfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium)" in result
+    assert '"//submodules/SettingsModel"' in updated_build
+    assert integrate_local_premium_empty_chat_gate(result, updated_build) == (result, updated_build)
+
+
 def test_local_premium_self_emoji_status_action_is_exposed():
     from tools.apply_ios_overlay import integrate_local_premium_self_emoji_status_action
     source = _checkout_source("submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift")

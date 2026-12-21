@@ -3186,6 +3186,34 @@ def integrate_local_premium_required_messaging_panel(source: str) -> str:
     return source.replace(matches[0], updated, 1)
 
 
+def integrate_local_premium_empty_chat_gate(source: str, build: str) -> tuple[str, str]:
+    """Use account-local Premium to bypass the client-only empty-chat gate."""
+    import_line = "import AccountContext\n"
+    settings_import = "import SettingsModel\n"
+    if settings_import not in source:
+        if source.count(import_line) != 1:
+            raise SystemExit("Could not find unique AccountContext import for empty-chat Premium gate")
+        source = source.replace(import_line, import_line + settings_import, 1)
+
+    legacy = "                } else if interfaceState.isPremiumRequiredForMessaging {\n"
+    updated = "                } else if interfaceState.isPremiumRequiredForMessaging && !(interfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium) {\n"
+    if updated not in source:
+        if source.count(legacy) != 1:
+            raise SystemExit("Could not find unique ChatEmptyNode premium-required content gate")
+        source = source.replace(legacy, updated, 1)
+
+    settings_dependency = '        "//submodules/SettingsModel",\n'
+    account_dependency = '        "//submodules/AccountContext",\n'
+    if settings_dependency not in build:
+        if build.count(account_dependency) != 1:
+            raise SystemExit("Could not find unique ChatEmptyNode AccountContext dependency")
+        build = build.replace(account_dependency, account_dependency + settings_dependency, 1)
+
+    if updated not in source or settings_dependency not in build:
+        raise SystemExit("Could not verify local Premium ChatEmptyNode integration")
+    return source, build
+
+
 def integrate_local_premium_chat_list_filters(source: str) -> str:
     """Apply account-local Premium to chat-folder tab limits and ordering."""
     legacy = (
@@ -7190,6 +7218,14 @@ def main() -> int:
     input_panels = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateInputPanels.swift"
     input_panels_text = integrate_local_premium_required_messaging_panel(input_panels.read_text(encoding="utf-8"))
     input_panels.write_text(input_panels_text, encoding="utf-8", newline="\n")
+    chat_empty_node = checkout / "submodules/TelegramUI/Components/Chat/ChatEmptyNode/Sources/ChatEmptyNode.swift"
+    chat_empty_build = checkout / "submodules/TelegramUI/Components/Chat/ChatEmptyNode/BUILD"
+    chat_empty_text, chat_empty_build_text = integrate_local_premium_empty_chat_gate(
+        chat_empty_node.read_text(encoding="utf-8"),
+        chat_empty_build.read_text(encoding="utf-8"),
+    )
+    chat_empty_node.write_text(chat_empty_text, encoding="utf-8", newline="\n")
+    chat_empty_build.write_text(chat_empty_build_text, encoding="utf-8", newline="\n")
     chat_display_path = checkout / "submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift"
     chat_display_text = integrate_local_premium_chat_display_gates(chat_display_path.read_text(encoding="utf-8"))
     chat_display_path.write_text(chat_display_text, encoding="utf-8", newline="\n")
