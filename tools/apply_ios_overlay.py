@@ -1192,7 +1192,7 @@ private func ayuGramShouldMarkReadAfterSend(accountPeerId: PeerId) -> Bool {
 
 
 def integrate_message_text_history(source: str) -> str:
-    """Store bounded prior text revisions for ordinary, non-expiring cloud messages."""
+    """Store bounded prior revisions and deleted messages, including Secret Chat TTL."""
     if "import SettingsModel\n" not in source:
         if "import Postbox\n" in source:
             source = source.replace("import Postbox\n", "import Postbox\nimport SettingsModel\n", 1)
@@ -1237,6 +1237,8 @@ private func ayuGramArchiveCachedMedia(mediaBox: MediaBox, accountPeerId: PeerId
     let scopeAllowsMedia: Bool
     switch message.id.peerId.namespace {
     case Namespaces.Peer.CloudUser:
+        scopeAllowsMedia = settings?.saveMediaInPrivateChats ?? true
+    case Namespaces.Peer.SecretChat:
         scopeAllowsMedia = settings?.saveMediaInPrivateChats ?? true
     case Namespaces.Peer.CloudGroup:
         scopeAllowsMedia = settings?.saveMediaInPrivateGroups ?? true
@@ -1393,11 +1395,11 @@ private struct AyuGramDeletedMessageTextRecord: Codable {
 }
 
 private func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message) {
-    guard message.id.namespace == Namespaces.Message.Cloud,
-          message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel,
-          !message.flags.contains(.CopyProtected),
+    let isCloudMessage = message.id.namespace == Namespaces.Message.Cloud && (message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel)
+    let isSecretMessage = message.id.peerId.namespace == Namespaces.Peer.SecretChat && (message.id.namespace == Namespaces.Message.SecretIncoming || message.id.namespace == Namespaces.Message.Local)
+    guard isCloudMessage || isSecretMessage,
           message.text.utf16.count <= 16384,
-          !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) else {
+          !message.attributes.contains(where: { $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) else {
         return
     }
 
@@ -1687,12 +1689,21 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
     }
 '''
     updated_deleted_bot_guard_one_line = "    guard settings?.saveDeletedMessages != false, !(settings?.saveForBots == false && ayuGramDialogIsBot(message)) else { return }"
+    legacy_deleted_guard = '''    guard message.id.namespace == Namespaces.Message.Cloud,
+          message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel,
+          !message.flags.contains(.CopyProtected),
+          message.text.utf16.count <= 16384,
+          !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) else {
+        return
+    }
+'''
     if previous_deleted_bot_guard in source:
         source = source.replace(previous_deleted_bot_guard, updated_deleted_bot_guard, 1)
     elif previous_deleted_bot_guard_one_line in source:
         source = source.replace(previous_deleted_bot_guard_one_line, "    guard settings?.saveDeletedMessages != false, !(settings?.saveForBots == false && ayuGramDialogIsBot(message)) else { return }", 1)
     elif updated_deleted_bot_guard not in source and updated_deleted_bot_guard_one_line not in source:
         raise SystemExit("Could not verify deleted-message bot dialog guard")
+    source = source.replace(legacy_deleted_guard, "", 1)
 
     bot_helper = '''private func ayuGramDialogIsBot(_ message: Message) -> Bool {
     guard message.id.peerId.namespace == Namespaces.Peer.CloudUser else {
@@ -1818,9 +1829,43 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
     deleted_start = source.find("private func ayuGramSaveDeletedMessageText(")
     user_archive_start = source.find("public func ayuGramArchiveMessageForUserAction(", deleted_start)
     deleted_helper = source[deleted_start:user_archive_start]
-    if "!message.containsSecretMedia" not in deleted_helper:
-        deleted_helper = deleted_helper.replace("          !message.flags.contains(.CopyProtected),\n", "          !message.flags.contains(.CopyProtected),\n          !message.containsSecretMedia,\n", 1)
-    deleted_helper = deleted_helper.replace("          !message.text.isEmpty,\n", "", 1)
+    old_deleted_guard = '''    guard message.id.namespace == Namespaces.Message.Cloud,
+          message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel,
+          !message.flags.contains(.CopyProtected),
+          message.text.utf16.count <= 16384,
+          !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) else {
+        return
+    }
+'''
+    new_deleted_guard = '''    let isCloudMessage = message.id.namespace == Namespaces.Message.Cloud && (message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel)
+    let isSecretMessage = message.id.peerId.namespace == Namespaces.Peer.SecretChat && (message.id.namespace == Namespaces.Message.SecretIncoming || message.id.namespace == Namespaces.Message.Local)
+    guard isCloudMessage || isSecretMessage,
+          message.text.utf16.count <= 16384,
+          !message.attributes.contains(where: { $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) else {
+        return
+    }
+'''
+    current_cloud_deleted_guard = '''    guard message.id.namespace == Namespaces.Message.Cloud,
+          message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel,
+          !message.flags.contains(.CopyProtected),
+          message.text.utf16.count <= 16384,
+          !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute }) else {
+        return
+    }
+'''
+    if old_deleted_guard in deleted_helper:
+        deleted_helper = deleted_helper.replace(old_deleted_guard, new_deleted_guard, 1)
+    elif current_cloud_deleted_guard in deleted_helper:
+        deleted_helper = deleted_helper.replace(current_cloud_deleted_guard, new_deleted_guard, 1)
+    elif "Namespaces.Message.SecretIncoming" not in deleted_helper and "guard message.id.namespace == Namespaces.Message.Cloud" in deleted_helper:
+        deleted_helper, replacement_count = re.subn(r"    guard message\.id\.namespace == Namespaces\.Message\.Cloud,.*?        return\n    }\n", new_deleted_guard, deleted_helper, count=1, flags=re.DOTALL)
+        if replacement_count != 1:
+            raise SystemExit("Could not locate legacy deleted-message eligibility guard")
+    elif "Namespaces.Message.SecretIncoming" not in deleted_helper:
+        signature = "private func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message) {\n"
+        if deleted_helper.count(signature) != 1:
+            raise SystemExit("Could not find legacy deleted-message helper signature")
+        deleted_helper = deleted_helper.replace(signature, signature + new_deleted_guard, 1)
     deleted_settings_guard = '''    guard settings?.saveDeletedMessages != false,
           !(settings?.saveForBots == false && ayuGramDialogIsBot(message)) else {
         return

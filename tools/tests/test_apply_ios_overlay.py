@@ -1980,11 +1980,11 @@ extension ReplayContext {
     result = integrate_message_text_history(source)
     assert result.index("let previousMessage = transaction.getMessage(id)") < result.index("transaction.updateMessage")
     assert "ayuGramSavePreviousMessageText(transaction: transaction, mediaBox: self.mediaBox, accountPeerId: self.accountPeerId, message: previousMessage)" in result
-    assert "Namespaces.Peer.SecretChat" not in result.split("private func ayuGramSavePreviousMessageText", 1)[1].split("extension ReplayContext", 1)[0]
+    previous_helper = result.split("private func ayuGramSavePreviousMessageText", 1)[1].split("private struct AyuGramDeletedMessageTextRecord", 1)[0]
+    assert "Namespaces.Peer.SecretChat" not in previous_helper
     assert "message.text.utf16.count <= 16384" in result
     previous_helper = result.split("private func ayuGramSavePreviousMessageText", 1)[1].split("private struct AyuGramDeletedMessageTextRecord", 1)[0]
     assert "ayuGramArchiveCachedMedia(mediaBox: mediaBox, accountPeerId: accountPeerId, message: message)" in previous_helper
-    assert "!message.containsSecretMedia" in previous_helper
     media_helper = result.split("private func ayuGramArchiveCachedMedia", 1)[1].split("private func ayuGramSavePreviousMessageText", 1)[0]
     assert "guard settings?.saveMedia != false else { return }" in media_helper
     assert "settings?.saveMediaInPrivateChats ?? true" in media_helper
@@ -2020,11 +2020,12 @@ extension ReplayContext {
     assert "let entities: [MessageTextEntity]?" in result
     deleted_helper = result.split("private func ayuGramSaveDeletedMessageText", 1)[1].split("extension ReplayContext", 1)[0]
     assert "ayuGramArchiveCachedMedia(mediaBox: mediaBox, accountPeerId: accountPeerId, message: message)" in deleted_helper
-    assert "!message.containsSecretMedia" in deleted_helper
+    assert "!message.containsSecretMedia" not in deleted_helper
     assert deleted_helper.index("ayuGramArchiveCachedMedia(mediaBox:") < deleted_helper.index("records.append(AyuGramDeletedMessageTextRecord")
     assert "guard !message.text.isEmpty else { return }" not in deleted_helper
-    assert "!message.flags.contains(.CopyProtected)" in deleted_helper
-    assert "AutoremoveTimeoutMessageAttribute" in deleted_helper
+    assert "!message.flags.contains(.CopyProtected)" not in deleted_helper
+    assert "Namespaces.Message.SecretIncoming" in deleted_helper
+    assert "Namespaces.Message.Local" in deleted_helper
     assert "EphemeralReplacementMessageAttribute" in deleted_helper
     assert "records.count > 100" in deleted_helper
     assert integrate_message_text_history(result) == result
