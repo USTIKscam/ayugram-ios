@@ -769,3 +769,5 @@
 - 2026-12-22: Device #18/Simulator #70 at ~3.6k/~2.9k Bazel actions, compiling dependencies. Neither package verification nor IPA artifact exists yet.
 
 - 2026-12-22: Active Bazel builds #18/#70 at ~3.9k/~3.0k actions. IPA has not yet been built or verified.
+
+- 2026-12-22: Device #18/Simulator #70 remain in Bazel compile at ~3,924/~3,004 actions. No terminal failure; IPA not available yet.
