@@ -170,6 +170,8 @@ def test_settings_account_limits_use_effective_account_context_premium():
     assert "import SettingsModel\n" in logout_result
     assert "accountAndPeer?.0.isPremium == true" in logout_result
     assert "if accountContext.isPremium" in logout_result
+    assert "for (accountContext, _, _) in accountsAndPeers" in logout_result
+    assert "for (accountContext, peer, _) in accountsAndPeers" not in logout_result
     assert integrate_local_premium_account_limit(logout_result) == logout_result
 
     settings_items = '''    if data.peer?.isPremium == true && !context.account.testingEnvironment {
@@ -2834,6 +2836,8 @@ def test_local_premium_covers_all_selective_privacy_gates():
     source = _checkout_source("submodules/SettingsUI/Sources/Privacy and Security/SelectivePrivacySettingsController.swift")
     result = integrate_local_premium_voice_message_privacy_editor(source)
     assert "let isPremium = (peer?.isPremium ?? false) || localPremium" in result
+    assert "if case .presence = kind, peer != nil {" in result
+    assert "if case .presence = kind, let peer {" not in result
     assert "isVoiceMessagePrivacy" not in result
     assert "if !isPremium {" in result
     assert "if !peer.isPremium {" not in result
