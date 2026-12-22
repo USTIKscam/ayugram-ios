@@ -818,3 +818,5 @@
 - 2026-12-22: Повторная проверка очереди показала device #18 и Simulator #70 всё ещё queued на SHA 355823f; runner пока не назначен. Android audit повторно прошёл: 33 literal preferences и 53 feature rows соответствуют закреплённому источнику/README. Ayu-A18 остаётся частичным только по нативной Telegram forward attribution: удалённый source message нельзя форвардить серверно, iOS отправляет явную локальную атрибуцию и текст/медиа.
 
 - 2026-12-22: После ожидания runner device #18 назначен на GitHub macOS runner 1000000225 и проходит pinned Telegram-iOS checkout. Simulator #70 всё ещё queued. Исправление SettingsUI включено в SHA 355823f; compile outcome пока неизвестен.
+
+- 2026-12-22: Device #18 завершил source fetch, overlay, временные профили и private build config успешно; выполняется arm64 IPA Bazel build. Steps Verify/Encrypt/Upload пока pending. Simulator #70 остаётся queued.

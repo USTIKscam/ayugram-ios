@@ -751,3 +751,5 @@
 - 2026-12-22: Актуальные #18/#70 остаются queued без runner на SHA 355823f. Android audit прошёл (33 preferences, 53 matrix rows). Native forward header для Ayu-A18 недостижим после удаления оригинального сообщения; реализован локальный attribution fallback. Проверенной IPA всё ещё нет.
 
 - 2026-12-22: Device #18 перешёл из очереди в in_progress на runner 1000000225 и загружает pinned Telegram-iOS; Simulator #70 без runner. Новая IPA не создана.
+
+- 2026-12-22: Device #18 на SHA 355823f успешно прошёл подготовительные шаги и сейчас собирает arm64 IPA. Проверка и artifact ещё отсутствуют. Simulator #70 queued.
