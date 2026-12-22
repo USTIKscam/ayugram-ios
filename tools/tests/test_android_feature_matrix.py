@@ -14,3 +14,6 @@ def test_flexible_history_risk_matches_existing_cached_media_port():
     assert "already-cached permitted media" in row["risk"]
     assert "media copying is still unported" not in row["risk"]
     assert "no remote fetching" in row["risk"]
+    assert row["implementation_status"] == "IMPLEMENTED_UNVERIFIED"
+    assert "Implemented iOS adaptation" in row["blocker"]
+    assert "Full Bazel compilation and iPhone checks" in row["blocker"]
