@@ -755,3 +755,5 @@
 - 2026-12-22: Device #18 на SHA 355823f успешно прошёл подготовительные шаги и сейчас собирает arm64 IPA. Проверка и artifact ещё отсутствуют. Simulator #70 queued.
 
 - 2026-12-22: Device #18 и Simulator #70 получили отдельные macOS runners, подготовительные шаги успешны; оба сейчас в Bazel build. IPA ещё не прошла post-build verify/artifact upload.
+
+- 2026-12-22: Device #18/Simulator #70 продолжают Bazel analysis (около 94k targets каждый). Ошибок предыдущего класса пока не видно. Завершённой компиляции и IPA нет.
