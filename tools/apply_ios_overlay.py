@@ -3905,11 +3905,15 @@ def integrate_local_premium_create_bot_gate(source: str) -> str:
             raise SystemExit("Could not find unique CreateBotScreen Premium subscription")
         source = source.replace(old, new, 1)
     old_error_limit = "                        let isPremium = (await component.context.engine.data.get(\n                            TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)\n                        ).get())?.isPremium ?? false\n"
-    new_error_limit = "                        let serverIsPremium = (await component.context.engine.data.get(\n                            TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)\n                        ).get())?.isPremium ?? false\n                        let isPremium = serverIsPremium || component.context.isPremium\n"
+    new_error_limit = "                        let serverIsPremium = (await component.context.engine.data.get(\n                            TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)\n                        ).get())?.isPremium ?? false\n                        let isPremium = serverIsPremium || component.context.isPremium || ayuGramIsLocalPremium(accountPeerId: component.context.account.peerId.toInt64())\n"
     if new_error_limit not in source:
-        if source.count(old_error_limit) != 1:
+        legacy_error_limit = "                        let serverIsPremium = (await component.context.engine.data.get(\n                            TelegramEngine.EngineData.Item.Peer.Peer(id: component.context.account.peerId)\n                        ).get())?.isPremium ?? false\n                        let isPremium = serverIsPremium || component.context.isPremium\n"
+        if source.count(old_error_limit) == 1:
+            source = source.replace(old_error_limit, new_error_limit, 1)
+        elif source.count(legacy_error_limit) == 1:
+            source = source.replace(legacy_error_limit, new_error_limit, 1)
+        else:
             raise SystemExit("Could not find unique CreateBotScreen server-limit fallback")
-        source = source.replace(old_error_limit, new_error_limit, 1)
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:

@@ -1440,7 +1440,7 @@ import AccountContext
     assert "import SettingsModel\n" in result
     assert "ayuGramLocalPremiumSignal(accountPeerId: component.context.account.peerId.toInt64())" in result
     assert "return (peer?.isPremium ?? false) || localPremium" in result
-    assert "let isPremium = serverIsPremium || component.context.isPremium" in result
+    assert "let isPremium = serverIsPremium || component.context.isPremium || ayuGramIsLocalPremium(accountPeerId: component.context.account.peerId.toInt64())" in result
     assert integrate_local_premium_create_bot_gate(result) == result
 
 
