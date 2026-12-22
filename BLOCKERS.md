@@ -774,3 +774,4 @@
 
 - 2026-12-22: Device #18/Simulator #70 have progressed to ~5.0k/~3.2k Bazel actions. No failure yet; IPA remains unavailable until device build and verification finish.
 - 2026-12-22: Актуальный blocker — незавершённые GitHub macOS Bazel jobs #18 и #70 на SHA 355823f. Device build 5,446/14,882 actions, Simulator 3,594/14,792. IPA verification и upload не начались. Функциональный порт также не закрыт: матрица содержит ещё partial/not-implemented и unverified строки, поэтому текущая сборка только проверяет компиляцию overlay и не означает полноту AyuGram parity.
+- 2026-12-22: Повторный live poll подтвердил, что #18/#70 продолжают работать, а не зависли в терминальном состоянии. Device: 5,534/14,882, Simulator: 3,810/14,792. Обе IPA/package verification стадии ещё не стартовали.

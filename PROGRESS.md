@@ -841,3 +841,4 @@
 
 - 2026-12-22: Live device #18 Bazel count reached 5,009/14,882 (BoringSSL); Simulator #70 reached 3,188/14,792 (Lean). Both jobs active, no visible errors, IPA validation still pending.
 - 2026-12-22: Повторно проверены активные GitHub jobs #18/#70. Device #18 выполняет arm64 Bazel build на SHA 355823f, свежий live log показывает 5,446/14,882 actions. Simulator #70 показывает 3,594/14,792 actions. Ошибок Swift в новых хвостах не видно. Verify/Encrypt/Upload шаги device workflow ещё pending, IPA отсутствует.
+- 2026-12-22: Live log через 90 секунд подтвердил продвижение активных job #18/#70: device 5,534/14,882 actions, Simulator 3,810/14,792. Device выполняет libvpx genrule, Simulator компилирует WebProxyTransport. Job status остаётся in_progress; ошибок сборки не видно. IPA verify/encrypt/upload пока не достигнуты.
