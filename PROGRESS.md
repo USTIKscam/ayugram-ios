@@ -857,3 +857,4 @@
 - 2026-12-22: After another two-minute live wait, device #18 advanced to 6,943/14,882 (TelegramUI RichTextEngineEditor), Simulator #70 to 5,444/14,792; Simulator remains in Lean proofs checking. Jobs active, IPA verify remains pending.
 - 2026-12-22: Latest logs after wait show Device #18 at 6,966/14,882 (TelegramUI RichTextEngineEditor) and Simulator #70 at 5,456/14,792 (Lean axiom checking). Both in_progress; no artifact available.
 - 2026-12-22: Two-minute live poll shows device #18 7,118/14,882 (Lean proofs checking), Simulator #70 5,541/14,792 (Rust uniffi_bindgen). Simulator has moved beyond the long proof-checking step. Both jobs active; IPA verification remains pending.
+- 2026-12-22: After a further live poll, device #18 is at 7,199/14,882 (Lean proofs actions continue), Simulator #70 at 5,801/14,792 (WebRTC Objective-C++ compile). Both remain in Bazel build; package verify pending.
