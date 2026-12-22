@@ -895,3 +895,5 @@
 - 2026-12-22 08:53 UTC: Obsolete queued run #20 was cancelled to avoid consuming the serialized device-build slot after #19. Current #19 remains active at Bazel. Latest source commit still lacks a macOS app-build result.
 
 - 2026-12-22 09:01 UTC: Automatic macOS test run #115 and Simulator run #77 for the entity-history source commit are queued. Older device run #19 remains active, with no newer Bazel log or artifact; current code has no full app compile result yet.
+
+- 2026-12-22 09:05 UTC: Device run `50991352774` still executes Bazel; IPA verification and upload have not started. Simulator `51014515415` and model tests `51014515265` are still queued without runner. Do not treat either state as build success or compiler failure. Next check the same run IDs and preserve `tools/ozon-cheapest.js`.
