@@ -899,3 +899,5 @@
 - 2026-12-22 09:05 UTC: Device run `50991352774` still executes Bazel; IPA verification and upload have not started. Simulator `51014515415` and model tests `51014515265` are still queued without runner. Do not treat either state as build success or compiler failure. Next check the same run IDs and preserve `tools/ozon-cheapest.js`.
 
 - 2026-12-22 09:08 UTC: Pinned revisions were rechecked with `git ls-remote` and match `UPSTREAM_LOCK.json`; all 191 local Python tests pass. Device Actions still reports Bazel `in_progress`, but its retrievable log is stale at 07:34:37 UTC and contains only upstream Lean warnings. Simulator remains queued. No fresh compile result or IPA is verified.
+
+- 2026-12-22: README-A10 classification updated to `IMPLEMENTED_UNVERIFIED` because its configured archive mark plus post-deletion in-chat toast is the chosen iOS adaptation of Android's transient row marker, per user instruction to implement platform-appropriate equivalents. No behavioral code changed. Remaining verification is Swift/Bazel compilation and iPhone interaction.
