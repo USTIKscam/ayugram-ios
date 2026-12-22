@@ -779,3 +779,4 @@
 - 2026-12-22: Новый live poll исключил остановку jobs: device +63 actions, Simulator +182 actions за ~2 минуты. Текущие этапы ещё Bazel compile, IPA отсутствует.
 - 2026-12-22: #18/#70 остаются в compile, device 5,751/14,882 и Simulator 4,450/14,792. Сборка ещё не дошла до post-build checks. Артефакт IPA не найден через Actions artifacts API.
 - 2026-12-22: Device #18/Simulator #70 продолжают compile на runner; новые counters 5,845/14,882 и 4,540/14,792. Проверенный IPA artifact отсутствует.
+- 2026-12-22: Build progress confirmed by live logs: device 6,017/14,882, Simulator 5,039/14,792. IPA artifact still absent and device post-build validation not started.
