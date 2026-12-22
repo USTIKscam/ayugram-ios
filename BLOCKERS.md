@@ -887,3 +887,5 @@
 - 2026-12-22: Matrix serialization issue for README-A12 was fixed and validated. Remaining release blocker: GitHub device build #19 is nonterminal at Bazel, latest exposed log is stale, and no IPA artifact exists. Full Swift/Bazel compile and iPhone runtime remain unverified. No reliable ETA can be given until the job advances or terminates.
 
 - 2026-12-22 08:43 UTC: Pinned upstream revisions still match current upstream refs. Forced and normal overlay application both passed on the pinned checkout; local regression tests and Android audit pass. Existing device job #19 is still in progress with no current logs/artifact, so build success is not established.
+
+- 2026-12-22: Fixed edit-history format preservation in the overlay migration path. Local regression coverage and overlay application pass, but generated Swift still requires Bazel compilation and iPhone interaction verification. Existing #19 is nonterminal at Bazel and has no IPA artifact.

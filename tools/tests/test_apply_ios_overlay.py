@@ -2033,7 +2033,42 @@ def test_message_history_migrates_existing_edit_hook_and_adds_deleted_guard():
     assert "let authorTitle: String?" in result
     assert "message.effectiveAuthor as? TelegramUser" in result
     assert "authorTitle: authorTitle" in result
+    previous_helper = result.split("private func ayuGramSavePreviousMessageText", 1)[1].split("private struct AyuGramDeletedMessageTextRecord", 1)[0]
+    assert "let entities: [MessageTextEntity] = settings?.saveFormatting == false ? []" in previous_helper
+    assert "latest.entities ?? []" in previous_helper
+    assert "text: message.text, entities: entities" in previous_helper
     assert integrate_message_text_history(result) == result
+
+
+def test_message_history_migrates_legacy_edit_hook_to_preserve_entities():
+    from tools.apply_ios_overlay import integrate_message_text_history
+
+    path = __import__("pathlib").Path(__file__).resolve().parents[2] / "ios-client/submodules/TelegramCore/Sources/State/Sync/StateReplay+Messages.swift"
+    source = path.read_text(encoding="utf-8")
+    current_deduplication = """    let entities: [MessageTextEntity] = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))
+    if let latest = revisions.last,
+       latest.text == message.text,
+       (settings?.saveFormatting == false || (latest.entities ?? []) == entities) {
+        return
+    }
+"""
+    legacy_deduplication = """    guard revisions.last?.text != message.text else {
+        return
+    }
+"""
+    current_revision = "    revisions.append(AyuGramMessageTextRevision(timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities))"
+    legacy_revision = "    revisions.append(AyuGramMessageTextRevision(timestamp: message.timestamp, savedAt: now, text: message.text))"
+    assert source.count(current_deduplication) == 1
+    assert source.count(current_revision) == 1
+    source = source.replace(current_deduplication, legacy_deduplication, 1)
+    source = source.replace(current_revision, legacy_revision, 1)
+
+    migrated = integrate_message_text_history(source)
+    previous_helper = migrated.split("private func ayuGramSavePreviousMessageText", 1)[1].split("private struct AyuGramDeletedMessageTextRecord", 1)[0]
+    assert "let entities: [MessageTextEntity] = settings?.saveFormatting == false ? []" in previous_helper
+    assert "latest.entities ?? []" in previous_helper
+    assert "text: message.text, entities: entities" in previous_helper
+    assert integrate_message_text_history(migrated) == migrated
 
 
 def test_message_history_refreshes_legacy_cached_media_helper():

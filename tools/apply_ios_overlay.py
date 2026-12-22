@@ -1790,6 +1790,29 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
         if previous_helper.count(previous_settings_guard) != 1:
             raise SystemExit("Could not find edit-history media archival insertion point")
         previous_helper = previous_helper.replace(previous_settings_guard, previous_settings_guard + "    ayuGramArchiveCachedMedia(mediaBox: mediaBox, accountPeerId: accountPeerId, message: message)\n    guard !message.text.isEmpty else { return }\n", 1)
+    # Upgrade existing generated edit-history hooks as well as clean upstream.
+    # Older overlays stored only text, which silently ignored AyuGram's
+    # saveFormatting option and lost entities in both the local viewer and
+    # encrypted AyuSync snapshots.
+    if "let entities: [MessageTextEntity] = settings?.saveFormatting == false" not in previous_helper:
+        legacy_deduplication = """    guard revisions.last?.text != message.text else {
+        return
+    }
+"""
+        current_deduplication = """    let entities: [MessageTextEntity] = settings?.saveFormatting == false ? [] : Array(message.attributes.compactMap { ($0 as? TextEntitiesMessageAttribute)?.entities }.flatMap { $0 }.prefix(256))
+    if let latest = revisions.last,
+       latest.text == message.text,
+       (settings?.saveFormatting == false || (latest.entities ?? []) == entities) {
+        return
+    }
+"""
+        legacy_revision = "    revisions.append(AyuGramMessageTextRevision(timestamp: message.timestamp, savedAt: now, text: message.text))"
+        current_revision = "    revisions.append(AyuGramMessageTextRevision(timestamp: message.timestamp, savedAt: now, text: message.text, entities: entities))"
+        if legacy_revision in previous_helper:
+            if previous_helper.count(legacy_revision) != 1 or previous_helper.count(legacy_deduplication) != 1:
+                raise SystemExit("Could not uniquely find legacy edit-history guard and revision append")
+            previous_helper = previous_helper.replace(legacy_deduplication, current_deduplication, 1)
+            previous_helper = previous_helper.replace(legacy_revision, current_revision, 1)
     source = source[:previous_start] + previous_helper + source[deleted_start:]
 
     deleted_start = source.find("private func ayuGramSaveDeletedMessageText(")
