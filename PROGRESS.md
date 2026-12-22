@@ -872,3 +872,5 @@
 - 2026-12-22: Run #19 active Bazel compile reached 4,952/14,882 actions. The current long dependency action is //third-party/libvpx:libvpx_build, and counter advanced during polling. No verified IPA yet; packaging checks remain pending.
 
 - 2026-12-22: Revalidated device Actions run #19 (50991352774) via GitHub API. Job remains in_progress at Build arm64 device IPA; verify/encrypt/upload steps are pending, and artifacts API reports none. GitHub web page is still In progress. Local regression suite: python -m pytest tools/tests -q — 190 passed; git diff --check clean. Confirmed LOCALAPPDATA/AyuGram/ipa_artifact_encryption_private.pem matches repository encryption public key without exposing key material. Full iOS build and AyuGram parity remain unverified.
+
+- 2026-12-22: Rechecked device run #19 (50991352774) against commit ca089a46. GitHub still reports Build arm64 device IPA as in_progress; verify/encrypt/upload remain pending and artifacts API is empty. The job-log endpoint returns BlobNotFound and the browser accessibility API times out, so the prior 4,952/14,882 action count is historical, not a current counter. No compile result or ETA can be claimed.
