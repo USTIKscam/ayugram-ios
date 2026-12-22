@@ -2018,7 +2018,7 @@ extension ReplayContext {
     assert "reactions: reactions" in result
     assert "prefix(256)" in result
     assert "let entities: [MessageTextEntity]?" in result
-    deleted_helper = result.split("private func ayuGramSaveDeletedMessageText", 1)[1].split("extension ReplayContext", 1)[0]
+    deleted_helper = result.split("func ayuGramSaveDeletedMessageText", 1)[1].split("extension ReplayContext", 1)[0]
     assert "ayuGramArchiveCachedMedia(mediaBox: mediaBox, accountPeerId: accountPeerId, message: message)" in deleted_helper
     assert "!message.containsSecretMedia" not in deleted_helper
     assert deleted_helper.index("ayuGramArchiveCachedMedia(mediaBox:") < deleted_helper.index("records.append(AyuGramDeletedMessageTextRecord")
@@ -2046,6 +2046,26 @@ def test_message_history_migrates_existing_edit_hook_and_adds_deleted_guard():
     assert "latest.entities ?? []" in previous_helper
     assert "text: message.text, entities: entities" in previous_helper
     assert integrate_message_text_history(result) == result
+
+
+def test_secret_and_ttl_deletions_are_archived_before_telegram_removes_messages():
+    from tools.apply_ios_overlay import integrate_secret_ttl_deleted_message_capture
+
+    root = __import__("pathlib").Path(__file__).resolve().parents[2] / "ios-client/submodules/TelegramCore/Sources"
+    cases = (
+        (root / "State/ProcessSecretChatIncomingDecryptedOperations.swift", "secret", "_internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: filteredMessageIds)", "accountPeerId: accountPeerId"),
+        (root / "State/ManagedAutoremoveMessageOperations.swift", "autoremove", "_internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [entry.messageId])", "accountPeerId: accountPeerId"),
+        (root / "TelegramEngine/Messages/DeleteMessagesInteractively.swift", "interactive", "deleteMessagesInteractively(transaction: transaction, stateManager: account.stateManager", "accountPeerId: account.peerId"),
+        (root / "State/Sync/StateReplay+Finalize.swift", "finalize", "processSecretChatIncomingDecryptedOperations(encryptionProvider:", "accountPeerId: self.accountPeerId"),
+        (root / "Account/Account.swift", "account", "managedAutoremoveMessageOperations(network: self.network", "accountPeerId: self.peerId"),
+    )
+    for path, kind, before, account_argument in cases:
+        source = path.read_text(encoding="utf-8")
+        result = integrate_secret_ttl_deleted_message_capture(source, kind)
+        assert account_argument in result
+        if kind in {"secret", "autoremove", "interactive"}:
+            assert result.index("ayuGramSaveDeletedMessageText(") < result.index(before)
+        assert integrate_secret_ttl_deleted_message_capture(result, kind) == result
 
 
 def test_message_history_migrates_legacy_edit_hook_to_preserve_entities():

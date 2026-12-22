@@ -30,6 +30,9 @@ LEGACY_READ_SOURCE = Path("submodules/TelegramCore/Sources/State/SynchronizePeer
 CORE_READ_SOURCE = Path("submodules/TelegramCore/Sources/State/Core/SyncCoreReadStateExecutors.swift")
 PENDING_MESSAGE_SOURCE = Path("submodules/TelegramCore/Sources/State/PendingMessageManager.swift")
 MESSAGE_REPLAY_SOURCE = Path("submodules/TelegramCore/Sources/State/Sync/StateReplay+Messages.swift")
+SECRET_DELETE_SOURCE = Path("submodules/TelegramCore/Sources/State/ProcessSecretChatIncomingDecryptedOperations.swift")
+AUTOREMOVE_SOURCE = Path("submodules/TelegramCore/Sources/State/ManagedAutoremoveMessageOperations.swift")
+INTERACTIVE_DELETE_SOURCE = Path("submodules/TelegramCore/Sources/TelegramEngine/Messages/DeleteMessagesInteractively.swift")
 CONSUMED_MESSAGE_SOURCE = Path("submodules/TelegramCore/Sources/TelegramEngine/Messages/MarkMessageContentAsConsumedInteractively.swift")
 ENGINE_MESSAGES_SOURCE = Path("submodules/TelegramCore/Sources/TelegramEngine/Messages/TelegramEngineMessages.swift")
 READ_CONSUMERS = (
@@ -1394,7 +1397,7 @@ private struct AyuGramDeletedMessageTextRecord: Codable {
     let groupingId: Int64?
 }
 
-private func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message) {
+func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message) {
     let isCloudMessage = message.id.namespace == Namespaces.Message.Cloud && (message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel)
     let isSecretMessage = message.id.peerId.namespace == Namespaces.Peer.SecretChat && (message.id.namespace == Namespaces.Message.SecretIncoming || message.id.namespace == Namespaces.Message.Local)
     guard isCloudMessage || isSecretMessage,
@@ -1772,8 +1775,8 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
         "private func ayuGramSavePreviousMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message)",
     )
     source = source.replace(
-        "private func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message)",
-        "private func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message)",
+        "func ayuGramSaveDeletedMessageText(transaction: Transaction, accountPeerId: PeerId, message: Message)",
+        "func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message)",
     )
     source = source.replace(
         "ayuGramSavePreviousMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: previousMessage)",
@@ -1783,8 +1786,8 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
     previous_start = source.find("private func ayuGramSavePreviousMessageText(")
     deleted_start = source.find("private struct AyuGramDeletedMessageTextRecord", previous_start)
     if deleted_start < 0:
-        deleted_start = source.find("private func ayuGramSaveDeletedMessageText(", previous_start)
-    deleted_function_start = source.find("private func ayuGramSaveDeletedMessageText(", deleted_start)
+        deleted_start = source.find("func ayuGramSaveDeletedMessageText(", previous_start)
+    deleted_function_start = source.find("func ayuGramSaveDeletedMessageText(", deleted_start)
     user_archive_start = source.find("public func ayuGramArchiveMessageForUserAction(", deleted_function_start)
     if min(previous_start, deleted_start, deleted_function_start, user_archive_start) < 0:
         raise SystemExit(f"Could not locate archive helpers for cached-media migration: {previous_start}, {deleted_start}, {deleted_function_start}, {user_archive_start}")
@@ -1826,7 +1829,7 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
             previous_helper = previous_helper.replace(legacy_revision, current_revision, 1)
     source = source[:previous_start] + previous_helper + source[deleted_start:]
 
-    deleted_start = source.find("private func ayuGramSaveDeletedMessageText(")
+    deleted_start = source.find("func ayuGramSaveDeletedMessageText(")
     user_archive_start = source.find("public func ayuGramArchiveMessageForUserAction(", deleted_start)
     deleted_helper = source[deleted_start:user_archive_start]
     old_deleted_guard = '''    guard message.id.namespace == Namespaces.Message.Cloud,
@@ -1862,7 +1865,7 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
         if replacement_count != 1:
             raise SystemExit("Could not locate legacy deleted-message eligibility guard")
     elif "Namespaces.Message.SecretIncoming" not in deleted_helper:
-        signature = "private func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message) {\n"
+        signature = "func ayuGramSaveDeletedMessageText(transaction: Transaction, mediaBox: MediaBox, accountPeerId: PeerId, message: Message) {\n"
         if deleted_helper.count(signature) != 1:
             raise SystemExit("Could not find legacy deleted-message helper signature")
         deleted_helper = deleted_helper.replace(signature, signature + new_deleted_guard, 1)
@@ -1914,6 +1917,73 @@ public func ayuGramArchiveMessageForUserAction(transaction: Transaction, mediaBo
         "ayuGramSaveDeletedMessageText(transaction: transaction, accountPeerId: self.accountPeerId, message: deletedMessage)",
         "ayuGramSaveDeletedMessageText(transaction: transaction, mediaBox: self.mediaBox, accountPeerId: self.accountPeerId, message: deletedMessage)",
     )
+    return source
+
+
+def integrate_secret_ttl_deleted_message_capture(source: str, kind: str) -> str:
+    """Capture eligible messages immediately before Telegram Core deletes them."""
+    if kind == "secret":
+        old_signature = "func processSecretChatIncomingDecryptedOperations(encryptionProvider: EncryptionProvider, mediaBox: MediaBox, transaction: Transaction, peerId: PeerId) -> SecretChatOperationProcessResult {"
+        new_signature = "func processSecretChatIncomingDecryptedOperations(encryptionProvider: EncryptionProvider, mediaBox: MediaBox, transaction: Transaction, accountPeerId: PeerId, peerId: PeerId) -> SecretChatOperationProcessResult {"
+        if old_signature in source:
+            source = source.replace(old_signature, new_signature, 1)
+        elif new_signature not in source:
+            raise SystemExit("Could not find secret-chat deletion processor signature")
+        old_delete = "                                        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: filteredMessageIds)"
+        new_delete = '''                                        for messageId in filteredMessageIds {
+                                            if let deletedMessage = transaction.getMessage(messageId) {
+                                                ayuGramSaveDeletedMessageText(transaction: transaction, mediaBox: mediaBox, accountPeerId: accountPeerId, message: deletedMessage)
+                                            }
+                                        }
+                                        _internal_deleteMessages(transaction: transaction, mediaBox: mediaBox, ids: filteredMessageIds)'''
+        if old_delete in source and new_delete not in source:
+            source = source.replace(old_delete, new_delete, 1)
+        elif new_delete not in source:
+            raise SystemExit("Could not instrument secret-chat deletion before removal")
+    elif kind == "autoremove":
+        old_signature = "func managedAutoremoveMessageOperations(network: Network, postbox: Postbox, isRemove: Bool) -> Signal<Void, NoError> {"
+        new_signature = "func managedAutoremoveMessageOperations(network: Network, postbox: Postbox, accountPeerId: PeerId, isRemove: Bool) -> Signal<Void, NoError> {"
+        if old_signature in source:
+            source = source.replace(old_signature, new_signature, 1)
+        elif new_signature not in source:
+            raise SystemExit("Could not find autoremove processor signature")
+        old_delete = '''                        if message.id.peerId.namespace == Namespaces.Peer.SecretChat || isRemove {
+                            _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [entry.messageId])'''
+        new_delete = '''                        if message.id.peerId.namespace == Namespaces.Peer.SecretChat || isRemove {
+                            ayuGramSaveDeletedMessageText(transaction: transaction, mediaBox: postbox.mediaBox, accountPeerId: accountPeerId, message: message)
+                            _internal_deleteMessages(transaction: transaction, mediaBox: postbox.mediaBox, ids: [entry.messageId])'''
+        if old_delete in source and new_delete not in source:
+            source = source.replace(old_delete, new_delete, 1)
+        elif new_delete not in source:
+            raise SystemExit("Could not instrument autoremove before removal")
+    elif kind == "interactive":
+        old_call = "        deleteMessagesInteractively(transaction: transaction, stateManager: account.stateManager, postbox: account.postbox, messageIds: messageIds, type: type, removeIfPossiblyDelivered: true)"
+        new_call = '''        for messageId in messageIds {
+            if let deletedMessage = transaction.getMessage(messageId) {
+                ayuGramSaveDeletedMessageText(transaction: transaction, mediaBox: account.postbox.mediaBox, accountPeerId: account.peerId, message: deletedMessage)
+            }
+        }
+        deleteMessagesInteractively(transaction: transaction, stateManager: account.stateManager, postbox: account.postbox, messageIds: messageIds, type: type, removeIfPossiblyDelivered: true)'''
+        if old_call in source and new_call not in source:
+            source = source.replace(old_call, new_call, 1)
+        elif new_call not in source:
+            raise SystemExit("Could not instrument interactive deletion before removal")
+    elif kind == "finalize":
+        old_call = "processSecretChatIncomingDecryptedOperations(encryptionProvider: encryptionProvider, mediaBox: mediaBox, transaction: transaction, peerId: peerId)"
+        new_call = "processSecretChatIncomingDecryptedOperations(encryptionProvider: encryptionProvider, mediaBox: mediaBox, transaction: transaction, accountPeerId: self.accountPeerId, peerId: peerId)"
+        if old_call in source:
+            source = source.replace(old_call, new_call, 1)
+        elif new_call not in source:
+            raise SystemExit("Could not pass account id to secret-chat deletion processor")
+    elif kind == "account":
+        old_call = "managedAutoremoveMessageOperations(network: self.network, postbox: self.postbox, isRemove:"
+        new_call = "managedAutoremoveMessageOperations(network: self.network, postbox: self.postbox, accountPeerId: self.peerId, isRemove:"
+        if old_call in source:
+            source = source.replace(old_call, new_call)
+        elif source.count(new_call) != 2:
+            raise SystemExit("Could not pass account id to autoremove operations")
+    else:
+        raise ValueError(f"Unknown deleted-message capture integration {kind}")
     return source
 
 
@@ -7446,6 +7516,15 @@ def main() -> int:
     message_replay_path = checkout / MESSAGE_REPLAY_SOURCE
     message_replay_text = integrate_message_text_history(message_replay_path.read_text(encoding="utf-8"))
     message_replay_path.write_text(message_replay_text, encoding="utf-8", newline="\n")
+    for relative_path, kind in (
+        (SECRET_DELETE_SOURCE, "secret"),
+        (AUTOREMOVE_SOURCE, "autoremove"),
+        (INTERACTIVE_DELETE_SOURCE, "interactive"),
+        (Path("submodules/TelegramCore/Sources/State/Sync/StateReplay+Finalize.swift"), "finalize"),
+        (Path("submodules/TelegramCore/Sources/Account/Account.swift"), "account"),
+    ):
+        source_path = checkout / relative_path
+        source_path.write_text(integrate_secret_ttl_deleted_message_capture(source_path.read_text(encoding="utf-8"), kind), encoding="utf-8", newline="\n")
     context_menu_path = checkout / "submodules/TelegramUI/Sources/ChatInterfaceStateContextMenus.swift"
     context_menu_text = integrate_message_history_viewer(context_menu_path.read_text(encoding="utf-8"))
     context_menu_text = integrate_manual_message_archive_action(context_menu_text)

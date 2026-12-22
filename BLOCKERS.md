@@ -922,3 +922,5 @@
 - 2026-12-22 16:30 UTC: Superseded queued Simulator run `51108438745` was cancelled. GitHub API confirms only that stale queued run was cancelled. Current `422ea46` Simulator run `51110075603` stays queued, and active Bazel run `51097197699` remains untouched. Full compile/IPA verification is pending.
 
 - Secret Chat message deletion and TTL expiration are not yet connected to the archive write path. Current overlay eligibility now accepts those messages, but acceptance alone does not capture them before Telegram Core deletes them. Wire these paths only after confirming equivalent Android behavior and account ownership, then add integration-level tests. The full Swift/Bazel build and verified IPA remain blocked on an uncompleted macOS Actions baseline run.
+
+- Secret Chat and TTL deleted-message capture is now wired before the identified Telegram Core removal calls. End-to-end behavior remains unverified until the new Swift code compiles and runtime tests exercise incoming Secret Chat delete, TTL expiry, and interactive deletion. The current Actions run #83 uses the earlier commit before this integration.
