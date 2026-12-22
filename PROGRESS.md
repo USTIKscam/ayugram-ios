@@ -1065,3 +1065,5 @@
 - 2026-12-22 18:53 UTC: Rechecked active device job #21 after another verified 3-minute wait. GitHub API still reports Bazel in_progress; no artifact or terminal conclusion. Latest available log remains at 3,298 / 14,882 (18:32). Workflow timeout is 360 minutes and the current run is well below it, so it remains appropriate to wait on this job rather than cancel or duplicate it.
 
 - 2026-12-22 18:59 UTC: Refreshed device workflow page. GitHub UI confirms run #21 remains active at ~58m, with Build arm64 device IPA still running. The rendered log tail contains ongoing upstream Lean compile warnings, no terminal failure, and no IPA verification/encryption/upload. The log/API counter is stale but the job timer advances; do not cancel before timeout.
+
+- 2026-12-22 19:00 UTC: GitHub UI provided fresh evidence beyond the stale Actions log API snapshot: device run #21 remains active (~59m) and the currently rendered output has advanced into SyncCoreExport Lean compilation (around log record 10,550) with non-fatal unused-variable warnings. No terminal error or IPA artifact is present; verification, encryption, and upload steps are still pending.
