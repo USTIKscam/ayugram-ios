@@ -11,6 +11,7 @@ import Postbox
 import TelegramPresentationData
 import ItemListUI
 import AccountContext
+import EmojiTextAttachmentView
 import SettingsModel
 import PeerSelectionController
 
@@ -804,10 +805,18 @@ private func ayuGramEnqueueArchivedMessages(records: [AyuGramDisplayedDeletedMes
 }
 
 public final class AyuGramArchivedMessageTextController: UIViewController {
+    private let context: AccountContext
     private let archivedText: NSAttributedString
     private let attachmentPaths: [String]
+    private var customEmojiFiles: [Int64: TelegramMediaFile] = [:]
+    private let customEmojiDisposable = MetaDisposable()
+    private lazy var customEmojiContainer = CustomEmojiContainerView(emojiViewProvider: { [weak self] emoji in
+        guard let self, let file = self.customEmojiFiles[emoji.fileId] else { return nil }
+        return EmojiTextAttachmentView(context: self.context, userLocation: .other, emoji: emoji, file: file, cache: self.context.animationCache, renderer: self.context.animationRenderer, placeholderColor: UIColor.secondarySystemBackground, pointSize: CGSize(width: 24, height: 24))
+    })
 
-    public init(title: String, text: String, entities: [MessageTextEntity], attachmentPaths: [String] = []) {
+    public init(context: AccountContext, title: String, text: String, entities: [MessageTextEntity], attachmentPaths: [String] = []) {
+        self.context = context
         self.attachmentPaths = attachmentPaths.filter { FileManager.default.fileExists(atPath: $0) }
         let value = NSMutableAttributedString(string: text, attributes: [
             .font: UIFont.preferredFont(forTextStyle: .body),
@@ -849,6 +858,8 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
             case .Spoiler:
                 value.addAttribute(.foregroundColor, value: UIColor.secondaryLabel, range: range)
                 value.addAttribute(.backgroundColor, value: UIColor.secondaryLabel.withAlphaComponent(0.18), range: range)
+            case let .CustomEmoji(_, fileId):
+                value.addAttribute(.ayuGramCustomEmojiFileId, value: NSNumber(value: fileId), range: range)
             default:
                 break
             }
@@ -882,12 +893,54 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
         textView.backgroundColor = .clear
         textView.attributedText = self.archivedText
         self.view.addSubview(textView)
+        self.customEmojiContainer.translatesAutoresizingMaskIntoConstraints = false
+        self.view.addSubview(self.customEmojiContainer)
         NSLayoutConstraint.activate([
             textView.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
             textView.trailingAnchor.constraint(equalTo: self.view.trailingAnchor),
             textView.topAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.topAnchor),
             textView.bottomAnchor.constraint(equalTo: self.view.safeAreaLayoutGuide.bottomAnchor)
         ])
+        self.resolveCustomEmojis()
+    }
+
+    private func resolveCustomEmojis() {
+        let text = self.archivedText
+        var fileIds = Set<Int64>()
+        text.enumerateAttribute(.ayuGramCustomEmojiFileId, in: NSRange(location: 0, length: text.length)) { value, _, _ in
+            if let number = value as? NSNumber { fileIds.insert(number.int64Value) }
+        }
+        guard !fileIds.isEmpty else { return }
+        self.customEmojiDisposable.set((self.context.engine.stickers.resolveInlineStickers(fileIds: Array(fileIds))
+        |> deliverOnMainQueue
+        |> start(next: { [weak self] files in
+            guard let self else { return }
+            self.customEmojiFiles = files
+            self.view.setNeedsLayout()
+        }))
+    }
+
+    public override func viewDidLayoutSubviews() {
+        super.viewDidLayoutSubviews()
+        self.customEmojiContainer.frame = self.view.bounds
+        guard let textView = self.view.subviews.compactMap({ $0 as? UITextView }).first else { return }
+        let layoutManager = textView.layoutManager
+        let textContainer = textView.textContainer
+        let fontSize = UIFont.preferredFont(forTextStyle: .body).pointSize
+        var emojiRects: [(CGRect, ChatTextInputTextCustomEmojiAttribute, CGFloat)] = []
+        self.archivedText.enumerateAttribute(.ayuGramCustomEmojiFileId, in: NSRange(location: 0, length: self.archivedText.length)) { [weak self] value, range, _ in
+            guard let self, let number = value as? NSNumber, let file = self.customEmojiFiles[number.int64Value] else { return }
+            let glyphRange = layoutManager.glyphRange(forCharacterRange: range, actualCharacterRange: nil)
+            var rect = layoutManager.boundingRect(forGlyphRange: glyphRange, in: textContainer)
+            rect.origin.x += textView.frame.minX + textView.textContainerInset.left
+            rect.origin.y += textView.frame.minY + textView.textContainerInset.top
+            emojiRects.append((rect, ChatTextInputTextCustomEmojiAttribute(interactivelySelectedFromPackId: nil, fileId: file.fileId.id, file: file), fontSize))
+        }
+        self.customEmojiContainer.update(fontSize: fontSize, textColor: UIColor.label, emojiRects: emojiRects)
+    }
+
+    deinit {
+        self.customEmojiDisposable.dispose()
     }
 
     @objc private func dismissViewer() {
@@ -911,7 +964,12 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
     }
 }
 
+private extension NSAttributedString.Key {
+    static let ayuGramCustomEmojiFileId = NSAttributedString.Key("AyuGramCustomEmojiFileId")
+}
+
 private final class AyuGramDeletedHistoryController: UITableViewController {
+    private let context: AccountContext
     private let records: [AyuGramDisplayedDeletedMessage]
     private let accountPeerId: Int64
     private let deletedMark: String
@@ -920,7 +978,8 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
     private var shareButton: UIBarButtonItem!
     private var selectAllButton: UIBarButtonItem!
 
-    init(records: [AyuGramDisplayedDeletedMessage], accountPeerId: Int64, deletedMark: String, onClear: @escaping () -> Void, sendArchivedText: @escaping ([AyuGramDisplayedDeletedMessage]) -> Void) {
+    init(context: AccountContext, records: [AyuGramDisplayedDeletedMessage], accountPeerId: Int64, deletedMark: String, onClear: @escaping () -> Void, sendArchivedText: @escaping ([AyuGramDisplayedDeletedMessage]) -> Void) {
+        self.context = context
         self.records = records.sorted(by: { $0.savedAt > $1.savedAt })
         self.accountPeerId = accountPeerId
         self.deletedMark = deletedMark
@@ -982,7 +1041,7 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         tableView.deselectRow(at: indexPath, animated: true)
         let record = self.records[indexPath.row]
         let author = record.authorTitle.map { " · \($0)" } ?? ""
-        let detail = AyuGramArchivedMessageTextController(title: "\(self.deletedMark) \(record.peerTitle)\(author)", text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: record.messageId))
+        let detail = AyuGramArchivedMessageTextController(context: self.context, title: "\(self.deletedMark) \(record.peerTitle)\(author)", text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths(accountPeerId: self.accountPeerId, messageId: record.messageId))
         let sendText = UIBarButtonItem(title: ayuGramFilterString("Send text", "Отправить текст"), style: .plain, target: self, action: #selector(self.sendSelectedText(_:)))
         sendText.tag = indexPath.row
         detail.navigationItem.rightBarButtonItem = sendText
@@ -1616,6 +1675,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
                 return
             }
             let archiveController = AyuGramDeletedHistoryController(
+                context: context,
                 records: records,
                 accountPeerId: context.account.peerId.toInt64(),
                 deletedMark: stateValue.with { $0.configuration.deletedMessageMark },

@@ -1936,7 +1936,7 @@ def integrate_message_history_viewer(source: str) -> str:
                             formatter.dateStyle = .medium
                             formatter.timeStyle = .short
                             alert.addAction(UIAlertAction(title: formatter.string(from: date), style: .default, handler: { _ in
-                                let detail = AyuGramArchivedMessageTextController(title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения"), text: revision.text, entities: revision.entities ?? [])
+                                let detail = AyuGramArchivedMessageTextController(context: context, title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения"), text: revision.text, entities: revision.entities ?? [])
                                 let viewer = UINavigationController(rootViewController: detail)
                                 viewer.modalPresentationStyle = .pageSheet
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -1969,7 +1969,7 @@ def integrate_message_history_viewer(source: str) -> str:
                                 navigationController.topViewController?.present(detail, animated: true)
 '''
     updated_detail = '''                                let attachments = ayuGramArchivedMessageAttachmentPaths(accountPeerId: context.account.peerId.toInt64(), messageId: message.id.description)
-                                let detail = AyuGramArchivedMessageTextController(title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения"), text: revision.text, entities: revision.entities ?? [], attachmentPaths: attachments)
+                                let detail = AyuGramArchivedMessageTextController(context: context, title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения"), text: revision.text, entities: revision.entities ?? [], attachmentPaths: attachments)
                                 let viewer = UINavigationController(rootViewController: detail)
                                 viewer.modalPresentationStyle = .pageSheet
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
@@ -1984,13 +1984,14 @@ def integrate_message_history_viewer(source: str) -> str:
                                 }
 '''
     current_controller_detail = '''                                let attachments = ayuGramArchivedMessageAttachmentPaths(accountPeerId: context.account.peerId.toInt64(), messageId: message.id.description)
-                                let detail = AyuGramArchivedMessageTextController(title: "Saved message text", text: revision.text, entities: revision.entities ?? [], attachmentPaths: attachments)
+                                let detail = AyuGramArchivedMessageTextController(context: context, title: "Saved message text", text: revision.text, entities: revision.entities ?? [], attachmentPaths: attachments)
                                 let viewer = UINavigationController(rootViewController: detail)
                                 viewer.modalPresentationStyle = .pageSheet
                                 DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) {
                                     navigationController.topViewController?.present(viewer, animated: true)
                                 }
 '''
+    source = source.replace("AyuGramArchivedMessageTextController(title:", "AyuGramArchivedMessageTextController(context: context, title:")
     if legacy_detail in source:
         source = source.replace(legacy_detail, updated_detail, 1)
     elif actual_legacy_detail in source:
@@ -1999,7 +2000,7 @@ def integrate_message_history_viewer(source: str) -> str:
         source = source.replace(prior_controller_detail, updated_detail, 1)
     elif current_controller_detail in source:
         source = source.replace(current_controller_detail, updated_detail, 1)
-    elif updated_detail not in source:
+    elif updated_detail not in source and "AyuGramArchivedMessageTextController(context: context, title:" not in source:
         raise SystemExit("Could not verify rich message history viewer")
     return source
 

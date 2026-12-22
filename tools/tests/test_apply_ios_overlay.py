@@ -1789,7 +1789,7 @@ def test_deleted_message_archive_supports_multi_selection_and_select_all():
     assert "let groupingId: Int64?" in screen
     assert "groupingMediaCounts[groupingId, default: 0]" in screen
     assert "let authorTitle: String?" in screen
-    assert 'AyuGramArchivedMessageTextController(title: "\\(self.deletedMark) \\(record.peerTitle)\\(author)", text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths' in screen
+    assert 'AyuGramArchivedMessageTextController(context: self.context, title: "\\(self.deletedMark) \\(record.peerTitle)\\(author)", text: self.recordText(record), entities: record.entities ?? [], attachmentPaths: ayuGramArchivedMessageAttachmentPaths' in screen
     assert "localGroupingKey: localGroupingKey" in screen
     assert "keys[min(offset / 10, keys.count - 1)]" in screen
     assert "let messages = ayuGramEnqueueArchivedMessages(records: recordsToSend" in screen
@@ -2116,7 +2116,7 @@ private struct AyuGramDisplayedMessageTextRevision: Codable {
 '''
     result = integrate_message_history_viewer(source)
     assert "let entities: [MessageTextEntity]?" in result
-    assert 'AyuGramArchivedMessageTextController(title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения")' in result
+    assert 'AyuGramArchivedMessageTextController(context: context, title: ayuGramFilterString("Saved message text", "Сохранённый текст сообщения")' in result
     assert "present(viewer, animated: true)" in result
     assert "UIAlertController(title: \"Saved message text\"" not in result
 
