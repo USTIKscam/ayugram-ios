@@ -892,3 +892,5 @@
 - 2026-12-22: Live device #19 counter advanced to 7,221/14,882 Bazel actions. Current stage is Proofs.Refresh.Liveness and generated Lean Init.Data.Array.Extract C. Recent tail has only upstream Lean unused-binding and deprecated if_pos/if_neg warnings; no errors. Run #20 remains queued behind #19 and has no job yet.
 
 - 2026-12-22: One-minute live check confirms device #19 advanced 7,322→7,428/14,882 Bazel actions and entered Lean axiom checking. No error or warning in the latest tail. The job remains in the arm64 build step; verification/encryption/upload pending. #20 is still queued behind #19.
+
+- 2026-12-22: One-minute live log poll shows run #19 advanced 7,428→7,567/14,882 while a single Lean axiom-check action remains active. Counter continues to increase, so runner is not considered stalled. Run #20 has no job yet and remains serialized in queue. IPA verification and artifact upload are not reached.
