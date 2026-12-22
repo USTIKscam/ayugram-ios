@@ -1,4 +1,5 @@
 # Текущие блокеры
+- 2026-12-22 19:39 UTC: Через 5 минут тот же device job #21 всё ещё in_progress на Bazel. IPA и artifacts отсутствуют. Доступный UI tail не показал терминального сообщения; job остаётся ниже таймаута 360 минут. Не отменяем активный runner.
 - 2026-12-22 19:33 UTC: Device #21 после нового UI/API опроса всё ещё in_progress на Bazel около 1h 35m; терминальной ошибки не видно, verify/encrypt/upload pending, артефакта нет. Ждём действующий job в пределах его 360-minute timeout.
 - 2026-12-22 19:27 UTC: Device IPA остаётся заблокирована незавершённым Bazel step в run #21. API после повторного опроса подтверждает `in_progress`, downstream verify/encrypt/upload pending, artifacts отсутствуют. Browser log tab закрылась/исчезла, свежий UI tail недоступен; job не терминальный.
 - 2026-12-22 19:21 UTC: Устройствовая IPA всё ещё заблокирована незавершённой Bazel-компиляцией в Actions #21. API подтверждает активный build step и пустой artifacts list. Локальные 197 Python-тестов и аудит прошли, но не подтверждают Swift-компиляцию.
