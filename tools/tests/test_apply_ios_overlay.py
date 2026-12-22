@@ -645,18 +645,25 @@ def test_local_premium_updates_chat_reaction_and_context_menu_gates():
                 hasPremium = user.isPremium
             }
 '''
-    menu_source = "        let isPremium = accountPeer?.isPremium ?? false\n"
+    menu_source = "        let isPremium = accountPeer?.isPremium ?? false\n            if !isPremiumSticker || chatPresentationInterfaceState.isPremium {\n"
     reaction = integrate_local_premium_chat_ui_gates(reaction_source)
     menu = integrate_local_premium_chat_ui_gates(menu_source)
     history = integrate_local_premium_chat_ui_gates(history_source)
     assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in reaction
     assert "hasPremium = user.isPremium || localPremium" in reaction
-    assert "chatPresentationInterfaceState.isPremium" in menu
+    assert "chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium" in menu
+    assert "if !isPremiumSticker || isPremium {" in menu
     assert "load().localPremium" in history
     assert "let isPremium = (peer?.isPremium ?? false) || localPremium" in history
     assert integrate_local_premium_chat_ui_gates(reaction) == reaction
     assert integrate_local_premium_chat_ui_gates(menu) == menu
     assert integrate_local_premium_chat_ui_gates(history) == history
+
+    previous_overlay_menu = "        let isPremium = chatPresentationInterfaceState.isPremium\n            if !isPremiumSticker || chatPresentationInterfaceState.isPremium {\n"
+    migrated_menu = integrate_local_premium_chat_ui_gates(previous_overlay_menu)
+    assert "isPremium = chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore" in migrated_menu
+    assert "if !isPremiumSticker || isPremium {" in migrated_menu
+    assert integrate_local_premium_chat_ui_gates(migrated_menu) == migrated_menu
 
 
 def test_local_premium_updates_premium_news_tab_signal():

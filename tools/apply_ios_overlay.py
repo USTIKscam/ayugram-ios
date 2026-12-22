@@ -3627,11 +3627,21 @@ def integrate_local_premium_chat_ui_gates(source: str) -> str:
             raise SystemExit("Could not find unique default reaction Premium check")
         source = source.replace(old_premium, new_premium, 1)
     old_context_gate = "        let isPremium = accountPeer?.isPremium ?? false" + "\n"
-    new_context_gate = "        let isPremium = chatPresentationInterfaceState.isPremium" + "\n"
-    if new_context_gate not in source and old_context_gate in source:
-        if source.count(old_context_gate) != 1:
+    previous_context_gate = "        let isPremium = chatPresentationInterfaceState.isPremium" + "\n"
+    new_context_gate = "        let isPremium = chatPresentationInterfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium" + "\n"
+    if new_context_gate not in source:
+        if source.count(old_context_gate) == 1:
+            source = source.replace(old_context_gate, new_context_gate, 1)
+        elif source.count(previous_context_gate) == 1:
+            source = source.replace(previous_context_gate, new_context_gate, 1)
+        elif old_context_gate in source or previous_context_gate in source:
             raise SystemExit("Could not find unique message context-menu Premium gate")
-        source = source.replace(old_context_gate, new_context_gate, 1)
+    old_premium_sticker_favorite_gate = "            if !isPremiumSticker || chatPresentationInterfaceState.isPremium {"
+    new_premium_sticker_favorite_gate = "            if !isPremiumSticker || isPremium {"
+    if new_premium_sticker_favorite_gate not in source and old_premium_sticker_favorite_gate in source:
+        if source.count(old_premium_sticker_favorite_gate) != 1:
+            raise SystemExit("Could not find unique Premium sticker favorite context-menu gate")
+        source = source.replace(old_premium_sticker_favorite_gate, new_premium_sticker_favorite_gate, 1)
     return source
 
 

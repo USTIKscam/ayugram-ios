@@ -10,9 +10,11 @@ Key declarations are in `TMessagesProj/src/main/java/com/radolyn/ayugram/AyuConf
 
 ## Known risk classifications
 
-- Presence/read/upload status controls: feature port is in scope after the first installation baseline. Preserve ordinary Telegram defaults, expose account-local controls, and verify exact server-side effects before release.
-- Deleted-message, history and TTL behavior: feature port is in scope after baseline. Recreate user-configurable behavior as closely as iOS permits, keep retention visible and bounded, and document platform/API differences. Public AyuHistoryHook implementation is unavailable.
-- Sponsored-message suppression: feature port is in scope after baseline. Filter only identified sponsored entries locally unless a separately audited network behavior proves otherwise.
+The full feature port is the current implementation phase. Complete the Android feature matrix, including platform adaptations and explicit source gaps, before treating the final compile/package and iPhone update as acceptance. Existing build runs may surface compile diagnostics, but a successful baseline build alone does not establish feature parity.
+
+- Presence/read/upload status controls: preserve ordinary Telegram defaults, expose account-scoped controls, and keep read receipts, online state and typing behavior explicit. Verify exact server-side effects before release.
+- Deleted-message, history and TTL behavior: recreate user-configurable behavior as closely as iOS permits, keep retention visible and bounded, and document platform/API differences. Public AyuHistoryHook implementation is unavailable. Secret-chat protections and TTL semantics must remain intact.
+- Sponsored-message suppression: filter only identified sponsored entries locally unless a separately audited network behavior proves otherwise.
 - Local premium scenarios: feature parity is in scope where feasible. Keep server entitlements and server-enforced limits truthful. A local presentation mode must not be described as paid Premium access.
 - AyuSync: SOURCE_GAP pending a separate backend protocol audit. No endpoint or token is enabled in the iOS app.
 - Regex filters: the Android source predicate does not exempt sponsored messages. The iOS overlay ports local text matching to chat-list previews, open-chat rendering and in-chat automatic prefetch. A separate setting hides official sponsored entries in cloud history and previews. Regex input is bounded and does not change server state. App compilation and device verification remain pending.
