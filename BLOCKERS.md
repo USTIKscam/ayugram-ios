@@ -907,3 +907,5 @@
 - 2026-12-22: Fresh checks for fix commit `41df660dbffc8f946c3346d83d1bc2f3370ec474`: Simulator run `51019362621` queued; model tests run `51019361977` pending. Device IPA has not been retried yet. Await current-source compile evidence.
 
 - 2026-12-22: Ayu-A18 is now `IMPLEMENTED_UNVERIFIED`: deleted archive records can be sent as new Telegram messages with explicit cached source attribution, the iOS equivalent where original server message IDs are gone. Only Swift/Bazel and device verification remain. Current corrected-code Simulator run `51019362621` and tests `51019361977` remain queued.
+
+- 2026-12-22: GitHub API still reports corrected-source Simulator `51019362621` and model tests `51019361977` queued. `curl.exe -I --max-time 10 https://ayusync.cloud` could not resolve the host in this environment; the Android default AyuSync endpoint is therefore not reachable here, consistent with the current upstream FAQ removal notice. This does not substitute for implementing or verifying an automatic sync backend.
