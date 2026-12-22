@@ -739,3 +739,5 @@
 - 2026-12-22: Bazel blocker #68 диагностирован и исправлен локально. Новый dependency label подтверждён существующим SettingsModel package; тест покрывает migration/idempotence. Исправление ещё не в GitHub Actions, до новой simulator/device сборки IPA не подтверждена.
 
 - 2026-12-22: Текущие проверочные сборки Simulator #69 и device #17 ожидают GitHub-hosted macOS runner на SHA 744815f. IPA отсутствует. Simulator #68 упал на Bazel analysis из-за несуществующего SettingsModel package; исправление внесено, ожидается подтверждение новой сборкой.
+
+- 2026-12-22: Устаревшие #15/#67 отменены, поскольку собирали SHA e00b3f0. Device #17 на исправленном SHA 744815f назначен runner и сейчас выполняет checkout. Simulator #69 пока queued. IPA ещё отсутствует.
