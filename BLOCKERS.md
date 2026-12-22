@@ -811,3 +811,5 @@
 - 2026-12-22: New archive-reaction list presentation is covered by Python source integration regression, but has not been Swift/Bazel compiled because no local Swift toolchain is installed and current Actions run #19 targets older commit ca089a4. That run remains in_progress with logs inaccessible via BlobNotFound and no IPA artifact.
 
 - 2026-12-22: Batch deleted-message toast change is source-tested and applied locally, but the arm64 Swift/Bazel build has not yet been run against the new commit. The old run #19 still targets ca089a4 and its logs remain unavailable via GitHub BlobNotFound; no IPA artifact is listed.
+
+- 2026-12-22: Run #19 remains active at ~41 minutes; historical successful device runs took over two hours. New source changes require a separate workflow dispatch on the updated commit. The repo is public and the workflow uses standard xcode-27, which GitHub currently lists as free/unlimited for public repositories. No current compile log is available.
