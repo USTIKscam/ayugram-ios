@@ -2770,6 +2770,10 @@ def test_local_premium_chat_and_story_upload_limits_are_both_covered():
     story = _checkout_source("submodules/TelegramUI/Components/Stories/StoryContainerScreen/Sources/StoryItemSetContainerViewSendMessage.swift")
     chat, story = integrate_local_premium_file_uploads(chat, story)
     assert "AyuGramLocalFilterStore" in chat and "AyuGramLocalFilterStore" in story
+    for source in (chat, story):
+        assert "premiumLimits.maxUploadFileParts" in source
+        assert "limits.maxUploadFileParts) * 512 * 1024 && !isPremium" in source
+        assert "accountPeer?.isPremium ?? false) || AyuGramLocalFilterStore" in source
     assert integrate_local_premium_file_uploads(chat, story) == (chat, story)
 
 
