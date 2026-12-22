@@ -891,3 +891,5 @@
 - 2026-12-22: Fixed edit-history format preservation in the overlay migration path. Local regression coverage and overlay application pass, but generated Swift still requires Bazel compilation and iPhone interaction verification. Existing #19 is nonterminal at Bazel and has no IPA artifact.
 
 - 2026-12-22 08:48 UTC: History-formatting regression is fixed in source and migration coverage. Swift/Bazel validation remains pending. Device run #19 is still in Bazel with no artifact, so this code has not been validated in an app build.
+
+- 2026-12-22 08:53 UTC: Obsolete queued run #20 was cancelled to avoid consuming the serialized device-build slot after #19. Current #19 remains active at Bazel. Latest source commit still lacks a macOS app-build result.
