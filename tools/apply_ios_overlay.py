@@ -3642,6 +3642,12 @@ def integrate_local_premium_chat_ui_gates(source: str) -> str:
         if source.count(old_premium_sticker_favorite_gate) != 1:
             raise SystemExit("Could not find unique Premium sticker favorite context-menu gate")
         source = source.replace(old_premium_sticker_favorite_gate, new_premium_sticker_favorite_gate, 1)
+    old_sponsored_hide_premium_gate = "            if !chatPresentationInterfaceState.isPremium && !premiumConfiguration.isPremiumDisabled {"
+    new_sponsored_hide_premium_gate = "            if !chatPresentationInterfaceState.isPremium && !AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium && !premiumConfiguration.isPremiumDisabled {"
+    if new_sponsored_hide_premium_gate not in source and old_sponsored_hide_premium_gate in source:
+        if source.count(old_sponsored_hide_premium_gate) != 1:
+            raise SystemExit("Could not find unique sponsored-message Premium hide gate")
+        source = source.replace(old_sponsored_hide_premium_gate, new_sponsored_hide_premium_gate, 1)
     return source
 
 
