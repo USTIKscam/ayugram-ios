@@ -3439,6 +3439,82 @@ def integrate_local_premium_chat_list_filters(source: str) -> str:
     return source
 
 
+def integrate_local_premium_chat_list_presentation(source: str) -> str:
+    """Apply account-local Premium to chat-list story quality and pin-limit presentation."""
+    old_story_quality = '''            |> map { setting, peer -> Bool in
+                let isPremium = peer?.isPremium ?? false
+                return setting && isPremium
+            }
+'''
+    new_story_quality = '''            |> map { setting, peer, localPremium -> Bool in
+                let isPremium = (peer?.isPremium ?? false) || localPremium
+                return setting && isPremium
+            }
+'''
+    if new_story_quality not in source:
+        if source.count(old_story_quality) != 1:
+            raise SystemExit("Could not find unique chat-list high-quality Stories Premium gate")
+        source = source.replace(old_story_quality, new_story_quality, 1)
+
+    old_story_quality_inputs = '''                context.engine.data.subscribe(
+                    TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+                )
+            )
+'''
+    new_story_quality_inputs = '''                context.engine.data.subscribe(
+                    TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+                ),
+                ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+            )
+'''
+    if new_story_quality_inputs not in source:
+        if source.count(old_story_quality_inputs) != 1:
+            raise SystemExit("Could not find unique chat-list Stories Premium signal inputs")
+        source = source.replace(old_story_quality_inputs, new_story_quality_inputs, 1)
+
+    return source
+
+
+def integrate_local_premium_chat_list_node_state(source: str) -> str:
+    """Refresh chat-list Premium-dependent presentation when the local toggle changes."""
+    old = '''        let accountIsPremium = combineLatest(
+            context.engine.data.subscribe(
+                TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+            ),
+            sideListParentPeer
+        )
+        |> map { accountPeer, parentPeer -> ChatListNodeAccountPeerState in
+            return ChatListNodeAccountPeerState(isPremium: accountPeer?.isPremium ?? false, parentPeer: parentPeer)
+        }
+'''
+    new = '''        let accountIsPremium = combineLatest(
+            context.engine.data.subscribe(
+                TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)
+            ),
+            sideListParentPeer,
+            ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
+        )
+        |> map { accountPeer, parentPeer, localPremium -> ChatListNodeAccountPeerState in
+            return ChatListNodeAccountPeerState(isPremium: (accountPeer?.isPremium ?? false) || localPremium, parentPeer: parentPeer)
+        }
+'''
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique chat-list node account Premium state")
+        source = source.replace(old, new, 1)
+    old_pin_limit = """                    let isPremium = peer?.isPremium ?? false
+                    let location: TogglePeerChatPinnedLocation
+"""
+    new_pin_limit = """                    let isPremium = (peer?.isPremium ?? false) || ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())
+                    let location: TogglePeerChatPinnedLocation
+"""
+    if new_pin_limit not in source:
+        if source.count(old_pin_limit) != 1:
+            raise SystemExit("Could not find unique chat-list pin-limit Premium presentation")
+        source = source.replace(old_pin_limit, new_pin_limit, 1)
+    return source
+
+
 def integrate_local_premium_chat_list_folder_add(source: str) -> str:
     """Use local Premium for the client-only member limit in legacy folder menus."""
     legacy = (
@@ -7453,8 +7529,12 @@ def main() -> int:
     todo_bubble_build_path.write_text(todo_bubble_build, encoding="utf-8", newline="\n")
     chat_list_controller_path = checkout / "submodules/ChatListUI/Sources/ChatListController.swift"
     chat_list_controller_text = integrate_local_premium_chat_list_filters(chat_list_controller_path.read_text(encoding="utf-8"))
+    chat_list_controller_text = integrate_local_premium_chat_list_presentation(chat_list_controller_text)
     chat_list_controller_text = integrate_local_premium_chat_list_folder_add(chat_list_controller_text)
     chat_list_controller_path.write_text(chat_list_controller_text, encoding="utf-8", newline="\n")
+    chat_list_node_path = checkout / "submodules/ChatListUI/Sources/Node/ChatListNode.swift"
+    chat_list_node_text = integrate_local_premium_chat_list_node_state(chat_list_node_path.read_text(encoding="utf-8"))
+    chat_list_node_path.write_text(chat_list_node_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into legacy chat-list folder tabs and member limits")
     filter_preset_list_path = checkout / "submodules/ChatListUI/Sources/ChatListFilterPresetListController.swift"
     filter_preset_list_text = integrate_local_premium_folder_preset_settings(filter_preset_list_path.read_text(encoding="utf-8"))

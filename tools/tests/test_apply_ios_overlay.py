@@ -3150,6 +3150,27 @@ def test_local_premium_story_high_quality_prefetch_in_v2_list_is_live():
     assert integrate_local_premium_chat_ui_gates(result) == result
 
 
+def test_local_premium_chat_list_story_quality_and_pin_limits_are_account_scoped():
+    from tools.apply_ios_overlay import (
+        integrate_local_premium_chat_list_node_state,
+        integrate_local_premium_chat_list_presentation,
+    )
+
+    controller = integrate_local_premium_chat_list_presentation(
+        _checkout_source("submodules/ChatListUI/Sources/ChatListController.swift")
+    )
+    node = integrate_local_premium_chat_list_node_state(
+        _checkout_source("submodules/ChatListUI/Sources/Node/ChatListNode.swift")
+    )
+    assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in controller
+    assert "peer?.isPremium ?? false) || localPremium" in controller
+    assert "ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())" in node
+    assert "accountPeer?.isPremium ?? false) || localPremium" in node
+    assert "ayuGramIsLocalPremium(accountPeerId: context.account.peerId.toInt64())" in node
+    assert integrate_local_premium_chat_list_presentation(controller) == controller
+    assert integrate_local_premium_chat_list_node_state(node) == node
+
+
 def test_local_premium_v2_story_posting_uses_reactive_folder_entitlement():
     from tools.apply_ios_overlay import integrate_local_premium_chat_ui_gates
     folders = _checkout_source("submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift")
