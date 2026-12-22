@@ -5,7 +5,7 @@
 ## Локальные проверки
 
 - `python tools/audit_android.py` — PASS, 33/33 литеральных AyuConfig keys и 53 строки feature matrix совпадают с проверяемой схемой и ID master README.
-- `python -m pytest tools/tests -q` — 187 passed на последней завершённой проверке.
+- `python -m pytest tools/tests -q` — 190 passed (2026-12-22).
 - `python tools/apply_ios_overlay.py --ios-dir ios-client --force`, затем повторный обычный запуск — оба прошли.
 - Преобразования ChatListController и ChatListFilterPresetListController проверены на чистых pinned upstream-файлах и на повторное применение.
 - `git diff --check` — прошёл перед последними публикациями.
@@ -13,8 +13,8 @@
 
 ## Активные проверки приложения
 
-- Device run `50921908864` (#15) выполняет Bazel arm64 compile для SHA `e00b3f0`; Simulator run #67 также активен. Последняя надёжная device progress строка — 8,368/14,882 actions. Шаги проверки IPA, шифрования и загрузки ещё не начались, артефактов нет.
-- Полный Telegram app target на macOS, проверенный device IPA и AltStore установка текущего порта пока не подтверждены.
+- Device run `50991352774` (#19, SHA `ca089a46`) остаётся `in_progress` на Bazel arm64 compile. На 2026-12-22 08:20 UTC доступный job log застрял на 8,189/14,882 actions с последней записью 07:34:37 UTC. IPA verification/encryption/upload ещё pending, artifacts API пуст. Следующий device run #20 (`50998274339`) queued за #19.
+- Полный Telegram app target для текущего source revision, device IPA и установка текущего порта через AltStore пока не подтверждены.
 
 ## Реализация и устройство
 
