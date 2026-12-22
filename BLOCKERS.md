@@ -737,3 +737,5 @@
 - 2026-12-22: Archive subtitle preview добавлен после запуска device #16 и Simulator #68. Оба текущих свежих run не включают эту последнюю правку; очередная полная validation сборка должна быть отправлена после завершения портирования.
 - 2026-12-22: Simulator #68 уже на Bazel build step, но connector log payload пустой. Текущий device #16 ожидает runner. Ни один IPA artifact пока не создан; последняя archive-preview правка в #68 и #16 не входит.
 - 2026-12-22: Bazel blocker #68 диагностирован и исправлен локально. Новый dependency label подтверждён существующим SettingsModel package; тест покрывает migration/idempotence. Исправление ещё не в GitHub Actions, до новой simulator/device сборки IPA не подтверждена.
+
+- 2026-12-22: Текущие проверочные сборки Simulator #69 и device #17 ожидают GitHub-hosted macOS runner на SHA 744815f. IPA отсутствует. Simulator #68 упал на Bazel analysis из-за несуществующего SettingsModel package; исправление внесено, ожидается подтверждение новой сборкой.
