@@ -786,3 +786,4 @@
 - 2026-12-22: Latest poll confirms device/Simulator runners active, counters 6,471 and 5,187 respectively. Device IPA still not available; current phase remains compile.
 - 2026-12-22: #18 and #70 still show active compilation. Fresh counters are device 6,489 and Simulator 5,202, with IPA artifact not yet created.
 - 2026-12-22: Долгий Bazel compile продолжается; за 3 минуты device +96 actions и Simulator +134. Текущие этапы Device MediaGrid, Simulator Lean proofs. IPA ещё отсутствует.
+- 2026-12-22: Current live counters remain increasing: device 6,800 and Simulator 5,374. Simulator's Lean proof check is unusually slow but has advanced from previous 5,344; no basis to cancel/restart.
