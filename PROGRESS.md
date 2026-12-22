@@ -820,3 +820,5 @@
 - 2026-12-22: После ожидания runner device #18 назначен на GitHub macOS runner 1000000225 и проходит pinned Telegram-iOS checkout. Simulator #70 всё ещё queued. Исправление SettingsUI включено в SHA 355823f; compile outcome пока неизвестен.
 
 - 2026-12-22: Device #18 завершил source fetch, overlay, временные профили и private build config успешно; выполняется arm64 IPA Bazel build. Steps Verify/Encrypt/Upload пока pending. Simulator #70 остаётся queued.
+
+- 2026-12-22: Simulator #70 теперь назначен runner 1000000226; checkout, overlay, config и simulator provisioning flag завершились успешно. Идёт simulator baseline build. Device #18 одновременно выполняет arm64 Bazel build на том же SHA 355823f.
