@@ -1768,7 +1768,9 @@ def test_deleted_message_archive_supports_multi_selection_and_select_all():
     assert "self.tableView.allowsMultipleSelectionDuringEditing = true" in screen
     assert "private final class AyuGramDeletedHistoryCell: UITableViewCell" in screen
     assert "super.init(style: .subtitle, reuseIdentifier: reuseIdentifier)" in screen
-    assert "cell.detailTextLabel?.text = record.text" in screen
+    assert "cell.detailTextLabel?.text = self.recordText(record)" in screen
+    assert "private func reactionSummary(_ record: AyuGramDisplayedDeletedMessage) -> String?" in screen
+    assert "guard let reactionText = self.reactionSummary(record) else" in screen
     assert "override func setEditing(_ editing: Bool, animated: Bool)" in screen
     assert "@objc private func toggleSelectAll()" in screen
     assert "@objc private func shareSelected()" in screen

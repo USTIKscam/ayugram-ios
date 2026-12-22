@@ -1040,7 +1040,7 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         let author = record.authorTitle.map { " · \($0)" } ?? ""
         cell.textLabel?.text = "\(self.deletedMark) \(record.peerTitle)\(author) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.timestamp))))"
         cell.textLabel?.numberOfLines = 1
-        cell.detailTextLabel?.text = record.text
+        cell.detailTextLabel?.text = self.recordText(record)
         cell.detailTextLabel?.numberOfLines = 2
         cell.detailTextLabel?.lineBreakMode = .byTruncatingTail
         cell.accessoryType = self.isEditing ? .none : .disclosureIndicator
@@ -1068,6 +1068,13 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
     }
 
     private func recordText(_ record: AyuGramDisplayedDeletedMessage) -> String {
+        guard let reactionText = self.reactionSummary(record) else {
+            return record.text
+        }
+        return record.text.isEmpty ? reactionText : "\(record.text)\n\n\(reactionText)"
+    }
+
+    private func reactionSummary(_ record: AyuGramDisplayedDeletedMessage) -> String? {
         let reactionText = (record.reactions ?? []).map { reaction -> String in
             let selected = reaction.isSelected ? " ✓" : ""
             switch reaction.value {
@@ -1078,7 +1085,7 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
             case .stars: return "⭐️\(selected) \(reaction.count)"
             }
         }.joined(separator: "   ")
-        return reactionText.isEmpty ? record.text : "\(record.text)\n\n\(reactionText)"
+        return reactionText.isEmpty ? nil : reactionText
     }
 
     @objc private func sendSelectedText(_ sender: UIBarButtonItem) {
