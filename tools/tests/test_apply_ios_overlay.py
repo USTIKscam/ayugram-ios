@@ -1766,6 +1766,9 @@ def test_deleted_message_archive_supports_multi_selection_and_select_all():
     screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
     assert "private final class AyuGramDeletedHistoryController: UITableViewController" in screen
     assert "self.tableView.allowsMultipleSelectionDuringEditing = true" in screen
+    assert "private final class AyuGramDeletedHistoryCell: UITableViewCell" in screen
+    assert "super.init(style: .subtitle, reuseIdentifier: reuseIdentifier)" in screen
+    assert "cell.detailTextLabel?.text = record.text" in screen
     assert "override func setEditing(_ editing: Bool, animated: Bool)" in screen
     assert "@objc private func toggleSelectAll()" in screen
     assert "@objc private func shareSelected()" in screen

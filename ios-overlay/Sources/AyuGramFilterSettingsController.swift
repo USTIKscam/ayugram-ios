@@ -970,6 +970,16 @@ private extension NSAttributedString.Key {
     static let ayuGramCustomEmojiFileId = NSAttributedString.Key("AyuGramCustomEmojiFileId")
 }
 
+private final class AyuGramDeletedHistoryCell: UITableViewCell {
+    override init(style: UITableViewCell.CellStyle, reuseIdentifier: String?) {
+        super.init(style: .subtitle, reuseIdentifier: reuseIdentifier)
+    }
+
+    required init?(coder: NSCoder) {
+        super.init(coder: coder)
+    }
+}
+
 private final class AyuGramDeletedHistoryController: UITableViewController {
     private let context: AccountContext
     private let records: [AyuGramDisplayedDeletedMessage]
@@ -1002,7 +1012,7 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         self.navigationItem.leftBarButtonItem = UIBarButtonItem(barButtonSystemItem: .done, target: self, action: #selector(self.close))
         self.navigationItem.rightBarButtonItem = self.editButtonItem
         self.tableView.allowsMultipleSelectionDuringEditing = true
-        self.tableView.register(UITableViewCell.self, forCellReuseIdentifier: "AyuGramDeletedHistory")
+        self.tableView.register(AyuGramDeletedHistoryCell.self, forCellReuseIdentifier: "AyuGramDeletedHistory")
 
         let clearButton = UIBarButtonItem(title: ayuGramFilterString("Clear", "Очистить"), style: .plain, target: self, action: #selector(self.confirmClear))
         self.selectAllButton = UIBarButtonItem(title: ayuGramFilterString("Select All", "Выбрать всё"), style: .plain, target: self, action: #selector(self.toggleSelectAll))
@@ -1029,7 +1039,10 @@ private final class AyuGramDeletedHistoryController: UITableViewController {
         formatter.timeStyle = .short
         let author = record.authorTitle.map { " · \($0)" } ?? ""
         cell.textLabel?.text = "\(self.deletedMark) \(record.peerTitle)\(author) · \(formatter.string(from: Date(timeIntervalSince1970: TimeInterval(record.timestamp))))"
-        cell.textLabel?.numberOfLines = 2
+        cell.textLabel?.numberOfLines = 1
+        cell.detailTextLabel?.text = record.text
+        cell.detailTextLabel?.numberOfLines = 2
+        cell.detailTextLabel?.lineBreakMode = .byTruncatingTail
         cell.accessoryType = self.isEditing ? .none : .disclosureIndicator
         cell.selectionStyle = .default
         return cell
