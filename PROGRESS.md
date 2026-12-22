@@ -808,3 +808,5 @@
 - 2026-12-22: Simulator run #69 и device IPA run #17 подтверждены GitHub API на исправленном SHA 744815f. Оба ждут macOS runner. Предыдущий Simulator #68 завершился ошибкой Bazel analysis из-за несуществующего //submodules/SettingsModel; label исправлен на TelegramUI/Components/Settings/SettingsModel и regression test прошёл локально. IPA ещё не сформирована.
 
 - 2026-12-22: Устаревшие device #15 и Simulator #67 на SHA e00b3f0 отменены после подтверждения GitHub, освобождая runners. Актуальный device #17 на SHA 744815f стартовал и выполняет pinned Telegram-iOS checkout; overlay, Bazel build и IPA verification ещё pending. Simulator #69 остаётся queued.
+
+- 2026-12-22: Device #17 прошёл pinned Telegram-iOS checkout на 4334a025, применение overlay и временную подготовку профилей; private build config создан без вывода секретов. Сейчас выполняется Build arm64 device IPA. Проверка структуры, шифрование и artifact upload ещё pending. Simulator #69 остаётся queued.
