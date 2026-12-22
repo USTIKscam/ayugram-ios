@@ -735,3 +735,4 @@
 - 2026-12-22: Device workflow #16 на HEAD `1abd9a4` создан и подтверждён GitHub API, сейчас pending без назначенного job. Он ожидает свободного runner при активных #15 и Simulator #67. IPA отсутствует.
 - 2026-12-22: Свежий Simulator workflow #68 стартовал на `778b38a` и проходит runner preflight; Bazel compile и artifacts пока отсутствуют. Device #16 на `1abd9a4` ещё pending. Текущая сборочная проверка нового emoji overlay не завершена.
 - 2026-12-22: Archive subtitle preview добавлен после запуска device #16 и Simulator #68. Оба текущих свежих run не включают эту последнюю правку; очередная полная validation сборка должна быть отправлена после завершения портирования.
+- 2026-12-22: Simulator #68 уже на Bazel build step, но connector log payload пустой. Текущий device #16 ожидает runner. Ни один IPA artifact пока не создан; последняя archive-preview правка в #68 и #16 не входит.
