@@ -743,3 +743,5 @@
 - 2026-12-22: Устаревшие #15/#67 отменены, поскольку собирали SHA e00b3f0. Device #17 на исправленном SHA 744815f назначен runner и сейчас выполняет checkout. Simulator #69 пока queued. IPA ещё отсутствует.
 
 - 2026-12-22: Device #17 дошёл до Bazel/IPA build на SHA 744815f после успешных checkout, overlay и config. Build ещё выполняется, артефакта нет; Simulator #69 всё ещё queued.
+
+- 2026-12-22: Device #17 на SHA 744815f завершился неуспешно в SettingsUI. Swift errors: DeleteAccountOptionsController.swift:210 и LogoutOptionsController.swift:151 — unused peer; IncomingMessagePrivacyScreen.swift:417 — combineLatest closure получает один вложенный tuple; SelectivePrivacySettingsController.swift:1173 — unused peer binding. Все причины исправлены в tools/apply_ios_overlay.py с регрессионным обновлением теста. Следующая сборка должна подтвердить компиляцию. IPA отсутствует.

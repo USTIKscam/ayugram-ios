@@ -810,3 +810,5 @@
 - 2026-12-22: Устаревшие device #15 и Simulator #67 на SHA e00b3f0 отменены после подтверждения GitHub, освобождая runners. Актуальный device #17 на SHA 744815f стартовал и выполняет pinned Telegram-iOS checkout; overlay, Bazel build и IPA verification ещё pending. Simulator #69 остаётся queued.
 
 - 2026-12-22: Device #17 прошёл pinned Telegram-iOS checkout на 4334a025, применение overlay и временную подготовку профилей; private build config создан без вывода секретов. Сейчас выполняется Build arm64 device IPA. Проверка структуры, шифрование и artifact upload ещё pending. Simulator #69 остаётся queued.
+
+- 2026-12-22: Device #17 прошёл checkout/overlay/config, но Bazel упал в SettingsUI с четырьмя Swift diagnostics: неиспользуемый peer в двух account-count loops и selective privacy, плюс неверная распаковка combineLatest в IncomingMessagePrivacyScreen. Patcher исправлен для игнорирования ненужных значений и вложенного tuple. Целевая suite: 5 passed; полный tools/tests: 190 passed; py_compile, overlay reapply и diff-check прошли. Исправление ожидает новой macOS compile проверки.

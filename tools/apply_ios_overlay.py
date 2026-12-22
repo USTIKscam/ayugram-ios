@@ -2594,6 +2594,12 @@ def integrate_local_premium_account_limit(source: str) -> str:
         if source.count(old_other) != 1:
             raise SystemExit("Could not find unique other-account Premium limit")
         source = source.replace(old_other, new_other, 1)
+    old_loop = "for (accountContext, peer, _) in accountsAndPeers {"
+    new_loop = "for (accountContext, _, _) in accountsAndPeers {"
+    if new_loop not in source:
+        if source.count(old_loop) != 1:
+            raise SystemExit("Could not find unique account-count tuple loop")
+        source = source.replace(old_loop, new_loop, 1)
     if "import SettingsModel\n" not in source:
         anchor = "import AccountContext\n"
         if source.count(anchor) != 1:
@@ -5626,6 +5632,13 @@ def integrate_local_premium_voice_message_privacy_editor(source: str) -> str:
             raise SystemExit("Could not find unique presence-privacy Premium label")
         source = source.replace(old_presence_label, new_presence_label, 1)
 
+    old_presence_condition = "if case .presence = kind, let peer {"
+    new_presence_condition = "if case .presence = kind, peer != nil {"
+    if new_presence_condition not in source:
+        if source.count(old_presence_condition) != 1:
+            raise SystemExit("Could not find unique presence-privacy peer condition")
+        source = source.replace(old_presence_condition, new_presence_condition, 1)
+
     old_call = "entries: selectivePrivacySettingsControllerEntries(presentationData: presentationData, kind: kind, state: state, peerName: peerName ?? \"\", phoneNumber: phoneNumber, peer: peer, birthday: birthday, publicPhoto: publicPhoto.knownValue)"
     new_call = "entries: selectivePrivacySettingsControllerEntries(presentationData: presentationData, kind: kind, state: state, peerName: peerName ?? \"\", phoneNumber: phoneNumber, peer: peer, birthday: birthday, publicPhoto: publicPhoto.knownValue, localPremium: AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium)"
     if new_call not in source:
@@ -5659,15 +5672,24 @@ def integrate_local_premium_incoming_message_privacy(source: str) -> str:
         ),
         ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())
     )
-    |> map { accountPeer, appConfig, localPremium -> Bool in
+    |> map { result -> Bool in
+        let ((accountPeer, appConfig), localPremium) = result
+        if let accountPeer, accountPeer.isPremium || localPremium {
+            return true
+        }
+'''
+    legacy_map = '''    |> map { accountPeer, appConfig, localPremium -> Bool in
         if let accountPeer, accountPeer.isPremium || localPremium {
             return true
         }
 '''
     if new_enable not in source:
-        if source.count(old_enable) != 1:
+        if source.count(legacy_map) == 1:
+            source = source.replace(legacy_map, new_enable, 1)
+        elif source.count(old_enable) == 1:
+            source = source.replace(old_enable, new_enable, 1)
+        else:
             raise SystemExit("Could not find unique incoming-message Premium enable signal")
-        source = source.replace(old_enable, new_enable, 1)
 
     old_entries = "incomingMessagePrivacyScreenEntries(presentationData: presentationData, state: state, enableSetting: enableSetting, isPremium: context.isPremium, configuration: configuration)"
     new_entries = "incomingMessagePrivacyScreenEntries(presentationData: presentationData, state: state, enableSetting: enableSetting, isPremium: context.isPremium || AyuGramLocalFilterStore(accountPeerId: context.account.peerId.toInt64()).load().localPremium, configuration: configuration)"

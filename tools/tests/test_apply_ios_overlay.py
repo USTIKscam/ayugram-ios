@@ -2842,7 +2842,7 @@ def test_local_premium_incoming_paid_message_controls_are_account_local():
     from tools.apply_ios_overlay import integrate_local_premium_incoming_message_privacy
     source = _checkout_source("submodules/SettingsUI/Sources/Privacy and Security/IncomingMessagePrivacyScreen.swift")
     result = integrate_local_premium_incoming_message_privacy(source)
-    assert "localPremium -> Bool" in result
+    assert "let ((accountPeer, appConfig), localPremium) = result" in result
     assert "context.isPremium || AyuGramLocalFilterStore" in result
     assert "if !(context.isPremium || AyuGramLocalFilterStore" in result
     assert "TelegramEngine.EngineData.Item.Configuration.App()" in result
