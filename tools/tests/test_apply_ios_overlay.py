@@ -2064,7 +2064,8 @@ def test_secret_and_ttl_deletions_are_archived_before_telegram_removes_messages(
         result = integrate_secret_ttl_deleted_message_capture(source, kind)
         assert account_argument in result
         if kind in {"secret", "autoremove", "interactive"}:
-            assert result.index("ayuGramSaveDeletedMessageText(") < result.index(before)
+            archive_call = result.index("ayuGramSaveDeletedMessageText(transaction: transaction")
+            assert archive_call < result.index(before)
         assert integrate_secret_ttl_deleted_message_capture(result, kind) == result
 
 
