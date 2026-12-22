@@ -981,3 +981,5 @@
 - 2026-12-22 18:30 UTC: New evidence narrows the current state: simulator Bazel log shows ongoing dependency compilation at 8,737 / 14,792 actions, with no terminal failure. Device Bazel log is still unavailable through the Actions endpoint, and the device job remains in_progress. No IPA artifact yet.
 
 - 2026-12-22 18:33 UTC: Device workflow не завис по доступным данным: свежий Bazel лог #21 показывает 3,298 / 14,882 действий и продолжающиеся Rust/Lean compile actions, без ошибок в хвосте. Simulator лог остаётся на 8,737 / 14,792 и не обновлялся; job API всё ещё говорит in_progress. IPA артефакта пока нет.
+
+- 2026-12-22 18:41 UTC: Device IPA остаётся незавершённым: job API всё ещё in_progress, но последний доступный Bazel output не обновляется после 18:32 (3,298 / 14,882). Simulator также in_progress, без артефактов. Log endpoint может отставать, поэтому зависание не подтверждено; нужна следующая проверка terminal state/нового лога.

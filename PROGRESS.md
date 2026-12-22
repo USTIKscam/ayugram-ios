@@ -1051,3 +1051,5 @@
 - 2026-12-22 18:30 UTC: Retrieved the live simulator Bazel log, which confirms the run is progressing through upstream dependency compilation (14,792 total actions; latest available snapshot 8,737 completed). No terminal error is present in the retrieved tail. The device job's log endpoint returned BlobNotFound on this poll; its Actions state remains in_progress with no artifacts.
 
 - 2026-12-22 18:33 UTC: Свежий лог device IPA #21 снова доступен и показывает реальное продвижение: Bazel перешёл от 2,460 действий в 18:09 до 3,298 / 14,882 в 18:32. В последних строках ошибок нет, идут Rust/Lean upstream toolchain actions. IPA verification/encryption/upload всё ещё не начались; Simulator #89 также остаётся активным, его журнал пока не обновился после 8,737 / 14,792.
+
+- 2026-12-22 18:41 UTC: После 3-минутного ожидания GitHub продолжает отмечать device #21 и Simulator #89 как in_progress на Bazel. Device log endpoint дважды возвращает один и тот же хвост от 18:32 на 3,298 / 14,882, без нового вывода; артефактов и terminal conclusion нет. Это подтверждает активный job, но не подтверждает свежую компиляционную активность. Запуск не отменён и дубликат не создан.
