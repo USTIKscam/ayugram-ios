@@ -847,3 +847,4 @@
 - 2026-12-22: Live GitHub log poll для #18/#70: device 5,751/14,882 (TelegramUI DCTAnimationCacheImpl), Simulator 4,450/14,792 (ComponentFlow). Оба Bazel шага активны, новых ошибок в последних строках нет; package verification и device IPA artifact отсутствуют.
 - 2026-12-22: Свежие live хвосты #18/#70: device 5,845/14,882 (SVT-AV1), Simulator 4,540/14,792 (BroadcastUploadHelpers). Обе jobs in_progress. Actions artifacts API для device run вернул пустой список; IPA verify/encrypt/upload ещё не достигнуты.
 - 2026-12-22: После двухминутного ожидания device #18 продвинулся 5,851→6,017/14,882, сейчас Swift module Lottie. Simulator #70 на свежем логе 5,039/14,792, компилирует Postbox. Обе jobs активны, verify steps pending.
+- 2026-12-22: Live log verification in this turn shows device #18 at 6,045/14,882 (Lean proofs toolchain action), Simulator #70 at 5,057/14,792 (Postbox Swift module). Both remain active; package verification and IPA artifact steps pending.
