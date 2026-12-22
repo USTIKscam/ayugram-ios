@@ -2963,16 +2963,41 @@ def integrate_deleted_message_mark_toast(source: str) -> str:
             |> deliverOnMainQueue
             |> take(1)
             |> start(next: { [weak self] records in
-                guard let self, let record = records.first else {
+                guard let self, !records.isEmpty else {
                     return
                 }
-                let preview = String(record.text.prefix(180))
-                let text = preview.isEmpty ? settings.deletedMessageMark : "\\(settings.deletedMessageMark) \\(preview)"
+                let previews = records.prefix(3).map { record -> String in
+                    let preview = String(record.text.prefix(120))
+                    return preview.isEmpty ? settings.deletedMessageMark : "\\(settings.deletedMessageMark) \\(preview)"
+                }
+                let remaining = records.count - previews.count
+                let suffix = remaining > 0 ? "\\n+\\(remaining)" : ""
+                let text = previews.joined(separator: "\\n") + suffix
                 self.present(UndoOverlayController(presentationData: self.presentationData, content: .info(title: nil, text: text, timeout: 5.0, customUndoText: nil), elevatedLayout: false, action: { _ in return false }), in: .current)
             })
         }))
 '''
         source = source.replace(load_anchor, load_anchor + setup, 1)
+
+    old_single_record_notice = '''                guard let self, let record = records.first else {
+                    return
+                }
+                let preview = String(record.text.prefix(180))
+                let text = preview.isEmpty ? settings.deletedMessageMark : "\\(settings.deletedMessageMark) \\(preview)"
+'''
+    new_batch_record_notice = '''                guard let self, !records.isEmpty else {
+                    return
+                }
+                let previews = records.prefix(3).map { record -> String in
+                    let preview = String(record.text.prefix(120))
+                    return preview.isEmpty ? settings.deletedMessageMark : "\\(settings.deletedMessageMark) \\(preview)"
+                }
+                let remaining = records.count - previews.count
+                let suffix = remaining > 0 ? "\\n+\\(remaining)" : ""
+                let text = previews.joined(separator: "\\n") + suffix
+'''
+    if old_single_record_notice in source:
+        source = source.replace(old_single_record_notice, new_batch_record_notice, 1)
 
     legacy_message_id_filter = '''            let messageIds = deletedIds.compactMap { deletedId -> MessageId? in
                 if case let .messageId(messageId) = deletedId, messageId.peerId == peerId {

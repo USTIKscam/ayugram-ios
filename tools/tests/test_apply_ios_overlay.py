@@ -2945,6 +2945,9 @@ def test_deleted_message_mark_uses_postbox_archive_and_transient_chat_notice():
     assert 'ValueBoxKey("ayugram.deletedText.v1")' in result
     assert "settings.saveDeletedMessages" in result
     assert "settings.deletedMessageMark" in result
+    assert "records.prefix(3).map" in result
+    assert "let remaining = records.count - previews.count" in result
+    assert 'previews.joined(separator: "\\n") + suffix' in result
     assert "UndoOverlayController" in result
     assert integrate_deleted_message_mark_toast(result) == result
 

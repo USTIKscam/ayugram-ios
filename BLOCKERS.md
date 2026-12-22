@@ -809,3 +809,5 @@
 - 2026-12-22: Rechecked device run #19 (50991352774) against commit ca089a46. GitHub still reports Build arm64 device IPA as in_progress; verify/encrypt/upload remain pending and artifacts API is empty. The job-log endpoint returns BlobNotFound and the browser accessibility API times out, so the prior 4,952/14,882 action count is historical, not a current counter. No compile result or ETA can be claimed.
 
 - 2026-12-22: New archive-reaction list presentation is covered by Python source integration regression, but has not been Swift/Bazel compiled because no local Swift toolchain is installed and current Actions run #19 targets older commit ca089a4. That run remains in_progress with logs inaccessible via BlobNotFound and no IPA artifact.
+
+- 2026-12-22: Batch deleted-message toast change is source-tested and applied locally, but the arm64 Swift/Bazel build has not yet been run against the new commit. The old run #19 still targets ca089a4 and its logs remain unavailable via GitHub BlobNotFound; no IPA artifact is listed.
