@@ -816,3 +816,5 @@
 - 2026-12-22: Ошибки device #17 проанализированы по 4.4 MB GitHub job log. Исправлен overlay: неиспользуемые tuple bindings убраны; nested combineLatest tuple распаковывается корректно; presence ветка сохраняет проверку наличия peer без unused binding. Полная suite 190 passed, py_compile/reapply/diff-check прошли. Исправления в commit 355823f. Новые device #18 и Simulator #70 подтверждены GitHub API на этом SHA и ожидают runner.
 
 - 2026-12-22: Повторная проверка очереди показала device #18 и Simulator #70 всё ещё queued на SHA 355823f; runner пока не назначен. Android audit повторно прошёл: 33 literal preferences и 53 feature rows соответствуют закреплённому источнику/README. Ayu-A18 остаётся частичным только по нативной Telegram forward attribution: удалённый source message нельзя форвардить серверно, iOS отправляет явную локальную атрибуцию и текст/медиа.
+
+- 2026-12-22: После ожидания runner device #18 назначен на GitHub macOS runner 1000000225 и проходит pinned Telegram-iOS checkout. Simulator #70 всё ещё queued. Исправление SettingsUI включено в SHA 355823f; compile outcome пока неизвестен.
