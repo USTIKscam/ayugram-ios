@@ -989,3 +989,5 @@
 - 2026-12-22 18:43 UTC: Локальные тесты и overlay повторно проходят, но это не заменяет Bazel gate. Device workflow #21 остаётся активным, без IPA; API лог не обновился с 18:32, UI счётчик расходится. Исход сборки ещё не установлен.
 
 - 2026-12-22 18:47 UTC: No terminal IPA result yet. Same device and simulator runs remain active; artifact list empty. Device log remains stale at 18:32 despite a verified wait. Keep observing the existing jobs; do not infer success or failure from stale output.
+
+- 2026-12-22 18:48 UTC: The existing device run #21 is still active after ~52 minutes. Its log API snapshot is stale but the GitHub UI timer advances; no IPA artifact or failure appears. Keep the runner alive and inspect the same run for new output or completion.
