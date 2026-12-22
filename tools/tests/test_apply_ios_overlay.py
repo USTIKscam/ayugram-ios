@@ -3208,8 +3208,13 @@ def test_delete_confirmation_archive_checkbox_is_opt_in_and_runs_before_delete()
     result = integrate_delete_confirmation_archive_checkbox(source)
     assert "import SettingsModel\n" in result
     assert "ayuGramArchiveCandidateIds == messageIds" in result
-    assert "!message.isCopyProtected()" in result
-    assert "AutoremoveTimeoutMessageAttribute" in result
+    assert "Namespaces.Peer.SecretChat" in result
+    assert "Namespaces.Message.SecretIncoming" in result
+    assert "Namespaces.Message.Local" in result
+    assert "!message.isCopyProtected()" not in result
+    assert "AutoremoveTimeoutMessageAttribute" not in result
+    assert "AutoclearTimeoutMessageAttribute" not in result
+    assert "EphemeralReplacementMessageAttribute" in result
     assert 'id: "ayuGramArchiveMessages"' in result
     assert "initialValue: false" in result
     assert "deleteWithOptionalAyuGramArchive(true, ayuGramArchiveCheckState.value)" in result

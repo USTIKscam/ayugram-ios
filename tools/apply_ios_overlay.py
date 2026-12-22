@@ -2271,14 +2271,14 @@ def integrate_delete_confirmation_archive_checkbox(source: str) -> str:
         source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
 
     marker = "            var displayUnsendPersonalMessagesCheck = false\n"
+    archiveable_message_predicate = """                ((message.id.peerId.namespace == Namespaces.Peer.SecretChat && (message.id.namespace == Namespaces.Message.SecretIncoming || message.id.namespace == Namespaces.Message.Local)) ||
+                 (message.id.namespace == Namespaces.Message.Cloud && (message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel))) &&
+                !message.attributes.contains(where: { $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute })"""
     injected = "\n".join([
         "            var displayUnsendPersonalMessagesCheck = false",
         "            let ayuGramArchiveCheckState = AlertCheckComponent.ExternalState()",
         "            let ayuGramArchiveCandidateIds = Set(messages.values.compactMap { $0 }.filter { message in",
-        "                message.id.namespace == Namespaces.Message.Cloud &&",
-        "                (message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel) &&",
-        "                !self.chatPresentationInterfaceState.copyProtectionEnabled && !message.isCopyProtected() &&",
-        "                !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute })",
+        archiveable_message_predicate,
         "            }.map(\\.id))",
         "            let ayuGramArchiveCheckEnabled = AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().saveDeletedMessages && !messageIds.isEmpty && ayuGramArchiveCandidateIds == messageIds",
         "            let deleteWithOptionalAyuGramArchive: (Bool, Bool) -> Void = { [weak self] deleteGlobally, archiveLocally in",
@@ -2301,6 +2301,12 @@ def integrate_delete_confirmation_archive_checkbox(source: str) -> str:
         if source.count(marker) != 1:
             raise SystemExit("Could not find unique delete-confirmation archive checkbox insertion point")
         source = source.replace(marker, injected, 1)
+    legacy_candidate_predicate = """                message.id.namespace == Namespaces.Message.Cloud &&
+                (message.id.peerId.namespace == Namespaces.Peer.CloudUser || message.id.peerId.namespace == Namespaces.Peer.CloudGroup || message.id.peerId.namespace == Namespaces.Peer.CloudChannel) &&
+                !self.chatPresentationInterfaceState.copyProtectionEnabled && !message.isCopyProtected() &&
+                !message.attributes.contains(where: { $0 is AutoremoveTimeoutMessageAttribute || $0 is AutoclearTimeoutMessageAttribute || $0 is EphemeralMessageAttribute || $0 is EphemeralReplacementMessageAttribute })"""
+    if legacy_candidate_predicate in source:
+        source = source.replace(legacy_candidate_predicate, archiveable_message_predicate, 1)
 
     global_start = source.find("                alertActions.append(AlertScreen.Action(title: globalTitle")
     local_start = source.find("                alertActions.append(AlertScreen.Action(title: localOptionText")

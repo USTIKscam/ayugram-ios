@@ -923,3 +923,5 @@
 
 
 - Secret Chat and TTL deleted-message capture is now wired before the identified Telegram Core removal calls. End-to-end behavior remains unverified until the new Swift code compiles and runtime tests exercise incoming Secret Chat delete, TTL expiry, and interactive deletion. The current Actions run #83 uses the earlier commit before this integration.
+
+- Native delete-confirmation archive checkbox now permits cloud and Secret Chat content, TTL and copy-protected messages when all selected messages are eligible. Unsupported ephemeral message classes remain excluded. This extension has source-level tests only and must be compiled and exercised on an iPhone.
