@@ -797,3 +797,5 @@
 - 2026-12-22 07:03 UTC: Run #19 is still progressing, latest live counter 3,704/14,882. No IPA exists. Current issue remains the lengthy first macOS Bazel compilation; any later compile errors still need diagnosis and a new run. Feature parity is outstanding.
 
 - 2026-12-22: Device workflow #19 continues compiling at 4,574/14,882 actions in TelegramApi Swift module. This is progress, not an ETA. IPA artifact and verification stages are still pending; full feature parity is not complete.
+
+- 2026-12-22: Device #19 remains an active macOS Bazel compile at 4,651/14,882 actions. It advanced since the last checkpoint, so it is not treated as stalled. IPA artifact remains unavailable pending compile and packaging checks.
