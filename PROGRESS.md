@@ -824,3 +824,5 @@
 - 2026-12-22: Simulator #70 теперь назначен runner 1000000226; checkout, overlay, config и simulator provisioning flag завершились успешно. Идёт simulator baseline build. Device #18 одновременно выполняет arm64 Bazel build на том же SHA 355823f.
 
 - 2026-12-22: Live GitHub job UI для device #18 и Simulator #70 показывает Bazel analysis на 94,348 и 94,725 configured targets соответственно. Предыдущие SettingsUI ошибки пока не повторились. Оба build шага активны; package verification/IPA upload ещё pending.
+
+- 2026-12-22: Live GitHub logs подтвердили продвижение обеих компиляций. Simulator #70: около 1,752/14,792 действий, MetalCompile ресурсов; device #18: около 1,855/14,882, генерация flatc. Предыдущие SettingsUI diagnostics не повторяются; build jobs active.

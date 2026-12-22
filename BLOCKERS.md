@@ -757,3 +757,5 @@
 - 2026-12-22: Device #18 и Simulator #70 получили отдельные macOS runners, подготовительные шаги успешны; оба сейчас в Bazel build. IPA ещё не прошла post-build verify/artifact upload.
 
 - 2026-12-22: Device #18/Simulator #70 продолжают Bazel analysis (около 94k targets каждый). Ошибок предыдущего класса пока не видно. Завершённой компиляции и IPA нет.
+
+- 2026-12-22: Device #18 и Simulator #70 продолжают compile (примерно 1.8k из 14.8k Bazel actions). Swift error из прошлой попытки пока не повторился. IPA ещё не сформирована и не проверена.
