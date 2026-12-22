@@ -788,3 +788,4 @@
 - 2026-12-22: Долгий Bazel compile продолжается; за 3 минуты device +96 actions и Simulator +134. Текущие этапы Device MediaGrid, Simulator Lean proofs. IPA ещё отсутствует.
 - 2026-12-22: Current live counters remain increasing: device 6,800 and Simulator 5,374. Simulator's Lean proof check is unusually slow but has advanced from previous 5,344; no basis to cancel/restart.
 - 2026-12-22: Both builds continue incrementing. Device 6,943, Simulator 5,444 after two minutes. Simulator Lean stage slow; still live, no terminal failure. No IPA artifact.
+- 2026-12-22: Live runner checks confirm continued but slow progress: 6,966 device, 5,456 simulator. IPA package verification/upload are still pending.
