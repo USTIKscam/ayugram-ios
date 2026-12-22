@@ -885,3 +885,5 @@
 - 2026-12-22 08:37 UTC: Strengthened AyuSync snapshot import bounds: reject files above 64 MiB before decode; source tests cover the limit, version compatibility and text-history caps. Full `pytest tools/tests` passed 190/190, Android audit 33/33; overlay force+reapply and Python compile passed. Matrix and progress now describe manual read-state plus text-history transfer and explicitly exclude cached media/automatic backend. Swift/Bazel/device verification still pending.
 
 - 2026-12-22: Matrix serialization issue for README-A12 was fixed and validated. Remaining release blocker: GitHub device build #19 is nonterminal at Bazel, latest exposed log is stale, and no IPA artifact exists. Full Swift/Bazel compile and iPhone runtime remain unverified. No reliable ETA can be given until the job advances or terminates.
+
+- 2026-12-22 08:43 UTC: Pinned upstream revisions still match current upstream refs. Forced and normal overlay application both passed on the pinned checkout; local regression tests and Android audit pass. Existing device job #19 is still in progress with no current logs/artifact, so build success is not established.
