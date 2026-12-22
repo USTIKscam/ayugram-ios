@@ -777,3 +777,4 @@
 - 2026-12-22: Повторный live poll подтвердил, что #18/#70 продолжают работать, а не зависли в терминальном состоянии. Device: 5,534/14,882, Simulator: 3,810/14,792. Обе IPA/package verification стадии ещё не стартовали.
 - 2026-12-22: Device #18 по-прежнему в Bazel build, live log 5,635/14,882; IPA не собрана. Локальные инструментарные тесты проходят (190), однако они не заменяют macOS compile и runtime verification полного приложения.
 - 2026-12-22: Новый live poll исключил остановку jobs: device +63 actions, Simulator +182 actions за ~2 минуты. Текущие этапы ещё Bazel compile, IPA отсутствует.
+- 2026-12-22: #18/#70 остаются в compile, device 5,751/14,882 и Simulator 4,450/14,792. Сборка ещё не дошла до post-build checks. Артефакт IPA не найден через Actions artifacts API.
