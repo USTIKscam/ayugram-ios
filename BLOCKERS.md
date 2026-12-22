@@ -903,3 +903,5 @@
 - 2026-12-22: README-A10 classification updated to `IMPLEMENTED_UNVERIFIED` because its configured archive mark plus post-deletion in-chat toast is the chosen iOS adaptation of Android's transient row marker, per user instruction to implement platform-appropriate equivalents. No behavioral code changed. Remaining verification is Swift/Bazel compilation and iPhone interaction.
 
 - 2026-12-22: Device run `50991352774` failed in Bazel. Current-source fixes add the missing TextFormat import, close the archive emoji-resolution signal expression, and pass `animated: true` to peer-selection navigation. Diagnostics about `updatedCount` and `localPremium` were checked against current sources and are stale-snapshot issues, not reproduced in the current overlay. Force + normal overlay application succeeded, full tests passed (192), Android audit passed (33 preferences / 53 rows). Fresh macOS compile remains pending.
+
+- 2026-12-22: Fresh checks for fix commit `41df660dbffc8f946c3346d83d1bc2f3370ec474`: Simulator run `51019362621` queued; model tests run `51019361977` pending. Device IPA has not been retried yet. Await current-source compile evidence.
