@@ -3020,8 +3020,14 @@ if peerIsUser {
     result, updated_build = integrate_local_premium_empty_chat_gate(source, build)
     assert "import SettingsModel\n" in result
     assert "interfaceState.isPremiumRequiredForMessaging && !(interfaceState.isPremium || AyuGramLocalFilterStore(accountPeerId: self.context.account.peerId.toInt64()).load().localPremium)" in result
-    assert '"//submodules/SettingsModel"' in updated_build
+    assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in updated_build
+    assert '"//submodules/SettingsModel"' not in updated_build
     assert integrate_local_premium_empty_chat_gate(result, updated_build) == (result, updated_build)
+
+    legacy_build = build.replace('"//submodules/AccountContext",\n', '"//submodules/AccountContext",\n        "//submodules/SettingsModel",\n')
+    _, migrated_build = integrate_local_premium_empty_chat_gate(source, legacy_build)
+    assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in migrated_build
+    assert '"//submodules/SettingsModel"' not in migrated_build
 
 
 def test_local_premium_self_emoji_status_action_is_exposed():

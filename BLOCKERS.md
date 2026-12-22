@@ -736,3 +736,4 @@
 - 2026-12-22: Свежий Simulator workflow #68 стартовал на `778b38a` и проходит runner preflight; Bazel compile и artifacts пока отсутствуют. Device #16 на `1abd9a4` ещё pending. Текущая сборочная проверка нового emoji overlay не завершена.
 - 2026-12-22: Archive subtitle preview добавлен после запуска device #16 и Simulator #68. Оба текущих свежих run не включают эту последнюю правку; очередная полная validation сборка должна быть отправлена после завершения портирования.
 - 2026-12-22: Simulator #68 уже на Bazel build step, но connector log payload пустой. Текущий device #16 ожидает runner. Ни один IPA artifact пока не создан; последняя archive-preview правка в #68 и #16 не входит.
+- 2026-12-22: Bazel blocker #68 диагностирован и исправлен локально. Новый dependency label подтверждён существующим SettingsModel package; тест покрывает migration/idempotence. Исправление ещё не в GitHub Actions, до новой simulator/device сборки IPA не подтверждена.

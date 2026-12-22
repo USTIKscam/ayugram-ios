@@ -3203,7 +3203,9 @@ def integrate_local_premium_empty_chat_gate(source: str, build: str) -> tuple[st
             raise SystemExit("Could not find unique ChatEmptyNode premium-required content gate")
         source = source.replace(legacy, updated, 1)
 
-    settings_dependency = '        "//submodules/SettingsModel",\n'
+    settings_dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
+    legacy_settings_dependency = '        "//submodules/SettingsModel",\n'
+    build = build.replace(legacy_settings_dependency, "")
     account_dependency = '        "//submodules/AccountContext",\n'
     if settings_dependency not in build:
         if build.count(account_dependency) != 1:
