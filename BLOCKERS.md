@@ -813,3 +813,5 @@
 - 2026-12-22: Batch deleted-message toast change is source-tested and applied locally, but the arm64 Swift/Bazel build has not yet been run against the new commit. The old run #19 still targets ca089a4 and its logs remain unavailable via GitHub BlobNotFound; no IPA artifact is listed.
 
 - 2026-12-22: Run #19 remains active at ~41 minutes; historical successful device runs took over two hours. New source changes require a separate workflow dispatch on the updated commit. The repo is public and the workflow uses standard xcode-27, which GitHub currently lists as free/unlimited for public repositories. No current compile log is available.
+
+- 2026-12-22: Authenticated GitHub browser log for device run #19 (50991352774, commit ca089a4) advanced to 6,567/14,882 Bazel actions in Lean module Proofs.World.LivenessCover at ~43m elapsed. Latest log tail has no error or warning lines. Verify/encrypt/upload remain pending; artifacts API is empty. Device run #20 (50998274339) is queued on a9598eb, which includes the batch deleted-message toast patch from 601b63a; GitHub serializes it behind #19.
