@@ -801,3 +801,5 @@
 - 2026-12-22: Device #19 remains an active macOS Bazel compile at 4,651/14,882 actions. It advanced since the last checkpoint, so it is not treated as stalled. IPA artifact remains unavailable pending compile and packaging checks.
 
 - 2026-12-22: Device #19 remains active at 4,892/14,882 Bazel actions while building libvpx. No compile failure is visible in the current tail. IPA artifact is still pending.
+
+- 2026-12-22: Device #19 remains active at 4,952/14,882 Bazel actions. libvpx dependency generation is the current slow action and is still advancing. Build and IPA packaging have not completed.

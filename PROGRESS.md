@@ -868,3 +868,5 @@
 - 2026-12-22: Follow-up live poll for device run #19 confirms Bazel advanced from 4,574 to 4,651/14,882 actions and is compiling Rust dependency async_trait. Job remains in progress. IPA verification, encryption, and upload are pending. Full feature parity remains incomplete/unverified.
 
 - 2026-12-22: Device #19 log advanced to 4,892/14,882 Bazel actions. The build is compiling Rust syn and executing the libvpx dependency build. Job is active; verification/encryption/upload remain pending and no IPA is available.
+
+- 2026-12-22: Run #19 active Bazel compile reached 4,952/14,882 actions. The current long dependency action is //third-party/libvpx:libvpx_build, and counter advanced during polling. No verified IPA yet; packaging checks remain pending.
