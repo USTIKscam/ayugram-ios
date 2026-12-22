@@ -26,11 +26,37 @@ private struct AyuGramReadStateTransferRecord: Codable {
     let unreadCount: Int32
 }
 
+private struct AyuGramTextRevisionTransferRecord: Codable {
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+}
+
+private struct AyuGramMessageHistoryTransferRecord: Codable {
+    let messageId: String
+    let revisions: [AyuGramTextRevisionTransferRecord]
+}
+
+private struct AyuGramDeletedHistoryTransferRecord: Codable {
+    let messageId: String
+    let peerTitle: String
+    let authorTitle: String?
+    let timestamp: Int32
+    let savedAt: Int64
+    let text: String
+    let entities: [MessageTextEntity]?
+    let reactions: [MessageReaction]?
+    let groupingId: Int64?
+}
+
 private struct AyuGramReadStateTransferSnapshot: Codable {
     let version: Int
     let accountPeerId: PeerId
     let createdAt: Int64
     let records: [AyuGramReadStateTransferRecord]
+    let messageHistory: [AyuGramMessageHistoryTransferRecord]?
+    let deletedHistory: [AyuGramDeletedHistoryTransferRecord]?
 }
 
 private struct AyuGramReadStateTransferEnvelope: Codable {
@@ -65,19 +91,22 @@ private func ayuGramSealReadStateTransfer(_ snapshot: AyuGramReadStateTransferSn
     guard let sealed = try AES.GCM.seal(cleartext, using: key).combined else {
         throw NSError(domain: "AyuGramReadStateTransfer", code: 4)
     }
-    return try JSONEncoder().encode(AyuGramReadStateTransferEnvelope(version: 1, salt: salt, sealed: sealed))
+    return try JSONEncoder().encode(AyuGramReadStateTransferEnvelope(version: 2, salt: salt, sealed: sealed))
 }
 
 private func ayuGramOpenReadStateTransfer(_ data: Data, passphrase: String) throws -> AyuGramReadStateTransferSnapshot {
+    guard data.count <= 64 * 1024 * 1024 else {
+        throw NSError(domain: "AyuGramReadStateTransfer", code: 6)
+    }
     let envelope = try JSONDecoder().decode(AyuGramReadStateTransferEnvelope.self, from: data)
-    guard envelope.version == 1 else {
+    guard envelope.version == 1 || envelope.version == 2 else {
         throw NSError(domain: "AyuGramReadStateTransfer", code: 1)
     }
     let key = try ayuGramReadStateTransferKey(passphrase: passphrase, salt: envelope.salt)
     let box = try AES.GCM.SealedBox(combined: envelope.sealed)
     let cleartext = try AES.GCM.open(box, using: key)
     let snapshot = try JSONDecoder().decode(AyuGramReadStateTransferSnapshot.self, from: cleartext)
-    guard snapshot.version == 1 else {
+    guard snapshot.version == 1 || snapshot.version == 2 else {
         throw NSError(domain: "AyuGramReadStateTransfer", code: 2)
     }
     return snapshot
@@ -96,12 +125,35 @@ private func ayuGramReadStateTransferSnapshot(context: AccountContext) -> Signal
                 }
             }
         }
-        return AyuGramReadStateTransferSnapshot(version: 1, accountPeerId: context.account.peerId, createdAt: Int64(Date().timeIntervalSince1970), records: records)
+        let historyNamespace = "ayugram.messageTextHistory.v1"
+        var messageHistory: [AyuGramMessageHistoryTransferRecord] = []
+        var historyBytes = 0
+        for (key, value) in transaction.getAllNoticeEntries() {
+            let combinedKey = key.stringValue
+            guard combinedKey.hasPrefix(historyNamespace) else {
+                continue
+            }
+            let messageId = String(combinedKey.dropFirst(historyNamespace.count))
+            guard !messageId.isEmpty,
+                  let revisions = value.get([AyuGramTextRevisionTransferRecord].self) else {
+                continue
+            }
+            let record = AyuGramMessageHistoryTransferRecord(messageId: messageId, revisions: Array(revisions.suffix(20)))
+            let recordSize = (try? JSONEncoder().encode(record).count) ?? Int.max
+            guard recordSize <= 512 * 1024, historyBytes + recordSize <= 32 * 1024 * 1024 else {
+                continue
+            }
+            historyBytes += recordSize
+            messageHistory.append(record)
+        }
+        let deletedKey = NoticeEntryKey(namespace: ValueBoxKey("ayugram.deletedText.v1"), key: ValueBoxKey("records"))
+        let deletedHistory = transaction.getNoticeEntry(key: deletedKey)?.get([AyuGramDeletedHistoryTransferRecord].self) ?? []
+        return AyuGramReadStateTransferSnapshot(version: 2, accountPeerId: context.account.peerId, createdAt: Int64(Date().timeIntervalSince1970), records: records, messageHistory: messageHistory, deletedHistory: Array(deletedHistory.suffix(100)))
     }
 }
 
 private func ayuGramApplyReadStateTransfer(_ snapshot: AyuGramReadStateTransferSnapshot, context: AccountContext) -> Signal<Int, NoError> {
-    guard snapshot.accountPeerId == context.account.peerId else {
+    guard (snapshot.version == 1 || snapshot.version == 2), snapshot.accountPeerId == context.account.peerId else {
         return .single(-1)
     }
     return context.account.postbox.transaction { transaction -> Int in
@@ -124,6 +176,36 @@ private func ayuGramApplyReadStateTransfer(_ snapshot: AyuGramReadStateTransferS
             )
             transaction.resetIncomingReadStates([record.peerId: [record.namespace: updatedState]])
             updatedCount += 1
+        }
+        let cutoff = Int64(Date().timeIntervalSince1970) - 30 * 24 * 60 * 60
+        for record in snapshot.messageHistory ?? [] {
+            let key = NoticeEntryKey(namespace: ValueBoxKey("ayugram.messageTextHistory.v1"), key: ValueBoxKey(record.messageId))
+            let local = transaction.getNoticeEntry(key: key)?.get([AyuGramTextRevisionTransferRecord].self) ?? []
+            var merged = local.filter { $0.savedAt >= cutoff }
+            for revision in record.revisions where revision.savedAt >= cutoff {
+                if !merged.contains(where: { $0.savedAt == revision.savedAt && $0.text == revision.text }) {
+                    merged.append(revision)
+                }
+            }
+            merged.sort { $0.savedAt < $1.savedAt }
+            let retained = Array(merged.suffix(20))
+            if !retained.isEmpty {
+                transaction.setNoticeEntry(key: key, value: CodableEntry(retained))
+                updatedCount += 1
+            }
+        }
+        let deletedKey = NoticeEntryKey(namespace: ValueBoxKey("ayugram.deletedText.v1"), key: ValueBoxKey("records"))
+        var deleted = transaction.getNoticeEntry(key: deletedKey)?.get([AyuGramDeletedHistoryTransferRecord].self)?.filter { $0.savedAt >= cutoff } ?? []
+        for record in snapshot.deletedHistory ?? [] where record.savedAt >= cutoff {
+            if !deleted.contains(where: { $0.messageId == record.messageId }) {
+                deleted.append(record)
+            }
+        }
+        deleted.sort { $0.savedAt < $1.savedAt }
+        let retainedDeleted = Array(deleted.suffix(100))
+        if !retainedDeleted.isEmpty {
+            transaction.setNoticeEntry(key: deletedKey, value: CodableEntry(retainedDeleted))
+            updatedCount += retainedDeleted.count
         }
         return updatedCount
     }
@@ -358,20 +440,22 @@ private let ayuGramSettingsTranslations: [String: [String: String]] = [
         "pt": "Exportar",
         "uk": "Експорт"
     ],
-    "Export encrypted read-state file": ["be": "Экспартаваць зашыфраваны файл стану прачытання", "es": "Exportar archivo cifrado del estado de lectura", "pt": "Exportar arquivo criptografado do estado de leitura", "uk": "Експортувати зашифрований файл стану прочитання"],
+    "Export encrypted AyuSync snapshot": ["be": "Экспартаваць зашыфраваны здымак AyuSync", "es": "Exportar instantánea cifrada de AyuSync", "pt": "Exportar snapshot criptografado do AyuSync", "uk": "Експортувати зашифрований знімок AyuSync"],
     "Choose a passphrase of at least 8 characters. Use the same passphrase when importing on your other device.": ["be": "Задайце пароль не карацейшы за 8 сімвалаў. Увядзіце яго ж пры імпарце на іншай прыладзе.", "es": "Elige una contraseña de al menos 8 caracteres. Usa la misma al importar en el otro dispositivo.", "pt": "Escolha uma senha com pelo menos 8 caracteres. Use a mesma ao importar no outro dispositivo.", "uk": "Задайте пароль завдовжки від 8 символів. Використайте його під час імпорту на іншому пристрої."],
     "Passphrase": ["be": "Пароль", "es": "Contraseña", "pt": "Senha", "uk": "Пароль"],
     "Passphrase too short": ["be": "Пароль занадта кароткі", "es": "Contraseña demasiado corta", "pt": "Senha muito curta", "uk": "Пароль закороткий"],
     "Use at least 8 characters.": ["be": "Выкарыстайце не менш за 8 сімвалаў.", "es": "Usa al menos 8 caracteres.", "pt": "Use pelo menos 8 caracteres.", "uk": "Використайте щонайменше 8 символів."],
     "Export failed": ["be": "Не ўдалося экспартаваць", "es": "Error al exportar", "pt": "Falha na exportação", "uk": "Не вдалося експортувати"],
-    "Import encrypted read-state file": ["be": "Імпартаваць зашыфраваны файл стану прачытання", "es": "Importar archivo cifrado del estado de lectura", "pt": "Importar arquivo criptografado do estado de leitura", "uk": "Імпортувати зашифрований файл стану прочитання"],
+    "Import encrypted AyuSync snapshot": ["be": "Імпартаваць зашыфраваны здымак AyuSync", "es": "Importar instantánea cifrada de AyuSync", "pt": "Importar snapshot criptografado do AyuSync", "uk": "Імпортувати зашифрований знімок AyuSync"],
     "Enter the passphrase used when exporting this file.": ["be": "Увядзіце пароль, зададзены пры экспарце файла.", "es": "Introduce la contraseña usada al exportar este archivo.", "pt": "Digite a senha usada ao exportar este arquivo.", "uk": "Введіть пароль, указаний під час експорту цього файлу."],
     "Continue": ["be": "Працягнуць", "es": "Continuar", "pt": "Continuar", "uk": "Продовжити"],
-    "Apply read state locally?": ["be": "Ужыць стан прачытання лакальна?", "es": "¿Aplicar localmente el estado de lectura?", "pt": "Aplicar o estado de leitura localmente?", "uk": "Застосувати стан прочитання локально?"],
+    "Import AyuSync history and read state locally?": ["be": "Імпартаваць гісторыю і стан прачытання AyuSync лакальна?", "es": "¿Importar localmente el historial y estado de lectura de AyuSync?", "pt": "Importar localmente o histórico e estado de leitura do AyuSync?", "uk": "Імпортувати локально історію та стан прочитання AyuSync?"],
+    "Eligible text histories will be merged locally. Cloud chat read state only moves to fewer unread messages. No Telegram read receipts will be sent. Cached media is not included.": ["be": "Даступная тэкставая гісторыя аб'ядноўваецца лакальна. Стан прачытання воблачных чатаў змяняецца толькі ў бок меншай колькасці непрачытаных паведамленняў. Telegram не атрымае адзнак прачытання. Кэшаваныя медыя не ўключаюцца.", "es": "El historial de texto apto se combinará localmente. El estado de lectura solo reducirá mensajes sin leer. No se enviarán confirmaciones a Telegram. No se incluyen medios en caché.", "pt": "O histórico de texto elegível será mesclado localmente. O estado de leitura só reduz mensagens não lidas. Nenhuma confirmação será enviada ao Telegram. Mídia em cache não incluída.", "uk": "Доступну текстову історію буде об'єднано локально. Стан прочитання змінюється лише в бік меншої кількості непрочитаних повідомлень. Telegram не отримає відміток. Кешовані медіа не додаються."],
     "Only cloud chats with fewer unread messages in this file will change. No Telegram read receipts will be sent.": ["be": "Зменяцца толькі воблачныя чаты, дзе ў файле менш непрачытаных паведамленняў. Telegram не атрымае адзнак прачытання.", "es": "Solo cambiarán los chats en la nube con menos mensajes sin leer en el archivo. No se enviarán confirmaciones a Telegram.", "pt": "Só mudarão chats na nuvem com menos mensagens não lidas no arquivo. Nenhuma confirmação será enviada ao Telegram.", "uk": "Зміняться лише хмарні чати, де у файлі менше непрочитаних повідомлень. Telegram не отримає відміток прочитання."],
     "Apply": ["be": "Ужыць", "es": "Aplicar", "pt": "Aplicar", "uk": "Застосувати"],
     "This file belongs to a different Telegram account.": ["be": "Файл належыць іншаму акаўнту Telegram.", "es": "Este archivo pertenece a otra cuenta de Telegram.", "pt": "Este arquivo pertence a outra conta do Telegram.", "uk": "Цей файл належить іншому обліковому запису Telegram."],
-    "Updated \(updatedCount) cloud chat read states locally. No read receipts were sent.": ["be": "Лакальна абноўлена станаў прачытання воблачных чатаў: \(updatedCount). Адзнакі не адпраўляліся.", "es": "Estados de lectura actualizados localmente: \(updatedCount). No se enviaron confirmaciones.", "pt": "Estados de leitura atualizados localmente: \(updatedCount). Nenhuma confirmação foi enviada.", "uk": "Локально оновлено станів прочитання хмарних чатів: \(updatedCount). Відмітки не надсилалися."],
+    "AyuSync history and read state imported locally. No Telegram read receipts were sent.": ["be": "Гісторыя і стан прачытання AyuSync імпартаваны лакальна. Telegram не атрымаў адзнак прачытання.", "es": "Historial y estado de lectura de AyuSync importados localmente. No se enviaron confirmaciones a Telegram.", "pt": "Histórico e estado de leitura do AyuSync importados localmente. Nenhuma confirmação foi enviada ao Telegram.", "uk": "Історію та стан прочитання AyuSync імпортовано локально. Telegram не отримував відміток прочитання."],
+    "Manual AyuSync transfer includes encrypted cloud read state and text edit/deletion history. Cached media is not included.": ["be": "Ручны перанос AyuSync уключае зашыфраваны стан прачытання воблачных чатаў і тэкставую гісторыю правак і выдаленняў. Кэшаваныя медыя не ўключаюцца.", "es": "La transferencia manual de AyuSync incluye estado de lectura cifrado e historial de edición y eliminación de texto. No incluye archivos multimedia en caché.", "pt": "A transferência manual do AyuSync inclui estado de leitura criptografado e histórico de edição e exclusão de texto. Não inclui mídia em cache.", "uk": "Ручне перенесення AyuSync містить зашифрований стан прочитання хмарних чатів і текстову історію редагувань та видалень. Кешовані медіафайли не додаються."],
     "AyuSync import": ["be": "Імпарт AyuSync", "es": "Importación de AyuSync", "pt": "Importação do AyuSync", "uk": "Імпорт AyuSync"],
     "Could not open AyuSync file": ["be": "Не ўдалося адкрыць файл AyuSync", "es": "No se pudo abrir el archivo AyuSync", "pt": "Não foi possível abrir o arquivo AyuSync", "uk": "Не вдалося відкрити файл AyuSync"],
     "The passphrase may be wrong or the file may be invalid.": ["be": "Пароль няправільны або файл пашкоджаны.", "es": "La contraseña puede ser incorrecta o el archivo no es válido.", "pt": "A senha pode estar incorreta ou o arquivo pode ser inválido.", "uk": "Пароль неправильний або файл пошкоджений."],
@@ -1380,11 +1464,11 @@ private enum AyuGramFilterSettingsEntry: ItemListNodeEntry {
                 arguments.showDeletedHistory()
             })
         case .exportReadState:
-            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Export encrypted read-state file", "Экспорт зашифрованного файла прочтения"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Export encrypted AyuSync snapshot", "Экспорт зашифрованного снимка AyuSync"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.exportReadState()
             })
         case .importReadState:
-            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Import encrypted read-state file", "Импорт зашифрованного файла прочтения"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
+            return ItemListDisclosureItem(presentationData: presentationData, title: ayuGramFilterString("Import encrypted AyuSync snapshot", "Импорт зашифрованного снимка AyuSync"), label: "", sectionId: self.section, style: .blocks, disclosureStyle: .arrow, action: {
                 arguments.importReadState()
             })
         case let .saveFormatting(value):
@@ -1487,6 +1571,7 @@ private func ayuGramFilterSettingsEntries(_ configuration: AyuGramLocalFilterCon
         entries.append(.clear)
     }
     entries.append(.explanation(ayuGramFilterString("These account-local settings control filtered messages, scheduled sending, online visibility, read receipts, typing indicators, sponsored-message visibility, and text revision history. History is local, limited to 20 text revisions per message and 30 days, and excludes Secret Chats, protected messages, and messages with TTL or ephemeral attributes. Hiding sponsored messages affects display on this device only. Paused read-state operations remain pending locally and resume when re-enabled. Read-state files are manually encrypted and transferred between your devices. Import updates local cloud-chat read states only when the imported snapshot has fewer unread messages. It does not send Telegram read receipts. Automatic scheduling sends ordinary messages through Telegram's scheduled queue after 11 seconds.", "Эти настройки аккаунта управляют фильтрами, отложенной отправкой, статусом в сети, отметками прочтения, индикатором набора текста, рекламой и историей текста сообщений. История хранится локально, ограничена 20 версиями на сообщение и 30 днями; Secret Chats, защищённые сообщения, TTL и ephemeral-сообщения исключены. Скрытие рекламы действует только на этом устройстве. Отложенные операции read-state хранятся локально и продолжаются после повторного включения. Файл синхронизации прочтения шифруется вручную и переносится между вашими устройствами. Импорт изменяет только локальные состояния облачных чатов, где в снимке меньше непрочитанных сообщений. Telegram не получает статусы прочтения. Обычные сообщения можно отправлять через очередь запланированных сообщений Telegram через 11 секунд.")))
+    entries.append(.explanation(ayuGramFilterString("Manual AyuSync transfer includes encrypted cloud read state and text edit/deletion history. Cached media is not included.", "Ручной файл AyuSync содержит зашифрованные состояния прочтения облачных чатов и текстовую историю правок и удалений. Кэшированные медиафайлы не включаются.")))
     entries.append(.localPremiumExplanation)
     entries.append(.about)
     return entries
@@ -1544,7 +1629,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
     let controller = ItemListController(context: context, state: signal)
     exportReadStateImpl = { [weak controller] in
         guard let controller else { return }
-        let alert = UIAlertController(title: ayuGramFilterString("Export encrypted read-state file", "Экспорт зашифрованного файла прочтения"), message: ayuGramFilterString("Choose a passphrase of at least 8 characters. Use the same passphrase when importing on your other device.", "Задайте пароль длиной не менее 8 символов. Используйте тот же пароль при импорте на другом устройстве."), preferredStyle: .alert)
+        let alert = UIAlertController(title: ayuGramFilterString("Export encrypted AyuSync snapshot", "Экспорт зашифрованного снимка AyuSync"), message: ayuGramFilterString("Choose a passphrase of at least 8 characters. Use the same passphrase when importing on your other device.", "Задайте пароль длиной не менее 8 символов. Используйте тот же пароль при импорте на другом устройстве."), preferredStyle: .alert)
         alert.addTextField { field in
             field.isSecureTextEntry = true
             field.placeholder = ayuGramFilterString("Passphrase", "Пароль")
@@ -1563,7 +1648,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             let _ = ayuGramReadStateTransferSnapshot(context: context).start(next: { snapshot in
                 do {
                     let data = try ayuGramSealReadStateTransfer(snapshot, passphrase: passphrase)
-                    let fileName = "AyuGram-Read-State-\(snapshot.createdAt).ayusync"
+                    let fileName = "AyuGram-Snapshot-\(snapshot.createdAt).ayusync"
                     let fileURL = FileManager.default.temporaryDirectory.appendingPathComponent(fileName)
                     try data.write(to: fileURL, options: .atomic)
                     let shareController = UIActivityViewController(activityItems: [fileURL], applicationActivities: nil)
@@ -1589,7 +1674,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
         let picker = UIDocumentPickerViewController(forOpeningContentTypes: [.data], asCopy: true)
         let pickerDelegate = AyuGramReadStateTransferPickerDelegate { [weak controller] url in
             guard let controller, let url else { return }
-            let passwordAlert = UIAlertController(title: ayuGramFilterString("Import encrypted read-state file", "Импорт зашифрованного файла прочтения"), message: ayuGramFilterString("Enter the passphrase used when exporting this file.", "Введите пароль, который использовался при экспорте файла."), preferredStyle: .alert)
+            let passwordAlert = UIAlertController(title: ayuGramFilterString("Import encrypted AyuSync snapshot", "Импорт зашифрованного снимка AyuSync"), message: ayuGramFilterString("Enter the passphrase used when exporting this file.", "Введите пароль, который использовался при экспорте файла."), preferredStyle: .alert)
             passwordAlert.addTextField { field in
                 field.isSecureTextEntry = true
                 field.placeholder = ayuGramFilterString("Passphrase", "Пароль")
@@ -1604,13 +1689,13 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
                     guard snapshot.accountPeerId == context.account.peerId else {
                         throw NSError(domain: "AyuGramReadStateTransfer", code: 3)
                     }
-                    let confirmation = UIAlertController(title: ayuGramFilterString("Apply read state locally?", "Применить состояние прочтения локально?"), message: ayuGramFilterString("Only cloud chats with fewer unread messages in this file will change. No Telegram read receipts will be sent.", "Изменятся только облачные чаты, где в файле меньше непрочитанных сообщений. Telegram не получит статусы прочтения."), preferredStyle: .alert)
+                    let confirmation = UIAlertController(title: ayuGramFilterString("Import AyuSync history and read state locally?", "Импортировать историю и состояние прочтения AyuSync локально?"), message: ayuGramFilterString("Eligible text histories will be merged locally. Cloud chat read state only moves to fewer unread messages. No Telegram read receipts will be sent. Cached media is not included.", "Текстовая история будет объединена локально. Состояние прочтения облачных чатов изменится только в сторону меньшего числа непрочитанных. Telegram не получит статусы прочтения. Кэшированные медиафайлы не включаются."), preferredStyle: .alert)
                     confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Cancel", "Отмена"), style: .cancel))
                     confirmation.addAction(UIAlertAction(title: ayuGramFilterString("Apply", "Применить"), style: .default, handler: { _ in
                         let _ = ayuGramApplyReadStateTransfer(snapshot, context: context).start(next: { updatedCount in
                             let message = updatedCount < 0
                                 ? ayuGramFilterString("This file belongs to a different Telegram account.", "Файл относится к другому аккаунту Telegram.")
-                                : ayuGramFilterString("Updated \(updatedCount) cloud chat read states locally. No read receipts were sent.", "Локально обновлено состояний прочтения чатов: \(updatedCount). Статусы прочтения не отправлялись.")
+                                : ayuGramFilterString("AyuSync history and read state imported locally. No Telegram read receipts were sent.", "История и состояние прочтения AyuSync импортированы локально. Статусы прочтения не отправлялись.")
                             let result = UIAlertController(title: ayuGramFilterString("AyuSync import", "Импорт AyuSync"), message: message, preferredStyle: .alert)
                             result.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .default))
                             controller.present(result, animated: true)

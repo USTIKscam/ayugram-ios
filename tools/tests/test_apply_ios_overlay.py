@@ -1929,19 +1929,30 @@ def test_ayusync_read_state_transfer_is_encrypted_and_local_only():
     screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
     assert "CCKeyDerivationPBKDF" in screen and "600_000" in screen
     assert "AES.GCM.seal" in screen and "AES.GCM.open" in screen
+    assert "data.count <= 64 * 1024 * 1024" in screen
     assert "snapshot.accountPeerId == context.account.peerId" in screen
+    assert "AyuGramReadStateTransferSnapshot(version: 2" in screen
+    assert "envelope.version == 1 || envelope.version == 2" in screen
+    assert 'combinedKey.hasPrefix(historyNamespace)' in screen
+    assert 'historyBytes + recordSize <= 32 * 1024 * 1024' in screen
+    assert 'transaction.setNoticeEntry(key: key, value: CodableEntry(retained))' in screen
+    assert 'transaction.setNoticeEntry(key: deletedKey, value: CodableEntry(retainedDeleted))' in screen
+    assert 'merged.suffix(20)' in screen and 'deleted.suffix(100)' in screen
     assert "record.namespace == Namespaces.Message.Cloud" in screen
     assert "transaction.resetIncomingReadStates([record.peerId: [record.namespace: updatedState]])" in screen
     apply_state = screen.split("private func ayuGramApplyReadStateTransfer", 1)[1].split("private var ayuGramReadStateTransferPickerKey", 1)[0]
     assert "setNeedsIncomingReadStatePush" not in apply_state
     assert "localUnreadCount > record.unreadCount" in apply_state
-    assert 'title: ayuGramFilterString("Export encrypted read-state file"' in screen
-    assert 'title: ayuGramFilterString("Import encrypted read-state file"' in screen
+    assert 'title: ayuGramFilterString("Export encrypted AyuSync snapshot"' in screen
+    assert 'title: ayuGramFilterString("Import encrypted AyuSync snapshot"' in screen
     assert "Export AyuSync read-state file" not in screen
     assert "Import AyuSync read-state file" not in screen
     explanation = screen.split('entries.append(.explanation(ayuGramFilterString("These account-local settings', 1)[1].split('entries.append(.localPremiumExplanation)', 1)[0]
     assert "Read-state files are manually encrypted and transferred between your devices." in explanation
     assert "It does not send Telegram read receipts." in explanation
+    assert "Manual AyuSync transfer includes encrypted cloud read state and text edit/deletion history. Cached media is not included." in screen
+    assert 'title: ayuGramFilterString("Import AyuSync history and read state locally?"' in screen
+    assert "AyuSync history and read state imported locally. No Telegram read receipts were sent." in screen
 
 
 def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():
