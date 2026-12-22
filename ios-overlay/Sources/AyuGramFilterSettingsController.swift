@@ -894,6 +894,7 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
         textView.attributedText = self.archivedText
         self.view.addSubview(textView)
         self.customEmojiContainer.translatesAutoresizingMaskIntoConstraints = false
+        self.customEmojiContainer.isUserInteractionEnabled = false
         self.view.addSubview(self.customEmojiContainer)
         NSLayoutConstraint.activate([
             textView.leadingAnchor.constraint(equalTo: self.view.leadingAnchor),
@@ -926,6 +927,7 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
         guard let textView = self.view.subviews.compactMap({ $0 as? UITextView }).first else { return }
         let layoutManager = textView.layoutManager
         let textContainer = textView.textContainer
+        layoutManager.ensureLayout(for: textContainer)
         let fontSize = UIFont.preferredFont(forTextStyle: .body).pointSize
         var emojiRects: [(CGRect, ChatTextInputTextCustomEmojiAttribute, CGFloat)] = []
         self.archivedText.enumerateAttribute(.ayuGramCustomEmojiFileId, in: NSRange(location: 0, length: self.archivedText.length)) { [weak self] value, range, _ in

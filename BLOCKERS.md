@@ -731,3 +731,4 @@
 
 - 2026-12-22: Свежий Premium empty-chat gate в commit `a84c5d2` и его последующие documentation commits не входят в старые device/Simulator jobs. Device IPA и simulator baseline всё ещё не завершены. Не запускать второй полный compile, пока эти serialized workflow не завершатся.
 - 2026-12-22: Новое изменение custom emoji в просмотрщике архива/истории текста прошло Python source tests (190 passed), patcher re-apply и diff checks. Оно пока не прошло Swift/Bazel compilation или iPhone UI test. Текущий device run #15 собирает старый SHA, artifacts пусты, ETA IPA неизвестна.
+- 2026-12-22: После коммита `8aa110c` выполнено уточнение custom emoji overlay (touch-through и TextKit layout), с повторным прохождением 190 source tests и overlay/diff checks. Эти последние правки ещё не отправлены в Git и не включены ни в одну macOS-сборку. Device run #15 продолжается на более старой ревизии без доступного нового лога и без IPA artifact.
