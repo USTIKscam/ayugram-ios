@@ -54,8 +54,16 @@ jobs:
           git -C ios-client remote add origin https://github.com/TelegramMessenger/Telegram-iOS.git
           git -C ios-client fetch --depth=1 origin "$SHA"
           git -C ios-client checkout --detach FETCH_HEAD
-          git -C ios-client submodule update --init --recursive
+          if ! git -C ios-client submodule update --init --recursive --depth=1 --jobs=8; then
+            echo 'Shallow pinned-submodule fetch failed; retrying exact superproject-pinned revisions with normal history depth.' >&2
+            git -C ios-client submodule update --init --recursive --jobs=4
+          fi
           test "$(git -C ios-client rev-parse HEAD)" = "$SHA"
+          git -C ios-client submodule status --recursive | tee "$RUNNER_TEMP/submodule-status.txt"
+          if grep -Eq '^[+-U]' "$RUNNER_TEMP/submodule-status.txt"; then
+            echo 'One or more submodules are missing or do not match the pinned Telegram-iOS tree.' >&2
+            exit 1
+          fi
       - name: Prepare temporary signing assets
         shell: bash
         env:
