@@ -1959,12 +1959,19 @@ extension ReplayContext {
     assert "ayuGramArchiveCachedMedia(mediaBox: mediaBox, accountPeerId: accountPeerId, message: message)" in previous_helper
     assert "!message.containsSecretMedia" in previous_helper
     media_helper = result.split("private func ayuGramArchiveCachedMedia", 1)[1].split("private func ayuGramSavePreviousMessageText", 1)[0]
+    assert "guard settings?.saveMedia != false else { return }" in media_helper
+    assert "settings?.saveMediaInPrivateChats ?? true" in media_helper
+    assert "settings?.saveMediaInPublicChannels ?? false" in media_helper
+    assert "settings?.saveMediaInPrivateChannels ?? true" in media_helper
+    assert "settings?.saveMediaInPublicGroups ?? false" in media_helper
     assert "if let expectedSize = resource.size, expectedSize < 0 || expectedSize > 20 * 1024 * 1024" in media_helper
     assert ".complete(waitUntilFetchStatus: false)" in media_helper
     assert "resourceData.complete, resourceData.size > 0, resourceData.size <= 20 * 1024 * 1024" in media_helper
     assert "mediaArchiveStore.mediaArchiveWriteGeneration()" in media_helper
     assert "mediaArchiveStore.performMediaArchiveWrite(generation: mediaArchiveGeneration)" in media_helper
     assert "if !generationIsCurrent || !didWrite" in media_helper
+    assert "now.timeIntervalSince(item.1) > 30 * 24 * 60 * 60" in media_helper
+    assert "totalSize > 100 * 1024 * 1024" in media_helper
     assert "media as? TelegramMediaWebpage, case let .Loaded(content) = webpage.content" in media_helper
     assert "if let file = content.file" in media_helper
     assert "else if let image = content.image" in media_helper
