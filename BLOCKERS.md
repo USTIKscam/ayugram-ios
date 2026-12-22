@@ -991,3 +991,5 @@
 - 2026-12-22 18:47 UTC: No terminal IPA result yet. Same device and simulator runs remain active; artifact list empty. Device log remains stale at 18:32 despite a verified wait. Keep observing the existing jobs; do not infer success or failure from stale output.
 
 - 2026-12-22 18:48 UTC: The existing device run #21 is still active after ~52 minutes. Its log API snapshot is stale but the GitHub UI timer advances; no IPA artifact or failure appears. Keep the runner alive and inspect the same run for new output or completion.
+
+- 2026-12-22 18:53 UTC: Current blocker remains the live device Bazel build. It has not reached verification/encryption/upload; API log is stale, but the job is in_progress and under the configured 360-minute timeout. Continue tracking the same run.

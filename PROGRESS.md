@@ -1061,3 +1061,5 @@
 - 2026-12-22 18:47 UTC: Verified wait on the same live device run #21 and simulator #89: both remain in Bazel with no terminal conclusion or artifacts. Device job log endpoint still serves the 18:32 snapshot; no newer lines were available. Local tests/audit/overlay validation from 18:43 remain green. No timeout or compiler failure is confirmed.
 
 - 2026-12-22 18:48 UTC: Refreshed GitHub Actions page for device run #21 and confirmed its Bazel job is still running at ~52 minutes elapsed. API and UI both show no terminal result and no artifacts; the device build has not reached IPA verification/encryption/upload. The API's last downloadable Bazel snapshot remains timestamped 18:32, while the UI's current step timer advances, so the log source is lagging. No cancellation/restart.
+
+- 2026-12-22 18:53 UTC: Rechecked active device job #21 after another verified 3-minute wait. GitHub API still reports Bazel in_progress; no artifact or terminal conclusion. Latest available log remains at 3,298 / 14,882 (18:32). Workflow timeout is 360 minutes and the current run is well below it, so it remains appropriate to wait on this job rather than cancel or duplicate it.
