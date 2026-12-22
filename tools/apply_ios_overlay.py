@@ -3515,6 +3515,58 @@ def integrate_local_premium_chat_list_node_state(source: str) -> str:
     return source
 
 
+def integrate_local_premium_chat_list_tab_menu(source: str) -> str:
+    """Use account-local Premium in the shared Chats tab folder limit menu."""
+    old_inputs = "\n".join([
+        "            TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false),",
+        "            TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)",
+        "        )",
+        "    )",
+    ])
+    new_inputs = "\n".join([
+        "            TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: false),",
+        "            TelegramEngine.EngineData.Item.Configuration.UserLimits(isPremium: true)",
+        "        ),",
+        "        ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())",
+        "    )",
+    ])
+    if new_inputs not in source:
+        if source.count(old_inputs) != 1:
+            raise SystemExit("Could not find unique chat-list tab-menu Premium signal inputs")
+        source = source.replace(old_inputs, new_inputs, 1)
+    old_callback = "startStandalone(next: { presetList, filterItemsAndTotalCount, result in"
+    new_callback = "startStandalone(next: { presetList, filterItemsAndTotalCount, result, localPremium in"
+    if new_callback not in source:
+        if source.count(old_callback) != 1:
+            raise SystemExit("Could not find unique chat-list tab-menu callback")
+        source = source.replace(old_callback, new_callback, 1)
+    source = source.replace("let isPremium = accountPeer?.isPremium ?? false", "let isPremium = (accountPeer?.isPremium ?? false) || localPremium", 1)
+    return source
+
+
+def integrate_local_premium_chat_search_download_menu(source: str) -> str:
+    """Use account-local Premium for the large-file download shortcut in chat search."""
+    old_inputs = "        context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId))\n            )"
+    new_inputs = "        context.engine.data.get(TelegramEngine.EngineData.Item.Peer.Peer(id: context.account.peerId)),\n                ayuGramLocalPremiumSignal(accountPeerId: context.account.peerId.toInt64())\n            )"
+    if new_inputs not in source:
+        if source.count(old_inputs) != 1:
+            raise SystemExit("Could not find unique chat-search download Premium signal inputs")
+        source = source.replace(old_inputs, new_inputs, 1)
+    old_callback = "|> map { [weak self] actions, isCachedValue, accountPeer -> [ContextMenuItem] in"
+    new_callback = "|> map { [weak self] actions, isCachedValue, accountPeer, localPremium -> [ContextMenuItem] in"
+    if new_callback not in source:
+        if source.count(old_callback) != 1:
+            raise SystemExit("Could not find unique chat-search download Premium callback")
+        source = source.replace(old_callback, new_callback, 1)
+    old_premium = "let isPremium = accountPeer?.isPremium ?? false"
+    new_premium = "let isPremium = (accountPeer?.isPremium ?? false) || localPremium"
+    if new_premium not in source:
+        if source.count(old_premium) != 1:
+            raise SystemExit("Could not find unique chat-search download Premium gate")
+        source = source.replace(old_premium, new_premium, 1)
+    return source
+
+
 def integrate_local_premium_chat_list_folder_add(source: str) -> str:
     """Use local Premium for the client-only member limit in legacy folder menus."""
     legacy = (
@@ -7530,11 +7582,15 @@ def main() -> int:
     chat_list_controller_path = checkout / "submodules/ChatListUI/Sources/ChatListController.swift"
     chat_list_controller_text = integrate_local_premium_chat_list_filters(chat_list_controller_path.read_text(encoding="utf-8"))
     chat_list_controller_text = integrate_local_premium_chat_list_presentation(chat_list_controller_text)
+    chat_list_controller_text = integrate_local_premium_chat_list_tab_menu(chat_list_controller_text)
     chat_list_controller_text = integrate_local_premium_chat_list_folder_add(chat_list_controller_text)
     chat_list_controller_path.write_text(chat_list_controller_text, encoding="utf-8", newline="\n")
     chat_list_node_path = checkout / "submodules/ChatListUI/Sources/Node/ChatListNode.swift"
     chat_list_node_text = integrate_local_premium_chat_list_node_state(chat_list_node_path.read_text(encoding="utf-8"))
     chat_list_node_path.write_text(chat_list_node_text, encoding="utf-8", newline="\n")
+    chat_search_path = checkout / "submodules/ChatListUI/Sources/ChatListSearchContainerNode.swift"
+    chat_search_text = integrate_local_premium_chat_search_download_menu(chat_search_path.read_text(encoding="utf-8"))
+    chat_search_path.write_text(chat_search_text, encoding="utf-8", newline="\n")
     print("Integrated account-local Premium into legacy chat-list folder tabs and member limits")
     filter_preset_list_path = checkout / "submodules/ChatListUI/Sources/ChatListFilterPresetListController.swift"
     filter_preset_list_text = integrate_local_premium_folder_preset_settings(filter_preset_list_path.read_text(encoding="utf-8"))
