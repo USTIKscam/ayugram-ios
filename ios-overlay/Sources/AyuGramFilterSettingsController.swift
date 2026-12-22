@@ -7,6 +7,7 @@ import CommonCrypto
 import Display
 import SwiftSignalKit
 import TelegramCore
+import TextFormat
 import Postbox
 import TelegramPresentationData
 import ItemListUI
@@ -1002,7 +1003,7 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
             guard let self else { return }
             self.customEmojiFiles = files
             self.view.setNeedsLayout()
-        }))
+        })))
     }
 
     public override func viewDidLayoutSubviews() {
@@ -1804,7 +1805,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
                         guard !messages.isEmpty else { return }
                         let _ = enqueueMessages(account: context.account, peerId: peer.id, messages: messages).startStandalone()
                     }
-                    controller.navigationController?.pushViewController(peerSelection)
+                    controller.navigationController?.pushViewController(peerSelection, animated: true)
                 }
             )
             let viewer = UINavigationController(rootViewController: archiveController)

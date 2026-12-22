@@ -1912,6 +1912,13 @@ def test_all_ayu_filter_strings_have_be_es_pt_uk_translations():
             assert language in entry, f"Missing {language} translation for {english}"
 
 
+def test_archive_viewer_overlay_has_required_imports_and_balanced_navigation_calls():
+    screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert "import TextFormat\n" in screen
+    assert "self.view.setNeedsLayout()\n        })))" in screen
+    assert "pushViewController(peerSelection, animated: true)" in screen
+
+
 def test_archived_media_is_pruned_when_deleted_history_opens():
     screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
     clear_media = screen.split("func ayuGramClearArchivedMessageAttachments", 1)[1].split("func ayuGramPruneArchivedMessageAttachments", 1)[0]
