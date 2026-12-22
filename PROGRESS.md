@@ -852,3 +852,4 @@
 - 2026-12-22: Live GitHub logs later in same turn show device #18 at 6,417/14,882 (Lean proofs toolchain), Simulator #70 at 5,170/14,792 (TelegramApi Swift module). No terminal failure; Verify/Encrypt/Upload steps remain pending.
 - 2026-12-22: Live GitHub log tails: device #18 6,471/14,882 (Lean proof module), Simulator #70 5,187/14,792 (TelegramApi). Both jobs still in Bazel compile after ~46 minutes; no post-build verification or IPA artifact.
 - 2026-12-22: Latest live job output #18/#70 shows 6,489/14,882 and 5,202/14,792; both currently processing Lean proofs modules. Build jobs remain active; artifact and verify steps pending.
+- 2026-12-22: После трёхминутного live wait обе job counters выросли: device #18 6,603/14,882 (TelegramUI MediaGrid), Simulator #70 5,344/14,792 (Lean Proofs.World axiom checking). Обе активны, свежих ошибок не видно. IPA verify/encrypt/upload остаются pending.
