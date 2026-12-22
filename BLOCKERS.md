@@ -987,3 +987,5 @@
 - 2026-12-22 18:42 UTC: Device workflow #21 remains active after 46m. GitHub UI exposes ongoing dependency compilation with upstream warnings; no terminal error or IPA artifact. Log surfaces disagree on the last Bazel counter, so progress count is uncertain. Await same job's terminal result.
 
 - 2026-12-22 18:43 UTC: Локальные тесты и overlay повторно проходят, но это не заменяет Bazel gate. Device workflow #21 остаётся активным, без IPA; API лог не обновился с 18:32, UI счётчик расходится. Исход сборки ещё не установлен.
+
+- 2026-12-22 18:47 UTC: No terminal IPA result yet. Same device and simulator runs remain active; artifact list empty. Device log remains stale at 18:32 despite a verified wait. Keep observing the existing jobs; do not infer success or failure from stale output.
