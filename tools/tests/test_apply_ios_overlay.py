@@ -2571,6 +2571,11 @@ def test_ghost_content_receipt_consumers_return_nil_and_preserve_local_cleanup()
     assert "attributes[j] = ConsumablePersonalMentionMessageAttribute(consumed: true, pending: false)" in result
     gated_actions = integrate_ghost_reaction_poll_receipts(result)
     assert "if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId)" in gated_actions
+    reaction_consumer = gated_actions.split(
+        "private func synchronizeReadMessageReactionsOrPollVotes", 1
+    )[1]
+    assert reaction_consumer.index("guard ayuGramReadReceiptsEnabled") < reaction_consumer.index("network.request(Api.functions.messages.readMessageContents")
+    assert reaction_consumer.index("guard ayuGramReadReceiptsEnabled") < reaction_consumer.index("network.request(Api.functions.channels.readMessageContents")
     assert "return .complete()" in gated_actions
     assert integrate_ghost_reaction_poll_receipts(gated_actions) == gated_actions
 

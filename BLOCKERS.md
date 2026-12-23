@@ -1062,3 +1062,5 @@
 - 2026-12-23 11:46 UTC: A source-level sweep of 164 iOS Premium references found no confirmed missing account-local gate after checking the apparent direct checks against Android's current-account-only semantics. Python tests and Android audit pass, but these checks are not Swift compilation or iPhone runtime verification. Device run #23 remains in Bazel with stale logs and no IPA artifact.
 
 - 2026-12-23 11:50 UTC: SPDX inventory CLI defect fixed and tested. Inventory regeneration confirms 284 source-declared identifiers. It does not resolve source/binary linkage or the outstanding G.722 and notice-distribution review. Run #23 remains active at Bazel, with no IPA artifact.
+
+- 2026-12-23 11:51 UTC: Added an in-consumer account-local Ghost Mode guard to the two reaction/poll read-content RPCs, supplementing the existing caller guard. Static tests and overlay application pass; full Swift/Bazel/device validation is still required. Existing device run #23 is still active with stale logs and no IPA artifact.

@@ -876,16 +876,23 @@ def integrate_ghost_content_receipt_consumers(source: str, account_expression: s
 
 
 def integrate_ghost_reaction_poll_receipts(source: str) -> str:
+    function = "private func synchronizeReadMessageReactionsOrPollVotes(transaction: Transaction, postbox: Postbox, network: Network, stateManager: AccountStateManager, id: MessageId) -> Signal<Void, NoError> {"
+    function_guard = "    guard ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId) else {\n        return .complete()\n    }\n"
+    if function_guard not in source:
+        if source.count(function) != 1:
+            raise SystemExit("Could not find unique read-reaction/poll consumer")
+        source = source.replace(function, function + "\n" + function_guard.rstrip("\n"), 1)
+
     call = "return synchronizeReadMessageReactionsOrPollVotes(transaction: transaction, postbox: postbox, network: network, stateManager: stateManager, id: entry.id)"
     replacement = '''if ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId) {
                                 return synchronizeReadMessageReactionsOrPollVotes(transaction: transaction, postbox: postbox, network: network, stateManager: stateManager, id: entry.id)
                             }
                             return .complete()'''
-    if replacement in source:
-        return source
-    if source.count(call) != 1:
-        raise SystemExit("Could not find unique read-reaction/poll action dispatch")
-    return source.replace(call, replacement, 1)
+    if replacement not in source:
+        if source.count(call) != 1:
+            raise SystemExit("Could not find unique read-reaction/poll action dispatch")
+        source = source.replace(call, replacement, 1)
+    return source
 
 
 def integrate_account_view_ghost_content_receipts(source: str) -> str:
