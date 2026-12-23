@@ -1056,3 +1056,5 @@
 - 2026-12-23 11:38 UTC: Live UI confirms run #23 is still in the Bazel build after about 1 h 44 min. Logs remain stale from 10:54 UTC, downstream IPA steps are pending, and no artifacts exist. The job has not reached its six-hour workflow timeout.
 
 - 2026-12-23 11:40 UTC: Ghost Mode now gates the direct stop-draft messages.setTyping RPC by the active account's sendUploadProgress preference while keeping the local optimistic clear. Full Bazel compile and on-device behavior still pending.
+
+- 2026-12-23 11:43 UTC: Fresh GitHub API poll confirms device run #23 remains active at the arm64 Bazel build step. IPA verification, encryption, and upload have not started; artifact list is empty. This run targets an older commit and cannot validate the latest Ghost Mode change. No replacement build is started before the feature-port gate.
