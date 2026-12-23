@@ -1011,3 +1011,5 @@
 - 2026-12-23 09:32 UTC: Предыдущие device #21 и simulator #89 терминально завершились одинаковыми Swift compile errors в PeerInfoScreen, IPA не создана. Исправлен исходник overlay и генератор localPremium для обеих peer-info функций; полный локальный Python suite — 198 passed, но Swift-сборка исправления ещё не запускалась. Следующий блокер снимается новым GitHub Actions build после push.
 
 - 2026-12-23 09:36 UTC: Подтверждён следующий этап: device #22 queued на macOS runner после опубликованного Swift-исправления; simulator #90 queued, model tests #124 success. IPA отсутствует до завершения device сборки и проверок.
+
+- 2026-12-23 09:41 UTC: Тот же device Actions run #22 после повторной проверки всё ещё queued, job 158470477090 не получил runner, artifacts отсутствуют. Swift compile по исправленному commit ещё не началась. Параллельное ожидание runner не останавливает полный port; progress scope и порядок этапов скорректированы по мастер-промпту.
