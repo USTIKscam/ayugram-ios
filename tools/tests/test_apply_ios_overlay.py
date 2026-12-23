@@ -2341,6 +2341,24 @@ def test_auto_scheduling_fails_closed_when_upstream_send_anchor_changes():
         integrate_auto_scheduling("import Foundation\nfunc changed() {}\n")
 
 
+def test_scheduling_and_mark_read_settings_remain_mutually_exclusive_like_android():
+    settings = (
+        __import__("pathlib").Path(__file__).resolve().parents[2]
+        / "ios-overlay/Sources/AyuGramFilterSettingsController.swift"
+    ).read_text(encoding="utf-8")
+    scheduling = settings.split("case let .automaticallyScheduleMessages(value):", 1)[1].split(
+        "case let .sendOnlinePackets(value):", 1
+    )[0]
+    mark_after_send = settings.split("case let .markReadAfterSend(value):", 1)[1].split(
+        "case let .hideSponsoredMessages(value):", 1
+    )[0]
+
+    assert "$0.automaticallyScheduleMessages = value" in scheduling
+    assert "$0.markReadAfterSend = false" in scheduling
+    assert "$0.markReadAfterSend = value" in mark_after_send
+    assert "$0.automaticallyScheduleMessages = false" in mark_after_send
+
+
 def test_online_presence_preference_is_account_local_and_idempotent():
     from tools.apply_ios_overlay import integrate_online_presence
 

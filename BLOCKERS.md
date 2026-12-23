@@ -1068,3 +1068,5 @@
 - 2026-12-23 11:55 UTC: Fixed queued-validation bypasses that could emit readHistory despite Ghost Mode in legacy and Lean sync. These changes supersede the earlier `validate` exception. Local `markDialogUnread` behavior is preserved. Source regressions and full Python suite pass; actual Swift/Bazel and device verification remain pending.
 
 - 2026-12-23 11:56 UTC: The Lean SyncCore `.Push(_, true)` read-history bypass was removed in addition to the legacy validation bypass. Regression coverage verifies migration and idempotency. Static tests pass; the running Actions job targets older source and has not produced fresh logs or an IPA.
+
+- 2026-12-23 12:11 UTC: Mutual exclusion of scheduled-send and mark-read-after-send controls now has a regression test against the iOS settings source. All 204 Python tests and Android audit pass. Existing Actions run remains on an older source SHA and has no IPA artifact.
