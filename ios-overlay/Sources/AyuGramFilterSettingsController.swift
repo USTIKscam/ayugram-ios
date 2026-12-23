@@ -1778,7 +1778,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             guard !records.isEmpty else {
                 let alert = UIAlertController(title: ayuGramFilterString("Saved deleted messages", "Архив удалённых сообщений"), message: ayuGramFilterString("No saved messages are available.", "Сохранённых сообщений нет."), preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .default))
-                controller.present(alert, animated: true)
+                controller?.present(alert, animated: true)
                 return
             }
             let archiveController = AyuGramDeletedHistoryController(

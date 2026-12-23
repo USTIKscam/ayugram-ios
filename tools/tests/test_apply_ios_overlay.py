@@ -200,6 +200,8 @@ def test_settings_account_limits_use_effective_account_context_premium():
     settings_result = integrate_local_premium_settings_account_help(settings_items)
     assert "data.peer?.isPremium == true || context.isPremium" in settings_result
     assert "if accountContext.isPremium" in settings_result
+    assert "for (accountContext, _, _) in settings.accountsAndPeers" in settings_result
+    assert "for (accountContext, peer, _) in settings.accountsAndPeers" not in settings_result
     assert integrate_local_premium_settings_account_help(settings_result) == settings_result
 
 

@@ -2822,6 +2822,7 @@ def integrate_local_premium_settings_account_help(source: str) -> str:
         if source.count(old_other) != 1:
             raise SystemExit("Could not find unique Settings other-account Premium help condition")
         source = source.replace(old_other, new_other, 1)
+    source = source.replace("for (accountContext, peer, _) in settings.accountsAndPeers {", "for (accountContext, _, _) in settings.accountsAndPeers {", 1)
     return source
 
 
