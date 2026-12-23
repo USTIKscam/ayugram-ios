@@ -4,9 +4,9 @@
 from __future__ import annotations
 
 import csv
+import argparse
 import re
 import subprocess
-import sys
 from pathlib import Path
 
 
@@ -51,8 +51,24 @@ def write_inventory(ios_dir: Path, output_path: Path) -> int:
 
 def main() -> int:
     root = Path(__file__).resolve().parents[1]
-    ios_dir = Path(sys.argv[1]) if len(sys.argv) > 1 else root / "ios-client"
-    output_path = Path(sys.argv[2]) if len(sys.argv) > 2 else root / "docs" / "ios_spdx_inventory.csv"
+    parser = argparse.ArgumentParser(
+        description="Inventory SPDX declarations in the pinned Telegram-iOS checkout."
+    )
+    parser.add_argument(
+        "--ios-dir",
+        type=Path,
+        default=root / "ios-client",
+        help="Telegram-iOS checkout to scan (default: %(default)s)",
+    )
+    parser.add_argument(
+        "--output",
+        type=Path,
+        default=root / "docs" / "ios_spdx_inventory.csv",
+        help="CSV inventory output path (default: %(default)s)",
+    )
+    args = parser.parse_args()
+    ios_dir = args.ios_dir
+    output_path = args.output
     count = write_inventory(ios_dir.resolve(), output_path.resolve())
     print(f"Recorded {count} source files with SPDX identifiers in {output_path}")
     print("Source identifiers do not establish build inclusion or final-binary license obligations.")

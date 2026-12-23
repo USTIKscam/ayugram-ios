@@ -1,4 +1,6 @@
 import csv
+import subprocess
+import sys
 import unittest
 from pathlib import Path
 
@@ -10,6 +12,18 @@ IOS_CHECKOUT = ROOT / "ios-client"
 
 
 class IOSLicenseInventoryTests(unittest.TestCase):
+    def test_spdx_audit_cli_exposes_help(self):
+        result = subprocess.run(
+            [sys.executable, str(ROOT / "tools" / "audit_ios_spdx.py"), "--help"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertIn("--ios-dir", result.stdout)
+        self.assertIn("--output", result.stdout)
+
     def test_inventory_has_unique_paths_and_explicit_review_boundary(self):
         with INVENTORY.open(encoding="utf-8-sig", newline="") as handle:
             rows = list(csv.DictReader(handle))
