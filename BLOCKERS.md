@@ -1017,3 +1017,5 @@
 - 2026-12-23 09:43 UTC: Уточнён AyuSync client protocol из закреплённого upstream: read-state metadata передаётся по конфигурируемому HTTP/WSS endpoint с Bearer-like Authorization. Backend repository отсутствует и серверные гарантии недоступны, поэтому сетевую синхронизацию нельзя включить без проверки политики и явного согласия; это незакрытый port item, текущая local encrypted file transfer не объявляется полной parity. Device run #22 всё ещё queued и без артефактов.
 
 - 2026-12-23 09:49 UTC: Проверено, что USTIKscam/ayugram-ios — public, runner label xcode-27 — стандартный GitHub-hosted образ (runner group на завершённом run #21 — GitHub Actions). Официальная политика допускает бесплатное/безлимитное использование стандартных GitHub-hosted runners в public repos; задержки macOS могут быть вызваны спросом. Не переключать на larger runner. Оба актуальных jobs всё ещё queued.
+
+- 2026-12-23 09:49 UTC: Upstream pins проверены непосредственно через git ls-remote, отставания нет. Device workflow #22 и simulator #90 всё ещё queued без steps; IPA отсутствует. Ожидание runner остаётся активным инфраструктурным блокером.
