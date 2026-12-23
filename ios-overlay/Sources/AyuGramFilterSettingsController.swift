@@ -148,8 +148,18 @@ private func ayuGramReadStateTransferSnapshot(context: AccountContext) -> Signal
             messageHistory.append(record)
         }
         let deletedKey = NoticeEntryKey(namespace: ValueBoxKey("ayugram.deletedText.v1"), key: ValueBoxKey("records"))
-        let deletedHistory = transaction.getNoticeEntry(key: deletedKey)?.get([AyuGramDeletedHistoryTransferRecord].self) ?? []
-        return AyuGramReadStateTransferSnapshot(version: 2, accountPeerId: context.account.peerId, createdAt: Int64(Date().timeIntervalSince1970), records: records, messageHistory: messageHistory, deletedHistory: Array(deletedHistory.suffix(100)))
+        let storedDeletedHistory = transaction.getNoticeEntry(key: deletedKey)?.get([AyuGramDeletedHistoryTransferRecord].self) ?? []
+        var deletedHistory: [AyuGramDeletedHistoryTransferRecord] = []
+        for record in storedDeletedHistory.suffix(100).reversed() {
+            let recordSize = (try? JSONEncoder().encode(record).count) ?? Int.max
+            guard recordSize <= 512 * 1024, historyBytes + recordSize <= 32 * 1024 * 1024 else {
+                continue
+            }
+            historyBytes += recordSize
+            deletedHistory.append(record)
+        }
+        deletedHistory.reverse()
+        return AyuGramReadStateTransferSnapshot(version: 2, accountPeerId: context.account.peerId, createdAt: Int64(Date().timeIntervalSince1970), records: records, messageHistory: messageHistory, deletedHistory: deletedHistory)
     }
 }
 

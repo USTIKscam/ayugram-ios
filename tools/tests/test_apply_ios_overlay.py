@@ -1968,6 +1968,10 @@ def test_ayusync_read_state_transfer_is_encrypted_and_local_only():
     assert "envelope.version == 1 || envelope.version == 2" in screen
     assert 'combinedKey.hasPrefix(historyNamespace)' in screen
     assert 'historyBytes + recordSize <= 32 * 1024 * 1024' in screen
+    export_state = screen.split("private func ayuGramReadStateTransferSnapshot", 1)[1].split("private func ayuGramApplyReadStateTransfer", 1)[0]
+    assert 'storedDeletedHistory.suffix(100).reversed()' in export_state
+    assert 'deletedHistory.reverse()' in export_state
+    assert export_state.count('historyBytes + recordSize <= 32 * 1024 * 1024') == 2
     assert 'transaction.setNoticeEntry(key: key, value: CodableEntry(retained))' in screen
     assert 'transaction.setNoticeEntry(key: deletedKey, value: CodableEntry(retainedDeleted))' in screen
     assert 'merged.suffix(20)' in screen and 'deleted.suffix(100)' in screen
