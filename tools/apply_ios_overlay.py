@@ -402,6 +402,12 @@ def integrate_ghost_typing_stop_draft_call(source: str) -> str:
 
 def integrate_ghost_read_state(source: str, *, core: bool) -> str:
     """Suppress read-state RPCs while settling ordinary local synchronization operations."""
+    # Migrate the older legacy overlay form before checking for an already
+    # integrated block. A queued validation after a push is not permission to
+    # send the read receipt while the account has Ghost Mode enabled.
+    if not core:
+        source = source.replace("if enabled || validate {", "if enabled {")
+        source = source.replace("guard !enabled, !validate,", "guard !enabled,")
     if core:
         legacy_gate = '''        let gatedSignal: Signal<SyncCoreReadStateAnswer, NoError>
         if case .push = request {
@@ -415,9 +421,6 @@ def integrate_ghost_read_state(source: str, *, core: bool) -> str:
         if case let .push(mark) = request {
             gatedSignal = self.postbox.transaction { transaction -> Bool in
                 guard !ayuGramReadReceiptsEnabled(accountPeerId: self.accountPeerId) else {
-                    return false
-                }
-                if slot.threadId == nil, case .Push(_, true)? = transaction.getIncomingReadStateSynchronizationOperation(slot.peerId) {
                     return false
                 }
                 return true
@@ -457,8 +460,13 @@ def integrate_ghost_read_state(source: str, *, core: bool) -> str:
         direct_anchor = "        host.readStateInFlight(token).set(signal.start(next: { [weak host] answer in\n"
         if legacy_gate in source:
             source = source.replace(legacy_gate, new_gate, 1)
-        elif new_gate.replace("if slot.threadId == nil, case .Push(_, true)?", "if case .Push(_, true)?") in source:
-            source = source.replace(new_gate.replace("if slot.threadId == nil, case .Push(_, true)?", "if case .Push(_, true)?"), new_gate, 1)
+        elif "if slot.threadId == nil, case .Push(_, true)? = transaction.getIncomingReadStateSynchronizationOperation(slot.peerId)" in source:
+            old_start = source.index("        let gatedSignal: Signal<SyncCoreReadStateAnswer, NoError>")
+            old_end = source.index("        host.readStateInFlight(token).set(", old_start)
+            old_gate = source[old_start:old_end]
+            if old_gate.count("if slot.threadId == nil, case .Push(_, true)? = transaction.getIncomingReadStateSynchronizationOperation(slot.peerId)") != 1:
+                raise SystemExit("Could not find unique legacy queued-validation read bypass")
+            source = source[:old_start] + new_gate + source[old_end:]
         elif "ayuGramReadReceiptsEnabled(accountPeerId: self.accountPeerId)" in source and "return self.postbox.transaction { transaction -> SyncCoreReadStateAnswer in" in source:
             previous_core = '''                return self.postbox.transaction { transaction -> SyncCoreReadStateAnswer in
                     if let (namespace, state) = syncCoreLocalReadState(transaction: transaction, peerId: slot.peerId) {
@@ -482,7 +490,7 @@ def integrate_ghost_read_state(source: str, *, core: bool) -> str:
             signal = signal
             |> then(postbox.transaction { transaction -> (Bool, Api.InputPeer?) in
                 let enabled = ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId)
-                guard !enabled, !validate,
+                guard !enabled,
                       let peerReadStates = transaction.getPeerReadStates(peerId),
                       peerReadStates.contains(where: { entry in
                           let (namespace, state) = entry
@@ -499,7 +507,7 @@ def integrate_ghost_read_state(source: str, *, core: bool) -> str:
             }
             |> castError(PeerReadStateValidationError.self)
             |> mapToSignal { enabled, markedUnreadPeer -> Signal<Never, PeerReadStateValidationError> in
-                if enabled || validate {
+                if enabled {
                     return pushPeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId, willValidate: validate)
                 }
                 if let markedUnreadPeer {
@@ -530,7 +538,7 @@ def integrate_ghost_read_state(source: str, *, core: bool) -> str:
             }
             |> castError(PeerReadStateValidationError.self)
             |> mapToSignal { enabled -> Signal<Never, PeerReadStateValidationError> in
-                if enabled || validate {
+                if enabled {
                     return pushPeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId, willValidate: validate)
                 }
                 return confirmSynchronized(postbox: postbox, peerId: peerId)

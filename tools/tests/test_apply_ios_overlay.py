@@ -2647,7 +2647,8 @@ def test_read_state_gates_legacy_and_lean_sync_without_fake_success():
 '''
     guarded_legacy = integrate_ghost_read_state(legacy, core=False)
     assert "ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId)" in guarded_legacy
-    assert "if enabled || validate" in guarded_legacy
+    assert "if enabled {" in guarded_legacy
+    assert "if enabled || validate" not in guarded_legacy
     assert "confirmSynchronized(postbox: postbox, peerId: peerId)" in guarded_legacy
     assert "return pushPeerReadState" in guarded_legacy
     assert "markDialogUnread" in guarded_legacy
@@ -2665,7 +2666,7 @@ def test_read_state_gates_legacy_and_lean_sync_without_fake_success():
     guarded_core = integrate_ghost_read_state(core, core=True)
     assert "if case let .push(mark) = request" in guarded_core
     assert "ayuGramReadReceiptsEnabled(accountPeerId: self.accountPeerId)" in guarded_core
-    assert "if slot.threadId == nil, case .Push(_, true)? = transaction.getIncomingReadStateSynchronizationOperation(slot.peerId)" in guarded_core
+    assert "if slot.threadId == nil, case .Push(_, true)? = transaction.getIncomingReadStateSynchronizationOperation(slot.peerId)" not in guarded_core
     assert ".threadPushed(maxId: Int32(clamping: mark))" in guarded_core
     assert "syncCoreLocalReadState(transaction: transaction, peerId: slot.peerId)" in guarded_core
     assert "messages.markDialogUnread" in guarded_core
@@ -2673,6 +2674,47 @@ def test_read_state_gates_legacy_and_lean_sync_without_fake_success():
     assert "gatedSignal = signal" in guarded_core
     assert integrate_ghost_read_state(guarded_legacy, core=False) == guarded_legacy
     assert integrate_ghost_read_state(guarded_core, core=True) == guarded_core
+
+
+def test_legacy_read_state_validation_never_authorizes_a_receipt_when_ghost_is_enabled():
+    from tools.apply_ios_overlay import integrate_ghost_read_state
+
+    prior_overlay = '''        if push {
+            signal = signal
+            |> then(postbox.transaction { _ -> Bool in
+                return ayuGramReadReceiptsEnabled(accountPeerId: stateManager.accountPeerId)
+            }
+            |> castError(PeerReadStateValidationError.self)
+            |> mapToSignal { enabled -> Signal<Never, PeerReadStateValidationError> in
+                if enabled || validate {
+                    return pushPeerReadState(network: network, postbox: postbox, stateManager: stateManager, peerId: peerId, willValidate: validate)
+                }
+                return confirmSynchronized(postbox: postbox, peerId: peerId)
+                |> ignoreValues
+            })
+        }
+'''
+    result = integrate_ghost_read_state(prior_overlay, core=False)
+    assert "if enabled {" in result
+    assert "if enabled || validate" not in result
+    assert integrate_ghost_read_state(result, core=False) == result
+
+    checkout_source = _checkout_source("submodules/TelegramCore/Sources/State/SynchronizePeerReadState.swift")
+    migrated_checkout = integrate_ghost_read_state(checkout_source, core=False)
+    assert "if enabled || validate" not in migrated_checkout
+    assert "guard !enabled, !validate" not in migrated_checkout
+    assert "markDialogUnread (Ghost Mode)" in migrated_checkout
+    assert integrate_ghost_read_state(migrated_checkout, core=False) == migrated_checkout
+
+
+def test_lean_read_state_removes_queued_validation_bypass_from_prior_overlay():
+    from tools.apply_ios_overlay import integrate_ghost_read_state
+
+    source = _checkout_source("submodules/TelegramCore/Sources/State/Core/SyncCoreReadStateExecutors.swift")
+    result = integrate_ghost_read_state(source, core=True)
+    assert "if slot.threadId == nil, case .Push(_, true)?" not in result
+    assert "guard !ayuGramReadReceiptsEnabled(accountPeerId: self.accountPeerId)" in result
+    assert integrate_ghost_read_state(result, core=True) == result
 
 
 def test_legacy_thread_reads_drop_pending_receipt_when_ghost_mode_is_enabled():
