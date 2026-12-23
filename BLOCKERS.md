@@ -1052,3 +1052,5 @@
 - 2026-12-23: Fresh git ls-remote shows both pinned upstream SHAs are still current. No version update is required. Current device workflow #23 remains active on its existing SHA; latest job log snapshot is still 10:54 UTC and no IPA artifact is listed.
 
 - 2026-12-23 11:36 UTC: Exact AyuGram Android deleted-media mapping remains hidden in excluded proprietary AyuMessageUtils; public code does not establish whether uncached media is fetched or how TTL/Secret Chat resources are copied. iOS preserves eligible complete local MediaBox resources with bounds. Do not claim exact uncached-media parity; runtime/media comparison remains open.
+
+- 2026-12-23 11:38 UTC: Live UI confirms run #23 is still in the Bazel build after about 1 h 44 min. Logs remain stale from 10:54 UTC, downstream IPA steps are pending, and no artifacts exist. The job has not reached its six-hour workflow timeout.

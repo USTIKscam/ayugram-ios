@@ -1122,3 +1122,5 @@
 - 2026-12-23: Revalidated pinned upstream refs with git ls-remote. Telegram-iOS master remains 4334a025cfdfcbf10ed5d98d5f07914797e7c19f and AyuGram4A rewrite remains 7013145676d36d82ee13c02a89f72097b7490dcd. Updated UPSTREAM_LOCK.json capture date; no upstream revision advance to port.
 
 - 2026-12-23 11:36 UTC: Pinned-source audit traced Android deleted-media handling to AyuMessageUtils.mapMedia(prefs, deletedMessage, true) in AyuMessagesController.onMessageDeletedInner; the proprietary implementation is absent. Documented that Android uncached-media behavior cannot be inferred. iOS's complete-MediaBox-only, bounded local copy is a confirmed adaptation; exact uncached-media parity remains open. Source assertion, full Python tests, Android ledger audit, and diff check are run before commit.
+
+- 2026-12-23 11:38 UTC: Live GitHub Actions page rechecked run #23 (job 158480656653). It remains in Build arm64 device IPA at about 1 h 44 min; IPA verification/encryption/upload remain pending. The detailed Bazel output still has no newer lines than 10:54 UTC, and artifact listing remains empty. No replacement run was started.
