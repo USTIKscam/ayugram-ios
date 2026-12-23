@@ -1044,3 +1044,5 @@
 - 2026-12-23 11:21 UTC: License audit now includes a generated inventory of 284 source SPDX declarations, but package linkage and notice obligations remain unresolved. Device run #23 has remained at the same Bazel analysis output for over 30 minutes while the job remains active. No failure/timeout conclusion or IPA artifact is available.
 
 - 2026-12-23 11:23 UTC: Подтверждено API GitHub: run #23 всё ещё active на Bazel device build после ~1 ч 29 мин. Логи не обновлялись с 10:54 UTC, проверка и упаковка IPA не начинались, artifacts отсутствуют. Причина задержки не установлена, workflow не терминальный. Открытая цель полного A–Z порта также пока не выполнена.
+
+- 2026-12-23 11:30 UTC: Story peer-list local Premium badge is source-integrated and covered by Python source/idempotency test. Swift/Bazel compilation and iPhone visual verification remain pending. Current device workflow #23 is still active on an older source commit and has not produced an IPA.

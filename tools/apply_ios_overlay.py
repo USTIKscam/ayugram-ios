@@ -2965,6 +2965,17 @@ def integrate_local_premium_account_switcher_badge(source: str) -> str:
     return source
 
 
+def integrate_local_premium_story_peer_list_badge(source: str) -> str:
+    """Show a local Premium badge for the current account in Story peer lists."""
+    old = "                } else if peer.isPremium {\n                    statusIcon = .premium(color: component.theme.list.itemAccentColor)\n"
+    new = "                } else if peer.isPremium || (peer.id == component.context.account.peerId && component.context.isPremium) {\n                    statusIcon = .premium(color: component.theme.list.itemAccentColor)\n"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique Story peer-list Premium badge mapping")
+        source = source.replace(old, new, 1)
+    return source
+
+
 def integrate_local_premium_name_color_profile_badge(source: str) -> str:
     """Show a local Premium badge in the own-profile name-color preview."""
     old = "peer.isPremium && !premiumConfiguration.isPremiumDisabled"
@@ -7860,6 +7871,11 @@ def main() -> int:
             raise SystemExit("Could not find account-switcher SettingsModel dependency insertion point")
         account_switcher_build_path.write_text(account_switcher_build_text.replace(account_switcher_anchor, account_switcher_anchor + account_switcher_dependency, 1), encoding="utf-8", newline="\n")
     print("Integrated account-local Premium badge into account switcher")
+
+    story_peer_list_path = checkout / "submodules/TelegramUI/Components/Stories/PeerListItemComponent/Sources/PeerListItemComponent.swift"
+    story_peer_list_text = integrate_local_premium_story_peer_list_badge(story_peer_list_path.read_text(encoding="utf-8"))
+    story_peer_list_path.write_text(story_peer_list_text, encoding="utf-8", newline="\n")
+    print("Integrated account-local Premium badge into Story peer lists")
 
     name_color_preview_path = checkout / "submodules/TelegramUI/Components/Settings/PeerNameColorScreen/Sources/PeerNameColorProfilePreviewItem.swift"
     name_color_preview_text = integrate_local_premium_name_color_profile_badge(name_color_preview_path.read_text(encoding="utf-8"))
