@@ -1019,3 +1019,5 @@
 - 2026-12-23 09:49 UTC: Проверено, что USTIKscam/ayugram-ios — public, runner label xcode-27 — стандартный GitHub-hosted образ (runner group на завершённом run #21 — GitHub Actions). Официальная политика допускает бесплатное/безлимитное использование стандартных GitHub-hosted runners в public repos; задержки macOS могут быть вызваны спросом. Не переключать на larger runner. Оба актуальных jobs всё ещё queued.
 
 - 2026-12-23 09:49 UTC: Upstream pins проверены непосредственно через git ls-remote, отставания нет. Device workflow #22 и simulator #90 всё ещё queued без steps; IPA отсутствует. Ожидание runner остаётся активным инфраструктурным блокером.
+
+- 2026-12-23 09:55 UTC: Конкретные queue failures #22 и simulator #90 не являются Swift compile результатом: runner_name пустой, labels xcode-27, шаги отсутствуют. Device #23 на том же проверенном commit получил runner и уже выполняет Bazel arm64 build. Ждём terminal compile/IPA verification; IPA пока нет.

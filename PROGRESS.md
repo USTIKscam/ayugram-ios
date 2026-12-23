@@ -1089,3 +1089,5 @@
 - 2026-12-23 09:49 UTC: GitHub REST подтверждает репозиторий public, а завершённый job #21 указывает runner group GitHub Actions и label xcode-27. По актуальной документации GitHub xcode-27 — стандартный GitHub-hosted image, стандартные runners на public repositories бесплатны; macOS jobs могут дольше ждать при высоком спросе. Текущая очередь не доказывает оплату и не требует платного runner. Device #22 и Simulator #90 остаются queued.
 
 - 2026-12-23 09:49 UTC: Свежий git ls-remote подтвердил, что закреплённые версии совпадают с текущими HEAD: Telegram-iOS master 4334a025cfdfcbf10ed5d98d5f07914797e7c19f; AyuGram4A rewrite 7013145676d36d82ee13c02a89f72097b7490dcd. Device run #22 и Simulator #90 остаются queued, IPA артефактов нет.
+
+- 2026-12-23 09:55 UTC: Device workflow #22 завершился через 15:03 без runner и без job steps; simulator #90 также завершился до запуска шагов. Повторный device run #23 (51302448184, commit a43437b30b35d3f2ccfb13ac01c0b8db0d54a76) получил стандартный xcode-27 runner; preflight, pinned Telegram checkout, overlay и config generation прошли, сейчас активен Build arm64 device IPA. IPA artifact пока нет.
