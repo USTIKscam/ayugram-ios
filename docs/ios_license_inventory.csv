@@ -5,7 +5,7 @@ submodules\CompanionRenderer\ThirdParty\cgltf\LICENSE,MIT-like text; retain exac
 submodules\CompanionRenderer\ThirdParty\ltc\LICENSE,BSD-family; confirm exact clauses,TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED
 submodules\CompanionRenderer\ThirdParty\opensubdiv\LICENSE.txt,Tomorrow Open Source Technology License 1.0; modified trademark terms versus Apache,TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED
 submodules\CompanionRenderer\ThirdParty\opensubdiv\NOTICE.txt,Mixed or source-specific notice; manual review required,TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED
-submodules\ffmpeg\Sources\FFMpeg\ffmpeg-8.1.2\COPYING.GPLv2,LGPL family; inspect version and variant,TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED
+submodules\ffmpeg\Sources\FFMpeg\ffmpeg-8.1.2\COPYING.GPLv2,GNU GPL-2.0 text; applies to optional FFmpeg GPL components when enabled,TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED
 submodules\ffmpeg\Sources\FFMpeg\ffmpeg-8.1.2\COPYING.GPLv3,GPL-3.0 text,TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED
 submodules\ffmpeg\Sources\FFMpeg\ffmpeg-8.1.2\COPYING.LGPLv2.1,LGPL-2.1 text,TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED
 submodules\ffmpeg\Sources\FFMpeg\ffmpeg-8.1.2\COPYING.LGPLv3,LGPL-3.0 text,TEXT_CLASSIFIED_NOT_LINKAGE_REVIEWED
