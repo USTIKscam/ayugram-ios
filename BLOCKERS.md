@@ -1058,3 +1058,5 @@
 - 2026-12-23 11:40 UTC: Ghost Mode now gates the direct stop-draft messages.setTyping RPC by the active account's sendUploadProgress preference while keeping the local optimistic clear. Full Bazel compile and on-device behavior still pending.
 
 - 2026-12-23 11:43 UTC: Fresh GitHub API poll confirms device run #23 remains active at the arm64 Bazel build step. IPA verification, encryption, and upload have not started; artifact list is empty. This run targets an older commit and cannot validate the latest Ghost Mode change. No replacement build is started before the feature-port gate.
+
+- 2026-12-23 11:46 UTC: A source-level sweep of 164 iOS Premium references found no confirmed missing account-local gate after checking the apparent direct checks against Android's current-account-only semantics. Python tests and Android audit pass, but these checks are not Swift compilation or iPhone runtime verification. Device run #23 remains in Bazel with stale logs and no IPA artifact.
