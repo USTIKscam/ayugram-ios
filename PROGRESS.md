@@ -1080,3 +1080,5 @@
 - 2026-12-22 19:00 UTC: GitHub UI provided fresh evidence beyond the stale Actions log API snapshot: device run #21 remains active (~59m) and the currently rendered output has advanced into SyncCoreExport Lean compilation (around log record 10,550) with non-fatal unused-variable warnings. No terminal error or IPA artifact is present; verification, encryption, and upload steps are still pending.
 
 - 2026-12-23 09:32 UTC: Device и simulator workflow runs #21/#89 завершились ошибкой Swift на одном модуле PeerInfoScreen. Извлечены три первичные диагностики: start syntax custom emoji, захват controller, отсутствие localPremium в settingsEditingItems. Исправления внесены в overlay/генератор. Локально pytest tools/tests — 198 passed; Android audit, force и повторное применение overlay, git diff --check прошли. Новая Actions-компиляция ещё не проверена.
+
+- 2026-12-23 09:36 UTC: Исправления опубликованы в main (a43437b30b35d3f2ccfb13ac01c0b8db0d54a76). Actions model tests #124 прошли. Device IPA workflow #22 запущен через браузер и пока queued на macOS runner; Simulator baseline #90 также queued. Artifacts у device run пока пусты.

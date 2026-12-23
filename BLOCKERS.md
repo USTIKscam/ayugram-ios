@@ -1009,3 +1009,5 @@
 - 2026-12-22 19:00 UTC: Device job #21 is still compiling SyncCoreExport Lean code at ~59m. The latest visible messages are warnings only; no current Swift/overlay error or terminal status. Artifact has not been produced. Continue waiting on the same runner.
 
 - 2026-12-23 09:32 UTC: Предыдущие device #21 и simulator #89 терминально завершились одинаковыми Swift compile errors в PeerInfoScreen, IPA не создана. Исправлен исходник overlay и генератор localPremium для обеих peer-info функций; полный локальный Python suite — 198 passed, но Swift-сборка исправления ещё не запускалась. Следующий блокер снимается новым GitHub Actions build после push.
+
+- 2026-12-23 09:36 UTC: Подтверждён следующий этап: device #22 queued на macOS runner после опубликованного Swift-исправления; simulator #90 queued, model tests #124 success. IPA отсутствует до завершения device сборки и проверок.
