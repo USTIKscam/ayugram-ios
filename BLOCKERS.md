@@ -1048,3 +1048,5 @@
 - 2026-12-23 11:30 UTC: Story peer-list local Premium badge is source-integrated and covered by Python source/idempotency test. Swift/Bazel compilation and iPhone visual verification remain pending. Current device workflow #23 is still active on an older source commit and has not produced an IPA.
 
 - 2026-12-23 11:33 UTC: Local swift test unavailable because the Swift toolchain is not installed. This is not a project stop condition; Actions run #23 remains active for macOS/Bazel validation, with downstream IPA steps pending.
+
+- 2026-12-23: Fresh git ls-remote shows both pinned upstream SHAs are still current. No version update is required. Current device workflow #23 remains active on its existing SHA; latest job log snapshot is still 10:54 UTC and no IPA artifact is listed.

@@ -1,5 +1,5 @@
 {
-  "captured_utc": "2026-12-19",
+  "captured_utc": "2026-12-23",
   "ios": {"repository":"https://github.com/TelegramMessenger/Telegram-iOS.git","ref":"refs/heads/master","sha":"4334a025cfdfcbf10ed5d98d5f07914797e7c19f","shallow":true,"license":"GNU GPL v2 or later per https://telegram.org/apps"},
   "android_reference": {"repository":"https://github.com/AyuGram/AyuGram4A.git","ref":"refs/heads/rewrite","sha":"7013145676d36d82ee13c02a89f72097b7490dcd","shallow":true,"license":"See pinned LICENSE"},
   "android_proprietary_submodule": {"path":"TMessagesProj/src/main/java/com/radolyn/ayugram/proprietary","url":"https://github.com/AyuGram/AyuGram4A_proprietary.git","checked_out":false,"reason":"Excluded by task requirements"},
