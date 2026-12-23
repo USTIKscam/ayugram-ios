@@ -1066,3 +1066,5 @@
 - 2026-12-23 11:51 UTC: Added an in-consumer account-local Ghost Mode guard to the two reaction/poll read-content RPCs, supplementing the existing caller guard. Static tests and overlay application pass; full Swift/Bazel/device validation is still required. Existing device run #23 is still active with stale logs and no IPA artifact.
 
 - 2026-12-23 11:55 UTC: Fixed queued-validation bypasses that could emit readHistory despite Ghost Mode in legacy and Lean sync. These changes supersede the earlier `validate` exception. Local `markDialogUnread` behavior is preserved. Source regressions and full Python suite pass; actual Swift/Bazel and device verification remain pending.
+
+- 2026-12-23 11:56 UTC: The Lean SyncCore `.Push(_, true)` read-history bypass was removed in addition to the legacy validation bypass. Regression coverage verifies migration and idempotency. Static tests pass; the running Actions job targets older source and has not produced fresh logs or an IPA.
