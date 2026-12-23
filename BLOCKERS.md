@@ -1028,3 +1028,4 @@
 - 2026-12-23 10:18 UTC: Runner #23 двигается по upstream SVT-AV1 примерно с 2,019 до 2,337/14,882 actions за 6 минут. Это не результат overlay compilation. IPA ещё не сформирован. Ждать текущий Bazel job, затем диагностировать overlay по первому terminal результату.
 - 2026-12-23 10:23 UTC: Same runner continues advancing through upstream Rust/Abseil dependencies (~5,051/14,882). This is progress, not an AyuGram compile result. No IPA artifact yet; verify/encrypt/upload have not started.
 - 2026-12-23 10:29 UTC: Device runner #23 continues in Bazel through FFmpeg and base TelegramUI modules (~5,671/14,882 actions). AyuGram overlay modules have not produced a terminal compile result. No IPA artifact.
+- 2026-12-23 10:35 UTC: Current device job remains alive in FFmpeg compile; log counters are interleaved and must not be interpreted as exact graph percentage. AyuGram target not reached, artifacts absent. Await same job result.
