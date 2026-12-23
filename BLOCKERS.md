@@ -1013,3 +1013,5 @@
 - 2026-12-23 09:36 UTC: Подтверждён следующий этап: device #22 queued на macOS runner после опубликованного Swift-исправления; simulator #90 queued, model tests #124 success. IPA отсутствует до завершения device сборки и проверок.
 
 - 2026-12-23 09:41 UTC: Тот же device Actions run #22 после повторной проверки всё ещё queued, job 158470477090 не получил runner, artifacts отсутствуют. Swift compile по исправленному commit ещё не началась. Параллельное ожидание runner не останавливает полный port; progress scope и порядок этапов скорректированы по мастер-промпту.
+
+- 2026-12-23 09:43 UTC: Уточнён AyuSync client protocol из закреплённого upstream: read-state metadata передаётся по конфигурируемому HTTP/WSS endpoint с Bearer-like Authorization. Backend repository отсутствует и серверные гарантии недоступны, поэтому сетевую синхронизацию нельзя включить без проверки политики и явного согласия; это незакрытый port item, текущая local encrypted file transfer не объявляется полной parity. Device run #22 всё ещё queued и без артефактов.
