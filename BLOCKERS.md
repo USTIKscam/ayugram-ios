@@ -1036,3 +1036,5 @@
 - 2026-12-23 11:01 UTC: Run #23 remains active after ~69 minutes. No updated Bazel counter could be read after the 10:50 observation (~7,393/14,882); current authoritative API still shows the build step in progress and no IPA artifact. Continue observing the same run; do not treat unreadable logs as terminal failure.
 
 - 2026-12-23 11:08 UTC: Full IPA remains blocked by unfinished A–Z Android feature port and absence of a terminal result from device workflow #23. The new sticker inline-reaction Premium integration has passed Python source/idempotency checks only; its Swift/Bazel and on-device behavior are unverified. Run #23 builds an earlier commit and cannot validate this addition. No verified IPA artifact exists yet.
+
+- 2026-12-23 11:08 UTC: Published source fix 707da15 on branch codex/premium-sticker-reactions for later macOS compile validation. Existing device run #23 is still active and its downloadable log snapshot is stale at 10:54 UTC; there is no IPA artifact. No updated build was launched while the original is running.
