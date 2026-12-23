@@ -1007,3 +1007,5 @@
 - 2026-12-22 18:59 UTC: Device Bazel job #21 remains active around 58m and within its 360m timeout. Latest rendered log tail is upstream Lean warnings without terminal error. IPA artifact is absent and downstream packaging steps are pending.
 
 - 2026-12-22 19:00 UTC: Device job #21 is still compiling SyncCoreExport Lean code at ~59m. The latest visible messages are warnings only; no current Swift/overlay error or terminal status. Artifact has not been produced. Continue waiting on the same runner.
+
+- 2026-12-23 09:32 UTC: Предыдущие device #21 и simulator #89 терминально завершились одинаковыми Swift compile errors в PeerInfoScreen, IPA не создана. Исправлен исходник overlay и генератор localPremium для обеих peer-info функций; полный локальный Python suite — 198 passed, но Swift-сборка исправления ещё не запускалась. Следующий блокер снимается новым GitHub Actions build после push.

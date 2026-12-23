@@ -5333,6 +5333,15 @@ def integrate_local_premium_profile_settings_rows(source: str) -> str:
             raise SystemExit("Could not find settingsItems Premium state insertion point")
         source = source.replace(signature, signature + local_value, 1)
 
+    editing_signature = "func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isMyProfile: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {\n"
+    if source.count(editing_signature) != 1:
+        raise SystemExit("Could not find settingsEditingItems Premium state insertion point")
+    editing_body_start = source.index(editing_signature) + len(editing_signature)
+    next_function = source.find("\nfunc ", editing_body_start)
+    editing_body_end = len(source) if next_function < 0 else next_function
+    if local_value not in source[editing_body_start:editing_body_end]:
+        source = source[:editing_body_start] + local_value + source[editing_body_start:]
+
     replacements = (
         (
             "if case let .user(peer) = data.peer, peer.isPremium || (peer.id == context.account.peerId && (context.isPremium || localPremium)) {",

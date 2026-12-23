@@ -1,3 +1,4 @@
+from pathlib import Path
 import pytest
 from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad, integrate_local_premium_speech_to_text_runtime, integrate_deleted_message_mark_toast, integrate_secret_chat_screenshot_capture, integrate_still_screenshot_only, integrate_secret_chat_video_capture_suppression, integrate_secret_chat_capture_ui
 
@@ -69,6 +70,12 @@ def test_public_channel_link_limits_merge_reactive_account_local_premium():
     assert integrate_local_premium_public_channel_links(result) == result
 
 
+def test_archive_viewer_uses_signal_instance_start_and_weak_controller_capture():
+    source = Path("ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert "|> deliverOnMainQueue).start(next: { [weak self] files in" in source
+    assert "let _ = signal.start(next: { [weak controller] records in" in source
+
+
 def test_profile_settings_rows_use_account_local_premium_on_pinned_source_shape():
     source = '''import AccountContext
 func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isExpanded: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
@@ -88,6 +95,10 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
     }
     if data.peer?.isPremium == true && !context.account.testingEnvironment {
         hasPremiumAccounts = true
+    }
+}
+func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isMyProfile: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
+    if (data.peer?.isPremium == true || context.isPremium) && !context.account.testingEnvironment {
     }
 }
 '''
@@ -1269,6 +1280,9 @@ isAccountPremium = user.isPremium || (user.id == context.account.peerId && conte
 if !isPremiumDisabled || context.isPremium {
 if !isPremiumDisabled || context.isPremium {
 if (data.peer?.isPremium == true || context.isPremium) && !context.account.testingEnvironment {
+func settingsEditingItems(data: PeerInfoScreenData?, state: PeerInfoState, context: AccountContext, presentationData: PresentationData, interaction: PeerInfoInteraction, isMyProfile: Bool) -> [(AnyHashable, [PeerInfoScreenItem])] {
+if (data.peer?.isPremium == true || (data.peer?.id == context.account.peerId && localPremium)) && !context.account.testingEnvironment {
+}
 '''
     result = integrate_local_premium_profile_settings_rows(source)
 
@@ -1915,7 +1929,7 @@ def test_all_ayu_filter_strings_have_be_es_pt_uk_translations():
 def test_archive_viewer_overlay_has_required_imports_and_balanced_navigation_calls():
     screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
     assert "import TextFormat\n" in screen
-    assert "self.view.setNeedsLayout()\n        })))" in screen
+    assert "self.view.setNeedsLayout()\n        }))" in screen
     assert "pushViewController(peerSelection, animated: true)" in screen
 
 

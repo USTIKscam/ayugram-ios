@@ -998,12 +998,11 @@ public final class AyuGramArchivedMessageTextController: UIViewController {
         }
         guard !fileIds.isEmpty else { return }
         self.customEmojiDisposable.set((self.context.engine.stickers.resolveInlineStickers(fileIds: Array(fileIds))
-        |> deliverOnMainQueue
-        |> start(next: { [weak self] files in
+        |> deliverOnMainQueue).start(next: { [weak self] files in
             guard let self else { return }
             self.customEmojiFiles = files
             self.view.setNeedsLayout()
-        })))
+        }))
     }
 
     public override func viewDidLayoutSubviews() {
@@ -1775,7 +1774,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             return records
         }
         |> deliverOnMainQueue
-        let _ = signal.start(next: { records in
+        let _ = signal.start(next: { [weak controller] records in
             guard !records.isEmpty else {
                 let alert = UIAlertController(title: ayuGramFilterString("Saved deleted messages", "Архив удалённых сообщений"), message: ayuGramFilterString("No saved messages are available.", "Сохранённых сообщений нет."), preferredStyle: .alert)
                 alert.addAction(UIAlertAction(title: ayuGramFilterString("Close", "Закрыть"), style: .default))
