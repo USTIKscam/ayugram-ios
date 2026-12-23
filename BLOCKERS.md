@@ -1054,3 +1054,5 @@
 - 2026-12-23 11:36 UTC: Exact AyuGram Android deleted-media mapping remains hidden in excluded proprietary AyuMessageUtils; public code does not establish whether uncached media is fetched or how TTL/Secret Chat resources are copied. iOS preserves eligible complete local MediaBox resources with bounds. Do not claim exact uncached-media parity; runtime/media comparison remains open.
 
 - 2026-12-23 11:38 UTC: Live UI confirms run #23 is still in the Bazel build after about 1 h 44 min. Logs remain stale from 10:54 UTC, downstream IPA steps are pending, and no artifacts exist. The job has not reached its six-hour workflow timeout.
+
+- 2026-12-23 11:40 UTC: Ghost Mode now gates the direct stop-draft messages.setTyping RPC by the active account's sendUploadProgress preference while keeping the local optimistic clear. Full Bazel compile and on-device behavior still pending.

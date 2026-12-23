@@ -341,7 +341,7 @@ private struct AyuGramTypingSettings: Decodable {
     let sendUploadProgress: Bool?
 }
 
-private func ayuGramShouldSendTyping(accountPeerId: PeerId) -> Bool {
+func ayuGramShouldSendTyping(accountPeerId: PeerId) -> Bool {
     let key = "ayugram.localFilters.\\(accountPeerId.toInt64())"
     guard let data = UserDefaults.standard.data(forKey: key),
           let settings = try? JSONDecoder().decode(AyuGramTypingSettings.self, from: data) else {
@@ -358,6 +358,45 @@ private func ayuGramShouldSendTyping(accountPeerId: PeerId) -> Bool {
         if source.count(anchor) != 1:
             raise SystemExit("Could not find unique requestActivity anchor")
         source = source.replace(anchor, anchor + guard, 1)
+    source = source.replace(
+        "private func ayuGramShouldSendTyping(accountPeerId: PeerId) -> Bool {",
+        "func ayuGramShouldSendTyping(accountPeerId: PeerId) -> Bool {",
+        1,
+    )
+    return source
+
+
+def integrate_ghost_typing_stop_draft(source: str) -> str:
+    """Apply sendUploadProgress to the stop-draft setTyping RPC as Android does."""
+    old_signature = "func _internal_stopIncomingTypingDraft(postbox: Postbox, network: Network, peerId: PeerId, threadId: Int64?) -> Signal<Never, NoError> {"
+    new_signature = "func _internal_stopIncomingTypingDraft(postbox: Postbox, network: Network, accountPeerId: PeerId, peerId: PeerId, threadId: Int64?) -> Signal<Never, NoError> {"
+    if new_signature not in source:
+        if source.count(old_signature) != 1:
+            raise SystemExit("Could not find unique typing-draft stop signature")
+        source = source.replace(old_signature, new_signature, 1)
+    anchor = """        guard let (inputPeer, randomId) = result else {
+            return .complete()
+        }
+"""
+    gate = """        guard ayuGramShouldSendTyping(accountPeerId: accountPeerId) else {
+            return .complete()
+        }
+"""
+    if gate not in source:
+        if source.count(anchor) != 1:
+            raise SystemExit("Could not find unique typing-draft network request gate")
+        source = source.replace(anchor, anchor + gate, 1)
+    return source
+
+
+def integrate_ghost_typing_stop_draft_call(source: str) -> str:
+    """Pass the active account to the stop-draft request so its gate is scoped."""
+    old = "_internal_stopIncomingTypingDraft(postbox: self.account.postbox, network: self.account.network, peerId: peerId, threadId: threadId)"
+    new = "_internal_stopIncomingTypingDraft(postbox: self.account.postbox, network: self.account.network, accountPeerId: self.account.peerId, peerId: peerId, threadId: threadId)"
+    if new not in source:
+        if source.count(old) != 1:
+            raise SystemExit("Could not find unique stopIncomingTypingDraft call")
+        source = source.replace(old, new, 1)
     return source
 
 
@@ -7650,6 +7689,13 @@ def main() -> int:
     typing_path = checkout / TYPING_SOURCE
     typing_text = integrate_ghost_typing(typing_path.read_text(encoding="utf-8"))
     typing_path.write_text(typing_text, encoding="utf-8", newline="\n")
+    typing_stop_path = checkout / "submodules/TelegramCore/Sources/State/TypingDraftStop.swift"
+    typing_stop_text = integrate_ghost_typing_stop_draft(typing_stop_path.read_text(encoding="utf-8"))
+    typing_stop_path.write_text(typing_stop_text, encoding="utf-8", newline="\n")
+    typing_engine_path = checkout / "submodules/TelegramCore/Sources/TelegramEngine/Messages/TelegramEngineMessages.swift"
+    typing_engine_text = integrate_ghost_typing_stop_draft_call(typing_engine_path.read_text(encoding="utf-8"))
+    typing_engine_path.write_text(typing_engine_text, encoding="utf-8", newline="\n")
+    print("Applied the account-scoped Ghost Mode typing gate to start and stop draft RPCs")
     print("Integrated account-scoped Ghost Mode typing suppression")
     read_sync_path = checkout / READ_SYNC_SOURCE
     read_sync_text = integrate_read_receipt_gate(read_sync_path.read_text(encoding="utf-8"))

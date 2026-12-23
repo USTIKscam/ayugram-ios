@@ -3304,7 +3304,11 @@ def test_local_premium_story_context_menu_scopes_compile_variables_per_method():
     assert integrate_local_premium_story_context_menu(result) == result
 
 def test_ghost_typing_gate_covers_cloud_and_secret_rpc_paths():
-    from tools.apply_ios_overlay import integrate_ghost_typing
+    from tools.apply_ios_overlay import (
+        integrate_ghost_typing,
+        integrate_ghost_typing_stop_draft,
+        integrate_ghost_typing_stop_draft_call,
+    )
     source = _checkout_source("submodules/TelegramCore/Sources/State/ManagedLocalInputActivities.swift")
     result = integrate_ghost_typing(source)
     request_start = result.index("private func requestActivity(")
@@ -3316,8 +3320,19 @@ def test_ghost_typing_gate_covers_cloud_and_secret_rpc_paths():
     assert request.count("Api.functions.messages.setTyping(") == 1
     assert request.count("Api.functions.messages.setEncryptedTyping(") == 1
     stop_draft = _checkout_source("submodules/TelegramCore/Sources/State/TypingDraftStop.swift")
-    assert "Api.functions.messages.setTyping" in stop_draft
-    assert ".sendMessageStopDraftAction" in stop_draft
+    stop_draft = integrate_ghost_typing_stop_draft(stop_draft)
+    stop_method = stop_draft[stop_draft.index("func _internal_stopIncomingTypingDraft"):]
+    local_stop = stop_method.index("applyTypingDraftStop(transaction:")
+    gate = stop_method.index("guard ayuGramShouldSendTyping(accountPeerId: accountPeerId) else {")
+    stop_rpc = stop_method.index("Api.functions.messages.setTyping(")
+    assert local_stop < gate < stop_rpc
+    assert ".sendMessageStopDraftAction" in stop_method
+    assert "accountPeerId: PeerId, peerId: PeerId" in stop_method
+    assert integrate_ghost_typing_stop_draft(stop_draft) == stop_draft
+    engine = _checkout_source("submodules/TelegramCore/Sources/TelegramEngine/Messages/TelegramEngineMessages.swift")
+    engine = integrate_ghost_typing_stop_draft_call(engine)
+    assert "accountPeerId: self.account.peerId, peerId: peerId" in engine
+    assert integrate_ghost_typing_stop_draft_call(engine) == engine
 
 def test_online_presence_gate_covers_the_account_status_rpc():
     from tools.apply_ios_overlay import integrate_online_presence
