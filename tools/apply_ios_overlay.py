@@ -6442,6 +6442,29 @@ def integrate_postbox_client_visibility(build_file: str) -> str:
     return build_file.replace(anchor, anchor + entry, 1)
 
 
+def integrate_postbox_all_peer_read_states(source: str) -> str:
+    marker = "    public func getCombinedPeerReadState(_ id: PeerId) -> CombinedPeerReadState? {"
+    addition = '''    public func getAllPeerReadStates() -> [(PeerId, [(MessageId.Namespace, PeerReadState)])] {
+        assert(!self.disposed)
+        guard let postbox = self.postbox else {
+            return []
+        }
+        return postbox.chatListIndexTable.getAllPeerIds().compactMap { peerId in
+            guard let states = postbox.readStateTable.getCombinedState(peerId)?.states else {
+                return nil
+            }
+            return (peerId, states)
+        }
+    }
+
+'''
+    if "public func getAllPeerReadStates()" in source:
+        return source
+    if source.count(marker) != 1:
+        raise ValueError("Postbox read-state API insertion point not found exactly once")
+    return source.replace(marker, addition + marker, 1)
+
+
 def integrate_kicked_chat_retention(source: str) -> str:
     """Keep cached kicked cloud chats in Telegram's local Archive list, without changing membership state."""
     old_group = '''                        switch group.membership {
@@ -7372,6 +7395,9 @@ def main() -> int:
     postbox_build_path = checkout / "submodules/Postbox/BUILD"
     postbox_build = integrate_postbox_client_visibility(postbox_build_path.read_text(encoding="utf-8"))
     postbox_build_path.write_text(postbox_build, encoding="utf-8", newline="\n")
+    postbox_api_path = checkout / "submodules/Postbox/Sources/Postbox.swift"
+    postbox_api = integrate_postbox_all_peer_read_states(postbox_api_path.read_text(encoding="utf-8"))
+    postbox_api_path.write_text(postbox_api, encoding="utf-8", newline="\n")
     print("Recorded explicit Postbox allowances for the local archive paths")
 
     update_peers_path = checkout / "submodules/TelegramCore/Sources/UpdatePeers.swift"

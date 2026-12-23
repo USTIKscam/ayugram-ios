@@ -1,6 +1,6 @@
 from pathlib import Path
 import pytest
-from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad, integrate_local_premium_speech_to_text_runtime, integrate_deleted_message_mark_toast, integrate_secret_chat_screenshot_capture, integrate_still_screenshot_only, integrate_secret_chat_video_capture_suppression, integrate_secret_chat_capture_ui
+from tools.apply_ios_overlay import integrate_local_premium_search_tags, integrate_local_premium_profile_settings_rows, integrate_local_premium_chat_list_search_remove_ad, integrate_local_premium_speech_to_text_runtime, integrate_deleted_message_mark_toast, integrate_secret_chat_screenshot_capture, integrate_still_screenshot_only, integrate_secret_chat_video_capture_suppression, integrate_secret_chat_capture_ui, integrate_postbox_all_peer_read_states
 
 
 def test_saved_message_search_tags_use_account_local_premium():
@@ -1965,6 +1965,7 @@ def test_ayusync_read_state_transfer_is_encrypted_and_local_only():
     assert "data.count <= 64 * 1024 * 1024" in screen
     assert "snapshot.accountPeerId == context.account.peerId" in screen
     assert "AyuGramReadStateTransferSnapshot(version: 2" in screen
+    assert "transaction.getAllPeerReadStates()" in screen
     assert "envelope.version == 1 || envelope.version == 2" in screen
     assert 'combinedKey.hasPrefix(historyNamespace)' in screen
     assert 'historyBytes + recordSize <= 32 * 1024 * 1024' in screen
@@ -1990,6 +1991,21 @@ def test_ayusync_read_state_transfer_is_encrypted_and_local_only():
     assert "Manual AyuSync transfer includes encrypted cloud read state and text edit/deletion history. Cached media is not included." in screen
     assert 'title: ayuGramFilterString("Import AyuSync history and read state locally?"' in screen
     assert "AyuSync history and read state imported locally. No Telegram read receipts were sent." in screen
+
+
+def test_postbox_all_read_states_api_is_added_idempotently():
+    source = """public func getPeerReadStates(_ id: PeerId) -> [(MessageId.Namespace, PeerReadState)]? {
+        return nil
+    }
+
+    public func getCombinedPeerReadState(_ id: PeerId) -> CombinedPeerReadState? {
+        return nil
+    }
+"""
+    integrated = integrate_postbox_all_peer_read_states(source)
+    assert "postbox.chatListIndexTable.getAllPeerIds().compactMap" in integrated
+    assert "postbox.readStateTable.getCombinedState(peerId)?.states" in integrated
+    assert integrate_postbox_all_peer_read_states(integrated) == integrated
 
 
 def test_message_text_history_saves_previous_cloud_text_and_is_idempotent():

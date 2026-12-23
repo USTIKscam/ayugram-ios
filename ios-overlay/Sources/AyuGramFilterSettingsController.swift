@@ -116,10 +116,7 @@ private func ayuGramOpenReadStateTransfer(_ data: Data, passphrase: String) thro
 private func ayuGramReadStateTransferSnapshot(context: AccountContext) -> Signal<AyuGramReadStateTransferSnapshot, NoError> {
     return context.account.postbox.transaction { transaction -> AyuGramReadStateTransferSnapshot in
         var records: [AyuGramReadStateTransferRecord] = []
-        for peerId in transaction.chatListGetAllPeerIds() {
-            guard let states = transaction.getPeerReadStates(peerId) else {
-                continue
-            }
+        for (peerId, states) in transaction.getAllPeerReadStates() {
             for (namespace, state) in states where namespace == Namespaces.Message.Cloud {
                 if case let .idBased(maxIncomingReadId, _, maxKnownId, unreadCount, _) = state {
                     records.append(AyuGramReadStateTransferRecord(peerId: peerId, namespace: namespace, maxIncomingReadId: maxIncomingReadId, maxKnownId: maxKnownId, unreadCount: unreadCount))
