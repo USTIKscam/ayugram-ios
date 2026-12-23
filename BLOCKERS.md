@@ -1050,3 +1050,5 @@
 - 2026-12-23 11:33 UTC: Local swift test unavailable because the Swift toolchain is not installed. This is not a project stop condition; Actions run #23 remains active for macOS/Bazel validation, with downstream IPA steps pending.
 
 - 2026-12-23: Fresh git ls-remote shows both pinned upstream SHAs are still current. No version update is required. Current device workflow #23 remains active on its existing SHA; latest job log snapshot is still 10:54 UTC and no IPA artifact is listed.
+
+- 2026-12-23 11:36 UTC: Exact AyuGram Android deleted-media mapping remains hidden in excluded proprietary AyuMessageUtils; public code does not establish whether uncached media is fetched or how TTL/Secret Chat resources are copied. iOS preserves eligible complete local MediaBox resources with bounds. Do not claim exact uncached-media parity; runtime/media comparison remains open.

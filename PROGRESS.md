@@ -1120,3 +1120,5 @@
 - 2026-12-23 11:33 UTC: Checked local Swift test availability. swift is not installed on this Windows workstation, so swift test could not start. No code change was made from that result; GitHub macOS device job #23 remains active at Bazel and is still the available Swift/Bazel validation path. No IPA artifact yet.
 
 - 2026-12-23: Revalidated pinned upstream refs with git ls-remote. Telegram-iOS master remains 4334a025cfdfcbf10ed5d98d5f07914797e7c19f and AyuGram4A rewrite remains 7013145676d36d82ee13c02a89f72097b7490dcd. Updated UPSTREAM_LOCK.json capture date; no upstream revision advance to port.
+
+- 2026-12-23 11:36 UTC: Pinned-source audit traced Android deleted-media handling to AyuMessageUtils.mapMedia(prefs, deletedMessage, true) in AyuMessagesController.onMessageDeletedInner; the proprietary implementation is absent. Documented that Android uncached-media behavior cannot be inferred. iOS's complete-MediaBox-only, bounded local copy is a confirmed adaptation; exact uncached-media parity remains open. Source assertion, full Python tests, Android ledger audit, and diff check are run before commit.
