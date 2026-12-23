@@ -1809,7 +1809,7 @@ public func ayuGramFilterSettingsController(context: AccountContext) -> ViewCont
             )
             let viewer = UINavigationController(rootViewController: archiveController)
             viewer.modalPresentationStyle = .pageSheet
-            controller.present(viewer, animated: true)
+            controller?.present(viewer, animated: true)
         })
     }
     editEditedMessageLabelImpl = { [weak controller] in

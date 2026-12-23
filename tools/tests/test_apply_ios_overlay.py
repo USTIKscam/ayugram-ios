@@ -2250,6 +2250,11 @@ private struct AyuGramDisplayedMessageTextRevision: Codable {
     assert "UIAlertController(title: \"Saved message text\"" not in result
 
 
+def test_deleted_history_viewer_presents_through_weak_optional_controller():
+    overlay = Path("ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
+    assert "controller?.present(viewer, animated: true)" in overlay
+
+
 def test_message_history_viewer_fails_closed_when_menu_anchor_changes():
     with pytest.raises(SystemExit, match="message history menu insertion point"):
         integrate_message_history_viewer("import TelegramCore\nimport TelegramPresentationData\nprivate struct MessageContextMenuData {\n}\n")
