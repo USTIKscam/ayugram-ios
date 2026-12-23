@@ -1256,21 +1256,6 @@ def test_local_premium_reaction_layout_and_limit_guidance_follow_account_flag():
     assert integrate_local_premium_chat_reaction_state(result) == result
 
 
-def test_local_premium_enables_inline_reaction_layout_for_sticker_messages():
-    from tools.apply_ios_overlay import integrate_local_premium_sticker_message_reaction_layout
-
-    source = _pinned_checkout_source("submodules/TelegramUI/Components/Chat/ChatMessageStickerItemNode/Sources/ChatMessageStickerItemNode.swift")
-    build = _pinned_checkout_source("submodules/TelegramUI/Components/Chat/ChatMessageStickerItemNode/BUILD")
-    result, updated_build = integrate_local_premium_sticker_message_reaction_layout(source, build)
-
-    assert result.count("isPremium: (item.associatedData.isPremium || AyuGramLocalFilterStore(accountPeerId: item.context.account.peerId.toInt64()).load().localPremium)") == 2
-    assert "import SettingsModel\n" in result
-    assert '"//submodules/TelegramUI/Components/Settings/SettingsModel"' in updated_build
-    repeated, repeated_build = integrate_local_premium_sticker_message_reaction_layout(result, updated_build)
-    assert repeated == result
-    assert repeated_build == updated_build
-
-
 def test_local_premium_enables_todo_bubble_interaction_and_dependency():
     from tools.apply_ios_overlay import integrate_local_premium_todo_bubble
 

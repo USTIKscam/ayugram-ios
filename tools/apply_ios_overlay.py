@@ -5301,30 +5301,6 @@ def integrate_local_premium_chat_reaction_state(source: str) -> str:
     return source
 
 
-def integrate_local_premium_sticker_message_reaction_layout(source: str, build: str) -> tuple[str, str]:
-    """Use the effective account Premium value for inline reaction placement in sticker messages."""
-    old = "isPremium: item.associatedData.isPremium, forceInline: item.associatedData.forceInlineReactions"
-    new = "isPremium: (item.associatedData.isPremium || AyuGramLocalFilterStore(accountPeerId: item.context.account.peerId.toInt64()).load().localPremium), forceInline: item.associatedData.forceInlineReactions"
-    if source.count(new) != 2:
-        if source.count(old) != 2:
-            raise SystemExit("Could not find both sticker-message inline reaction Premium values")
-        source = source.replace(old, new)
-
-    if "import SettingsModel\n" not in source:
-        anchor = "import AccountContext\n"
-        if source.count(anchor) != 1:
-            raise SystemExit("Could not find ChatMessageStickerItemNode SettingsModel import point")
-        source = source.replace(anchor, anchor + "import SettingsModel\n", 1)
-
-    dependency = '        "//submodules/TelegramUI/Components/Settings/SettingsModel",\n'
-    if dependency not in build:
-        anchor = '        "//submodules/AccountContext",\n'
-        if build.count(anchor) != 1:
-            raise SystemExit("Could not find ChatMessageStickerItemNode SettingsModel dependency point")
-        build = build.replace(anchor, anchor + dependency, 1)
-    return source, build
-
-
 def integrate_local_premium_todo_bubble(source: str, build: str) -> tuple[str, str]:
     """Allow the todo bubble's local completion interaction for account-local Premium."""
     old = "node.isPremium = context.isPremium"
@@ -7566,16 +7542,6 @@ def main() -> int:
     chat_controller_text = integrate_local_premium_no_ads_action(chat_controller_text)
     chat_controller_text = integrate_local_premium_chat_reaction_state(chat_controller_text)
     chat_controller.write_text(chat_controller_text, encoding="utf-8", newline="\n")
-
-    sticker_message_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageStickerItemNode/Sources/ChatMessageStickerItemNode.swift"
-    sticker_message_build_path = checkout / "submodules/TelegramUI/Components/Chat/ChatMessageStickerItemNode/BUILD"
-    sticker_message_text, sticker_message_build_text = integrate_local_premium_sticker_message_reaction_layout(
-        sticker_message_path.read_text(encoding="utf-8"),
-        sticker_message_build_path.read_text(encoding="utf-8"),
-    )
-    sticker_message_path.write_text(sticker_message_text, encoding="utf-8", newline="\n")
-    sticker_message_build_path.write_text(sticker_message_build_text, encoding="utf-8", newline="\n")
-    print("Integrated account-local Premium into sticker-message inline reaction layout")
 
     screen_capture_path = checkout / "submodules/ScreenCaptureDetection/Sources/ScreenCaptureDetection.swift"
     screen_capture_text = integrate_secret_chat_screenshot_capture(screen_capture_path.read_text(encoding="utf-8"))
