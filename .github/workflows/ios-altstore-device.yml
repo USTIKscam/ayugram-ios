@@ -1,6 +1,11 @@
 name: iOS device IPA for local AltStore signing
 
 on:
+  push:
+    branches:
+      - codex/premium-sticker-reactions
+    paths:
+      - .github/workflows/ios-altstore-device.yml
   workflow_dispatch:
 
 permissions:
