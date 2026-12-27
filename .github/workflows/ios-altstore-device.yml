@@ -6,6 +6,11 @@ on:
       - codex/premium-sticker-reactions
     paths:
       - .github/workflows/ios-altstore-device.yml
+      - UPSTREAM_LOCK.json
+      - ios-overlay/**
+      - tools/apply_ios_overlay.py
+      - tools/create_build_config.py
+      - tools/create_altstore_signing_profiles.py
   workflow_dispatch:
 
 permissions:

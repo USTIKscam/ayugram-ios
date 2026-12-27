@@ -69,13 +69,14 @@ private struct AyuGramReadStateTransferEnvelope: Codable {
 private func ayuGramReadStateTransferKey(passphrase: String, salt: Data) throws -> SymmetricKey {
     let password = Data(passphrase.utf8)
     var key = Data(count: 32)
+    let keyLength = key.count
     let status = password.withUnsafeBytes { passwordBytes in
         salt.withUnsafeBytes { saltBytes in
             key.withUnsafeMutableBytes { keyBytes in
                 CCKeyDerivationPBKDF(CCPBKDFAlgorithm(kCCPBKDF2), passwordBytes.baseAddress!.assumingMemoryBound(to: Int8.self), password.count,
                                     saltBytes.baseAddress!.assumingMemoryBound(to: UInt8.self), salt.count,
                                     CCPseudoRandomAlgorithm(kCCPRFHmacAlgSHA256), 600_000,
-                                    keyBytes.baseAddress!.assumingMemoryBound(to: UInt8.self), key.count)
+                                    keyBytes.baseAddress!.assumingMemoryBound(to: UInt8.self), keyLength)
             }
         }
     }

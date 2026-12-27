@@ -1961,6 +1961,10 @@ def test_archived_media_is_pruned_when_deleted_history_opens():
 def test_ayusync_read_state_transfer_is_encrypted_and_local_only():
     screen = (__import__("pathlib").Path(__file__).resolve().parents[2] / "ios-overlay/Sources/AyuGramFilterSettingsController.swift").read_text(encoding="utf-8")
     assert "CCKeyDerivationPBKDF" in screen and "600_000" in screen
+    key_derivation = screen.split("private func ayuGramReadStateTransferKey", 1)[1].split("private func ", 1)[0]
+    assert "let keyLength = key.count" in key_derivation
+    assert "keyBytes.baseAddress!.assumingMemoryBound(to: UInt8.self), keyLength)" in key_derivation
+    assert "keyBytes.baseAddress!.assumingMemoryBound(to: UInt8.self), key.count)" not in key_derivation
     assert "AES.GCM.seal" in screen and "AES.GCM.open" in screen
     assert "data.count <= 64 * 1024 * 1024" in screen
     assert "snapshot.accountPeerId == context.account.peerId" in screen
